@@ -19,8 +19,11 @@ import {
   getStoredData,
   saveStoredData
 } from "./visitorData";
+import TableActionMenu from "../../TableActionMenu.jsx";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const LiveInsideTracking = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
   );
@@ -37,7 +40,10 @@ const LiveInsideTracking = ({ onNavigate }) => {
     return () => clearInterval(interval);
   }, []);
 
-  const insideVisitors = visitors.filter((v) => v.status === "Checked-In");
+  const scopedVisitors = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(visitors, (v) => v.plantLocation)
+    : visitors;
+  const insideVisitors = scopedVisitors.filter((v) => v.status === "Checked-In");
 
   const handleQuickCheckOut = (id) => {
     const outTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -297,14 +303,16 @@ const LiveInsideTracking = ({ onNavigate }) => {
                       )}
                     </td>
                     <td style={{ textAlign: "right" }}>
-                      <button
-                        onClick={() => handleQuickCheckOut(v.id)}
-                        className="vm-btn-secondary text-xs"
-                        style={{ padding: "5px 10px", color: "#d97706" }}
-                        title="Quick Check-Out"
-                      >
-                        <LogOut size={13} /> Exit
-                      </button>
+                      <TableActionMenu
+                        actions={[
+                          {
+                            label: "Quick Check-Out",
+                            icon: LogOut,
+                            color: "#d97706",
+                            onClick: () => handleQuickCheckOut(v.id)
+                          }
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))

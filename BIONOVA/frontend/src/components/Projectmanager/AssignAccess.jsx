@@ -14,6 +14,9 @@ import {
 import Sidebar from '../Sidebar';
 import Header from '../Header';
 import AlertModal from '../AlertModal';
+import TableActionMenu from '../TableActionMenu.jsx';
+import AccessDenied from '../Common/AccessDenied.jsx';
+import { getScreenPermission } from '../../utils/permissions';
 
 // ── Styles ──
 import '../../styles/AssignAcess.css';
@@ -151,50 +154,79 @@ const AssignAccess = ({ userRole, onLogout }) => {
     }
   };
 
+  const CORE_MODULE_SCREENS = [
+    { screenId: 'INVENTORY_MANAGEMENT', screenNm: 'Inventory Management', screenCode: 'INVENTORY_MANAGEMENT', groupNm: 'Operations' },
+    { screenId: 'VENDOR_MANAGEMENT', screenNm: 'Vendor Management', screenCode: 'VENDOR_MANAGEMENT', groupNm: 'Operations' },
+    { screenId: 'VISITOR_MANAGEMENT', screenNm: 'Visitor Management', screenCode: 'VISITOR_MANAGEMENT', groupNm: 'Operations' },
+    { screenId: 'PROCUREMENT_MANAGEMENT', screenNm: 'Procurement & PO Management', screenCode: 'PROCUREMENT_MANAGEMENT', groupNm: 'Supply Chain & Operations' },
+    { screenId: 'ASSET_MAINTENANCE', screenNm: 'Asset Maintenance (CMMS)', screenCode: 'ASSET_MAINTENANCE', groupNm: 'Supply Chain & Operations' },
+    { screenId: 'FLEET_DISPATCH', screenNm: 'Fleet & Dispatch Logistics', screenCode: 'FLEET_DISPATCH', groupNm: 'Supply Chain & Operations' },
+    { screenId: 'HARVESTING_MODULE', screenNm: 'Harvesting & Feedstock Batches', screenCode: 'HARVESTING_MODULE', groupNm: 'Operations', aliases: ['HARVESTING_MODULE', 'HARVESTING_MANAGEMENT', 'HARVESTING'] },
+    { screenId: 'DPR_MANAGEMENT', screenNm: 'Daily Progress Report (DPR)', screenCode: 'DPR_MANAGEMENT', groupNm: 'Operations', aliases: ['DPR_MANAGEMENT', 'DPR', 'DAILY_PROGRESS_REPORT'] },
+    { screenId: 'EXECUTIVE_MODULE', screenNm: 'Executive Overview', screenCode: 'EXECUTIVE_MODULE', groupNm: 'Executive' }
+  ];
+
   const fetchDbScreensAndGroups = async () => {
+    const groupIcons = {
+      'Company Master': Building2,
+      'Project': Folder,
+      'User': Users,
+      'Access Control': Settings,
+      'Other Settings': Settings,
+      'Individual Screens': User,
+      'Executive': BarChart2,
+      'Operations': Folder,
+      'Inventory & Vendors': Folder,
+      'Security & Operations': Shield,
+      'Supply Chain & Operations': Folder,
+      'Field & Plant Operations': FileText
+    };
+
+    const buildGroups = (rawScreens = []) => {
+      const existingCodes = new Set(rawScreens.map(s => s.screenCode));
+      const mergedScreens = [...rawScreens];
+      CORE_MODULE_SCREENS.forEach(mod => {
+        const aliases = mod.aliases || [mod.screenCode];
+        if (!aliases.some(code => existingCodes.has(code))) {
+          mergedScreens.push(mod);
+        }
+      });
+
+      const groupsMap = {};
+      mergedScreens.forEach(screen => {
+        const groupName = screen.groupNm || 'General';
+        if (!groupsMap[groupName]) {
+          groupsMap[groupName] = {
+            id: groupName,
+            name: groupName,
+            icon: groupIcons[groupName] || Shield,
+            screens: []
+          };
+        }
+        groupsMap[groupName].screens.push({
+          id: screen.screenId,
+          name: screen.screenNm,
+          code: screen.screenCode
+        });
+      });
+
+      const groupsList = Object.values(groupsMap);
+      setDbScreenGroups(groupsList);
+      return groupsList;
+    };
+
     try {
       const response = await fetch(`${apiBaseUrl}/api/rbac/screens`, {
         headers: getAuthHeaders()
       });
       if (response.ok) {
         const screens = await response.json();
-        
-        const groupIcons = {
-          'Company Master': Building2,
-          'Project': Folder,
-          'User': Users,
-          'Access Control': Settings,
-          'Individual Screens': User,
-          'Executive': BarChart2,
-          'Operations': Folder
-        };
-
-        const groupsMap = {};
-        screens.forEach(screen => {
-          const groupName = screen.groupNm;
-          if (!groupsMap[groupName]) {
-            groupsMap[groupName] = {
-              id: groupName,
-              name: groupName,
-              icon: groupIcons[groupName] || Shield,
-              screens: []
-            };
-          }
-          groupsMap[groupName].screens.push({
-            id: screen.screenId,
-            name: screen.screenNm,
-            code: screen.screenCode
-          });
-        });
-        
-        const groupsList = Object.values(groupsMap);
-        setDbScreenGroups(groupsList);
-        return groupsList;
+        return buildGroups(Array.isArray(screens) ? screens : []);
       }
     } catch (err) {
       console.error('Error fetching screens:', err);
     }
-    return [];
+    return buildGroups([]);
   };
 
   const fetchTemplates = async () => {
@@ -1329,8 +1361,9 @@ const AssignAccess = ({ userRole, onLogout }) => {
       const permissionsList = [];
       editAccessGroups.forEach(group => {
         group.screens.forEach(screen => {
+          if (!/^\d+$/.test(String(screen.id))) return;
           permissionsList.push({
-            screenId: screen.id,
+            screenId: Number(screen.id),
             screenNm: screen.name,
             groupNm: group.name,
             screenCode: screen.code,
@@ -1417,8 +1450,9 @@ const AssignAccess = ({ userRole, onLogout }) => {
       const permissionsList = [];
       accessGroups.forEach(group => {
         group.screens.forEach(screen => {
+          if (!/^\d+$/.test(String(screen.id))) return;
           permissionsList.push({
-            screenId: screen.id,
+            screenId: Number(screen.id),
             screenNm: screen.name,
             groupNm: group.name,
             screenCode: screen.code,
@@ -1469,8 +1503,9 @@ const AssignAccess = ({ userRole, onLogout }) => {
       const permissionsList = [];
       createTemplateGroups.forEach(group => {
         group.screens.forEach(screen => {
+          if (!/^\d+$/.test(String(screen.id))) return;
           permissionsList.push({
-            screenId: screen.id,
+            screenId: Number(screen.id),
             screenNm: screen.name,
             groupNm: group.name,
             screenCode: screen.code,
@@ -1537,8 +1572,9 @@ const AssignAccess = ({ userRole, onLogout }) => {
       const permissionsList = [];
       accessGroups.forEach(group => {
         group.screens.forEach(screen => {
+          if (!/^\d+$/.test(String(screen.id))) return;
           permissionsList.push({
-            screenId: screen.id,
+            screenId: Number(screen.id),
             screenNm: screen.name,
             groupNm: group.name,
             screenCode: screen.code,
@@ -1734,8 +1770,9 @@ const AssignAccess = ({ userRole, onLogout }) => {
       const permissionsList = [];
       templateEditGroups.forEach(group => {
         group.screens.forEach(screen => {
+          if (!/^\d+$/.test(String(screen.id))) return;
           permissionsList.push({
-            screenId: screen.id,
+            screenId: Number(screen.id),
             screenNm: screen.name,
             groupNm: group.name,
             screenCode: screen.code,
@@ -3424,29 +3461,13 @@ const AssignAccess = ({ userRole, onLogout }) => {
                           </span>
                         </td>
                         <td style={{ textAlign: 'center' }}>
-                          <div className="aa-action-buttons">
-                            <button 
-                              className="aa-btn-outline-sm"
-                              onClick={() => handleViewEmployee(emp)}
-                              title="View Permissions"
-                            >
-                              <EyeIcon size={14} /> View
-                            </button>
-                            <button 
-                              className="aa-btn-primary-sm"
-                              onClick={() => handleEditEmployee(emp)}
-                              title="Edit Permissions"
-                            >
-                              <Edit size={14} /> Edit
-                            </button>
-                            <button 
-                              className="aa-btn-danger-sm"
-                              onClick={() => handleDeleteEmployee(emp)}
-                              title="Delete Access"
-                            >
-                              <Trash2 size={14} /> Delete
-                            </button>
-                          </div>
+                          <TableActionMenu
+                            actions={[
+                              { label: 'View Permissions', icon: EyeIcon, onClick: () => handleViewEmployee(emp) },
+                              { label: 'Edit Permissions', icon: Edit, color: '#2563eb', onClick: () => handleEditEmployee(emp) },
+                              { label: 'Delete Access', icon: Trash2, danger: true, onClick: () => handleDeleteEmployee(emp) }
+                            ]}
+                          />
                         </td>
                       </tr>
                     );
@@ -4234,6 +4255,18 @@ const AssignAccess = ({ userRole, onLogout }) => {
   };
 
   // ── Main Render ──
+  const screenPerm = getScreenPermission("ASSIGN_ACCESS");
+  if (!screenPerm.canView) {
+    return (
+      <AccessDenied
+        title="Assign Access"
+        message="You do not have permission to view Assign Access. Please contact your administrator."
+        userRole={userRole}
+        onLogout={onLogout}
+      />
+    );
+  }
+
   return (
     <div className="cc-shell-container">
       <Sidebar userRole={userRole} onLogout={onLogout} />

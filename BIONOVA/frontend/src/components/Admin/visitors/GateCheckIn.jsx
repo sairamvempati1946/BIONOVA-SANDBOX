@@ -18,8 +18,10 @@ import {
   saveStoredData,
   apiCheckInVisitor
 } from "./visitorData";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const GateCheckIn = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
   );
@@ -38,7 +40,10 @@ const GateCheckIn = ({ onNavigate }) => {
   const [ppeVerified, setPpeVerified] = useState(true);
   const [successBanner, setSuccessBanner] = useState("");
 
-  const pendingOrOutVisitors = visitors.filter((v) => v.status !== "Checked-In");
+  const scopedVisitors = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(visitors, (v) => v.plantLocation)
+    : visitors;
+  const pendingOrOutVisitors = scopedVisitors.filter((v) => v.status !== "Checked-In");
 
   const handleSelectVisitor = (v) => {
     setActiveCheckInVisitor(v);
@@ -67,7 +72,7 @@ const GateCheckIn = ({ onNavigate }) => {
     setVisitors(updated);
     saveStoredData(STORAGE_KEYS.VISITORS, updated);
     if (activeCheckInVisitor.id) {
-      apiCheckInVisitor(activeCheckInVisitor.id).catch(() => {});
+      apiCheckInVisitor(activeCheckInVisitor.id, { badgeRfid: assignedRfid, ppeIssued: ppeVerified }).catch(() => {});
     }
     setSuccessBanner(`${activeCheckInVisitor.name} (${activeCheckInVisitor.passNo}) successfully Checked-In at ${inTime}. RFID Badge: ${assignedRfid}`);
     setActiveCheckInVisitor(null);

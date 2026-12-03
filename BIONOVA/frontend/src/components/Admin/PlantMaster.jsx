@@ -149,6 +149,12 @@ const PlantCreation = ({ userRole, onLogout }) => {
       if (response.ok) {
         const data = await response.json();
         setPlants(data);
+        if (Array.isArray(data)) {
+          try {
+            localStorage.setItem("bionova_real_plants", JSON.stringify(data));
+            window.dispatchEvent(new Event("plantsUpdated"));
+          } catch (e) {}
+        }
         setForm(prev => {
           if (!prev.plantCode || /^PLT-\d+$/i.test(prev.plantCode)) {
             return { ...prev, plantCode: generatePlantCode(data) };

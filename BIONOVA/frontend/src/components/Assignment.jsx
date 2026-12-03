@@ -4,7 +4,7 @@ import Sidebar from './Sidebar.jsx';
 import Header from './Header.jsx';
 import {
   Lock, Calendar as CalendarIcon, Flag, ChevronDown,
-  Edit3, Trash2, Plus, Info, UploadCloud, Save, Eye, X, Check, ChevronLeft, MoreVertical
+  Edit3, Trash2, Plus, Info, UploadCloud, Save, Eye, X, Check, ChevronLeft, MoreVertical, Search
 } from 'lucide-react';
 import '../styles/Assignment.css';
 import '../styles/CompanyMaster.css';

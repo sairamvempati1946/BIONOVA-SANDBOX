@@ -2,6 +2,7 @@ package com.bionova.controller;
 
 import com.bionova.entity.dpr.DprRecord;
 import com.bionova.repository.dpr.DprRecordRepository;
+import com.bionova.service.PlantScopeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,9 +19,20 @@ public class DprController {
     @Autowired
     private DprRecordRepository dprRepository;
 
+    @Autowired
+    private PlantScopeService plantScopeService;
+
     @GetMapping
-    public List<DprRecord> getAll() {
-        return dprRepository.findAll();
+    public List<DprRecord> getAll(@RequestParam(required = false) String plantLocation) {
+        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        List<DprRecord> list = dprRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(d -> plantScopeService.isPlantMatch(d.getPlantLocation(), targetPlant)
+                            || (d.getProjectName() != null && plantScopeService.isPlantMatch(d.getProjectName(), targetPlant)))
+                    .toList();
+        }
+        return list;
     }
 
     @GetMapping("/{id}")
@@ -34,6 +46,10 @@ public class DprController {
     public ResponseEntity<DprRecord> create(@RequestBody DprRecord record) {
         if (record.getId() == null || record.getId().trim().isEmpty()) {
             record.setId("DPR-" + System.currentTimeMillis());
+        }
+        if (record.getPlantLocation() == null || record.getPlantLocation().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) record.setPlantLocation(userPlant);
         }
         return ResponseEntity.ok(dprRepository.save(record));
     }
@@ -54,6 +70,9 @@ public class DprController {
             existing.setApprovedAt(updated.getApprovedAt());
             existing.setPmRemarks(updated.getPmRemarks());
             existing.setTomorrowPlan(updated.getTomorrowPlan());
+            if (updated.getPlantLocation() != null && !updated.getPlantLocation().isBlank()) {
+                existing.setPlantLocation(updated.getPlantLocation());
+            }
             if (updated.getActivities() != null) existing.setActivities(updated.getActivities());
             if (updated.getManpower() != null) existing.setManpower(updated.getManpower());
             if (updated.getEquipment() != null) existing.setEquipment(updated.getEquipment());
@@ -64,6 +83,10 @@ public class DprController {
             return ResponseEntity.ok(dprRepository.save(existing));
         }).orElseGet(() -> {
             updated.setId(id);
+            if (updated.getPlantLocation() == null || updated.getPlantLocation().isBlank()) {
+                String userPlant = plantScopeService.resolveUserPlantName();
+                if (userPlant != null) updated.setPlantLocation(userPlant);
+            }
             return ResponseEntity.ok(dprRepository.save(updated));
         });
     }
@@ -86,10 +109,18 @@ public class DprController {
     @PutMapping("/{id}/return")
     public ResponseEntity<DprRecord> returnDpr(@PathVariable String id, @RequestBody(required = false) Map<String, Object> body) {
         String remarks = body != null && body.containsKey("remarks") ? (String) body.get("remarks") : "";
-        String actorName = body != null && body.containsKey("actorName") ? (String) body.get("actorName") : "Project Manager";
-
         return dprRepository.findById(id).map(existing -> {
             existing.setStatus("Returned");
+            if (remarks != null && !remarks.isEmpty()) existing.setPmRemarks(remarks);
+            return ResponseEntity.ok(dprRepository.save(existing));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
+    @PutMapping("/{id}/reject")
+    public ResponseEntity<DprRecord> rejectDpr(@PathVariable String id, @RequestBody(required = false) Map<String, Object> body) {
+        String remarks = body != null && body.containsKey("remarks") ? (String) body.get("remarks") : "";
+        return dprRepository.findById(id).map(existing -> {
+            existing.setStatus("Rejected");
             if (remarks != null && !remarks.isEmpty()) existing.setPmRemarks(remarks);
             return ResponseEntity.ok(dprRepository.save(existing));
         }).orElse(ResponseEntity.notFound().build());

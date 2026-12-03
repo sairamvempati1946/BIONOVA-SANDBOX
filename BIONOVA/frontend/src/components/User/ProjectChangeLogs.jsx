@@ -5,6 +5,7 @@ import {
   PauseCircle
 } from 'lucide-react';
 import '../../styles/project-change-logs.css';
+import TableActionMenu from '../TableActionMenu.jsx';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL) + "/api";
 const getAuthToken = () => sessionStorage.getItem("authToken") || "";
@@ -472,7 +473,15 @@ export default function ProjectChangeLogs({ project, progressData }) {
                   <td style={{ padding: '10px 12px', fontSize: '13px', fontWeight: '500' }}>{log.recordId}</td>
                   <td className="pcl-td-desc" style={{ padding: '10px 12px', fontSize: '13px' }} dangerouslySetInnerHTML={{__html: formatDesc(log.description)}}></td>
                   <td style={{ padding: '10px 12px', textAlign: 'center' }}>
-                    <button className="pcl-action-btn" onClick={(e) => { e.stopPropagation(); setSelectedRecord(log); }} style={{ background: 'transparent', border: 'none', cursor: 'pointer' }}><Eye size={16} color="#64748b" /></button>
+                    <TableActionMenu
+                      actions={[
+                        {
+                          label: "View Details",
+                          icon: Eye,
+                          onClick: () => setSelectedRecord(log)
+                        }
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}

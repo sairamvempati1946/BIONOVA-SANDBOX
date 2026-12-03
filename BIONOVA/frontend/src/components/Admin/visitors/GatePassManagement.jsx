@@ -18,8 +18,10 @@ import {
   INITIAL_VISITORS,
   getStoredData
 } from "./visitorData";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const GatePassManagement = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
   );
@@ -42,7 +44,11 @@ const GatePassManagement = ({ onNavigate }) => {
     window.print();
   };
 
-  const filteredVisitors = visitors.filter(
+  const scopedVisitors = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(visitors, (v) => v.plantLocation)
+    : visitors;
+
+  const filteredVisitors = scopedVisitors.filter(
     (v) =>
       v.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       v.passNo.toLowerCase().includes(searchTerm.toLowerCase()) ||

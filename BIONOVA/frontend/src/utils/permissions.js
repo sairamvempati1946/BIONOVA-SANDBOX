@@ -2,6 +2,26 @@
  * permissions.js — Centralized RBAC permission helper for Frontend.
  */
 
+const SCREEN_ALIASES = {
+  DEPARTMENT_CREATION: ["DEPARTMENT_CREATION", "DEPT_CREATION"],
+  DEPT_CREATION: ["DEPT_CREATION", "DEPARTMENT_CREATION"],
+  DEPARTMENT_MAPPING: ["DEPARTMENT_MAPPING", "DEPT_MAPPING"],
+  DEPT_MAPPING: ["DEPT_MAPPING", "DEPARTMENT_MAPPING"],
+  GANTT_CHART: ["GANTT_CHART", "ALL_PROJECT_GANTT_CHART", "ALL_PROJECT_GANTT"],
+  ALL_PROJECT_GANTT_CHART: ["ALL_PROJECT_GANTT_CHART", "GANTT_CHART", "ALL_PROJECT_GANTT"],
+  ALL_PROJECT_GANTT: ["ALL_PROJECT_GANTT", "ALL_PROJECT_GANTT_CHART", "GANTT_CHART"],
+  LIVE_PROJECT_LIST: ["LIVE_PROJECT_LIST", "PROJECT_LIST"],
+  PROJECT_LIST: ["PROJECT_LIST", "LIVE_PROJECT_LIST"],
+  MY_PROJECTS: ["MY_PROJECTS", "MY_PROJECT"],
+  MY_PROJECT: ["MY_PROJECT", "MY_PROJECTS"],
+  HARVESTING_MODULE: ["HARVESTING_MODULE", "HARVESTING_MANAGEMENT", "HARVESTING"],
+  HARVESTING_MANAGEMENT: ["HARVESTING_MANAGEMENT", "HARVESTING_MODULE", "HARVESTING"],
+  HARVESTING: ["HARVESTING", "HARVESTING_MODULE", "HARVESTING_MANAGEMENT"],
+  DPR_MANAGEMENT: ["DPR_MANAGEMENT", "DPR", "DAILY_PROGRESS_REPORT"],
+  DPR: ["DPR", "DPR_MANAGEMENT", "DAILY_PROGRESS_REPORT"],
+  DAILY_PROGRESS_REPORT: ["DAILY_PROGRESS_REPORT", "DPR_MANAGEMENT", "DPR"]
+};
+
 export const getScreenPermission = (screenCode) => {
   const userRole = (sessionStorage.getItem("userRole") || localStorage.getItem("userRole") || "").toLowerCase();
   const isAdmin = userRole === "admin" || userRole === "super_admin" || userRole === "full_access";
@@ -11,7 +31,7 @@ export const getScreenPermission = (screenCode) => {
     return { canView: true, canCreate: true, canEdit: true, canDelete: true };
   }
 
-  const raw = sessionStorage.getItem("userPermissions");
+  const raw = sessionStorage.getItem("userPermissions") || localStorage.getItem("userPermissions");
   if (!raw) {
     // If permissions not yet cached, fallback to full permissions
     return { canView: true, canCreate: true, canEdit: true, canDelete: true };
@@ -19,47 +39,35 @@ export const getScreenPermission = (screenCode) => {
 
   try {
     const permissions = JSON.parse(raw);
-    const screenPerm = permissions.find(p => p.screenCode === screenCode);
+    const candidateCodes = SCREEN_ALIASES[screenCode] || [screenCode];
+    const screenPerm = permissions.find(p => candidateCodes.includes(p.screenCode));
     if (!screenPerm) {
-      // If screenCode is DPR or Harvesting (modules that share project/field operations),
-      // inherit from project modules or default to full permission so creation buttons remain active.
-      if (
-        screenCode === "DPR_MANAGEMENT" ||
-        screenCode === "DPR" ||
-        screenCode === "DAILY_PROGRESS_REPORT" ||
-        screenCode === "HARVESTING" ||
-        screenCode === "HARVESTING_MANAGEMENT" ||
-        screenCode === "HARVESTING_MODULE"
-      ) {
-        const fallback = permissions.find(
-          p =>
-            p.screenCode === "PROJECT_CREATION" ||
-            p.screenCode === "PROJECT_DASHBOARD" ||
-            p.screenCode === "TASK_BOARD" ||
-            p.screenCode === "INDIVIDUAL_TASK"
-        );
-        if (fallback) {
-          return {
-            canView: fallback.viewFlg !== false,
-            canCreate: fallback.addFlg !== false,
-            canEdit: fallback.editFlg !== false,
-            canDelete: fallback.deleteFlg !== false
-          };
-        }
-        return { canView: true, canCreate: true, canEdit: true, canDelete: true };
-      }
-
       return { canView: false, canCreate: false, canEdit: false, canDelete: false };
     }
 
     return {
-      canView: !!screenPerm.viewFlg,
-      canCreate: !!screenPerm.addFlg,
-      canEdit: !!screenPerm.editFlg,
-      canDelete: !!screenPerm.deleteFlg
+      canView: !!(screenPerm.viewFlg ?? screenPerm.view_flg),
+      canCreate: !!(screenPerm.addFlg ?? screenPerm.add_flg),
+      canEdit: !!(screenPerm.editFlg ?? screenPerm.edit_flg),
+      canDelete: !!(screenPerm.deleteFlg ?? screenPerm.delete_flg)
     };
   } catch (e) {
     console.warn("Failed to parse userPermissions from sessionStorage:", e);
     return { canView: true, canCreate: true, canEdit: true, canDelete: true };
   }
+};
+
+export const getCombinedScreenPermission = (...screenCodes) => {
+  return screenCodes.reduce(
+    (acc, code) => {
+      const p = getScreenPermission(code);
+      return {
+        canView: acc.canView || p.canView,
+        canCreate: acc.canCreate || p.canCreate,
+        canEdit: acc.canEdit || p.canEdit,
+        canDelete: acc.canDelete || p.canDelete
+      };
+    },
+    { canView: false, canCreate: false, canEdit: false, canDelete: false }
+  );
 };

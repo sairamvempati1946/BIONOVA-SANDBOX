@@ -1,42 +1,74 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Users,
   UserCheck,
-  UserX,
   Clock,
-  ShieldCheck,
   AlertTriangle,
   FileBadge,
   Plus,
   ArrowRight,
-  Search,
   CheckCircle2,
   Car,
   HardHat,
-  Flame,
-  Building,
   RefreshCw,
   LogOut,
-  Sparkles,
-  QrCode
+  QrCode,
+  Package,
+  CalendarClock,
+  ShieldCheck
 } from "lucide-react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  PieChart,
+  Pie,
+  Cell,
+  Legend
+} from "recharts";
 import {
   STORAGE_KEYS,
   INITIAL_VISITORS,
-  getStoredData,
-  saveStoredData
+  getStoredData
 } from "./visitorData";
+import TableActionMenu from "../../TableActionMenu.jsx";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const VisitorDashboard = ({ onNavigate }) => {
   const navigate = useNavigate();
+  const plantScope = getUserPlantScope();
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
+  );
+  const [requests, setRequests] = useState(() =>
+    getStoredData(STORAGE_KEYS.REQUESTS, [])
+  );
+  const [appointments, setAppointments] = useState(() =>
+    getStoredData(STORAGE_KEYS.APPOINTMENTS, [])
+  );
+  const [vehicles, setVehicles] = useState(() =>
+    getStoredData(STORAGE_KEYS.VEHICLES, [])
+  );
+  const [materialInward, setMaterialInward] = useState(() =>
+    getStoredData(STORAGE_KEYS.MATERIAL_INWARD, [])
+  );
+  const [materialOutward, setMaterialOutward] = useState(() =>
+    getStoredData(STORAGE_KEYS.MATERIAL_OUTWARD, [])
   );
   const [filterType, setFilterType] = useState("All");
 
   const refreshData = () => {
     setVisitors(getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS));
+    setRequests(getStoredData(STORAGE_KEYS.REQUESTS, []));
+    setAppointments(getStoredData(STORAGE_KEYS.APPOINTMENTS, []));
+    setVehicles(getStoredData(STORAGE_KEYS.VEHICLES, []));
+    setMaterialInward(getStoredData(STORAGE_KEYS.MATERIAL_INWARD, []));
+    setMaterialOutward(getStoredData(STORAGE_KEYS.MATERIAL_OUTWARD, []));
   };
 
   useEffect(() => {
@@ -46,15 +78,53 @@ const VisitorDashboard = ({ onNavigate }) => {
     return () => window.removeEventListener("bionova_visitor_updated", handleUpdate);
   }, []);
 
-  // KPIs
-  const liveCount = visitors.filter((v) => v.status === "Checked-In").length;
-  const totalToday = visitors.length;
-  const pendingApprovals = visitors.filter((v) => v.status === "Pending Approval").length;
-  const checkedOutCount = visitors.filter((v) => v.status === "Checked-Out").length;
-  const overdueCount = visitors.filter((v) => v.isOverdue || (v.status === "Checked-In" && v.overdueMinutes > 0)).length;
-  const safetyClearanceCount = visitors.filter((v) => v.safetyDisclaimerSigned && v.ppeIssued).length;
+  // Scoped Lists & KPIs
+  const scopedVisitors = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(visitors, (v) => v.plantLocation)
+    : visitors;
+  const scopedRequests = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(requests, (r) => r.plantLocation)
+    : requests;
+  const scopedAppointments = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(appointments, (a) => a.plantLocation)
+    : appointments;
+  const scopedVehicles = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(vehicles, (v) => v.plantLocation)
+    : vehicles;
+  const scopedMatInward = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(materialInward, (m) => m.plantLocation)
+    : materialInward;
+  const scopedMatOutward = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(materialOutward, (m) => m.plantLocation)
+    : materialOutward;
 
-  const filteredVisitors = visitors.filter((v) => {
+  const liveCount = scopedVisitors.filter((v) => v.status === "Checked-In").length;
+  const totalToday = scopedVisitors.length;
+  const pendingApprovals = scopedVisitors.filter((v) => v.status === "Pending Approval").length;
+  const checkedOutCount = scopedVisitors.filter((v) => v.status === "Checked-Out").length;
+  const overdueCount = scopedVisitors.filter((v) => v.isOverdue || (v.status === "Checked-In" && v.overdueMinutes > 0)).length;
+  const safetyClearanceCount = scopedVisitors.filter((v) => v.safetyDisclaimerSigned && v.ppeIssued).length;
+  const activeVehiclesCount = scopedVehicles.filter((v) => v.status === "Inside Plant" || v.status === "Inside").length;
+
+  const statusChartData = useMemo(() => {
+    return [
+      { name: "Checked-In", value: liveCount, color: "#2563eb" },
+      { name: "Pending Approval", value: pendingApprovals, color: "#f59e0b" },
+      { name: "Checked-Out", value: checkedOutCount, color: "#10b981" },
+      { name: "Overdue", value: overdueCount, color: "#ef4444" }
+    ].filter((d) => d.value > 0);
+  }, [liveCount, pendingApprovals, checkedOutCount, overdueCount]);
+
+  const gateActivityData = useMemo(() => ([
+    { name: "Visitors", count: totalToday },
+    { name: "Requests", count: scopedRequests.length },
+    { name: "Appointments", count: scopedAppointments.length },
+    { name: "Vehicles", count: scopedVehicles.length },
+    { name: "Mat. Inward", count: scopedMatInward.length },
+    { name: "Mat. Outward", count: scopedMatOutward.length }
+  ]), [totalToday, scopedRequests.length, scopedAppointments.length, scopedVehicles.length, scopedMatInward.length, scopedMatOutward.length]);
+
+  const filteredVisitors = scopedVisitors.filter((v) => {
     if (filterType === "All") return true;
     if (filterType === "Inside") return v.status === "Checked-In";
     if (filterType === "Pending") return v.status === "Pending Approval";
@@ -195,11 +265,95 @@ const VisitorDashboard = ({ onNavigate }) => {
           <div className="vm-kpi-info">
             <h3>Active Vehicles Inside</h3>
             <div className="d-flex align-items-baseline gap-2">
-              <span className="vm-kpi-value text-purple-700">
-                {getStoredData(STORAGE_KEYS.VEHICLES, []).filter((v) => v.status === "Inside Plant" || v.status === "Inside").length}
-              </span>
+              <span className="vm-kpi-value text-purple-700">{activeVehiclesCount}</span>
               <span className="text-xs text-purple-600">Spark Arrested</span>
             </div>
+          </div>
+        </div>
+
+        <div className="vm-kpi-card" onClick={() => onNavigate("material-inward")} style={{ cursor: "pointer" }}>
+          <div className="vm-kpi-icon" style={{ backgroundColor: "#e0f2fe", color: "#0284c7" }}>
+            <Package size={24} />
+          </div>
+          <div className="vm-kpi-info">
+            <h3>Material Gate Logs</h3>
+            <div className="d-flex align-items-baseline gap-2">
+              <span className="vm-kpi-value text-blue-700">{materialInward.length + materialOutward.length}</span>
+              <span className="text-xs text-slate-500">{materialInward.length} In / {materialOutward.length} Out</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="vm-kpi-card" onClick={() => onNavigate("appointments")} style={{ cursor: "pointer" }}>
+          <div className="vm-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
+            <CalendarClock size={24} />
+          </div>
+          <div className="vm-kpi-info">
+            <h3>Scheduled Appointments</h3>
+            <div className="d-flex align-items-baseline gap-2">
+              <span className="vm-kpi-value text-emerald-700">{appointments.length}</span>
+              <span className="text-xs text-slate-500">{requests.length} pre-visit reqs</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Analytics Charts Grid */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "18px", marginBottom: "20px" }}>
+        <div className="vm-table-card" style={{ padding: "18px", marginBottom: 0 }}>
+          <div style={{ marginBottom: "10px" }}>
+            <h3 className="vm-table-title" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <ShieldCheck size={17} color="#2563eb" /> Gate & Security Activity Volume
+            </h3>
+            <p className="vm-table-subtitle">Live counts across visitor passes, appointments, vehicles & material gates</p>
+          </div>
+          <div style={{ width: "100%", height: 220 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={gateActivityData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#475569" }} />
+                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#475569" }} />
+                <Tooltip />
+                <Bar dataKey="count" name="Records" fill="#2563eb" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="vm-table-card" style={{ padding: "18px", marginBottom: 0 }}>
+          <div style={{ marginBottom: "10px" }}>
+            <h3 className="vm-table-title" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <Users size={17} color="#059669" /> Visitor Perimeter Status Mix
+            </h3>
+            <p className="vm-table-subtitle">Real-time split of inside, pending, checked-out & overdue passes</p>
+          </div>
+          <div style={{ width: "100%", height: 220 }}>
+            {statusChartData.length === 0 ? (
+              <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", fontSize: "13px" }}>
+                No visitor records logged yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={statusChartData}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={48}
+                    outerRadius={78}
+                    paddingAngle={4}
+                  >
+                    {statusChartData.map((entry) => (
+                      <Cell key={entry.name} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                  <Legend />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
       </div>
@@ -400,31 +554,29 @@ const VisitorDashboard = ({ onNavigate }) => {
                     )}
                   </td>
                   <td style={{ textAlign: "right" }}>
-                    <button
-                      onClick={() => onNavigate("gate-pass")}
-                      className="vm-action-btn"
-                      title="View Gate Pass"
-                    >
-                      <FileBadge size={15} />
-                    </button>
-                    {v.status === "Checked-In" && (
-                      <button
-                        onClick={() => onNavigate("gate-checkout")}
-                        className="vm-action-btn text-amber-600"
-                        title="Check-Out"
-                      >
-                        <LogOut size={15} />
-                      </button>
-                    )}
-                    {v.status === "Pending Approval" && (
-                      <button
-                        onClick={() => onNavigate("approvals")}
-                        className="vm-action-btn text-emerald-600"
-                        title="Review Approval"
-                      >
-                        <CheckCircle2 size={15} />
-                      </button>
-                    )}
+                    <TableActionMenu
+                      actions={[
+                        {
+                          label: "View Gate Pass",
+                          icon: FileBadge,
+                          onClick: () => onNavigate("gate-pass")
+                        },
+                        {
+                          label: "Check-Out",
+                          icon: LogOut,
+                          color: "#d97706",
+                          hidden: v.status !== "Checked-In",
+                          onClick: () => onNavigate("gate-checkout")
+                        },
+                        {
+                          label: "Review Approval",
+                          icon: CheckCircle2,
+                          color: "#059669",
+                          hidden: v.status !== "Pending Approval",
+                          onClick: () => onNavigate("approvals")
+                        }
+                      ]}
+                    />
                   </td>
                 </tr>
               )))}

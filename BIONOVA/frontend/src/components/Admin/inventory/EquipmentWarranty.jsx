@@ -22,25 +22,26 @@ import {
   ArrowLeft
 } from "lucide-react";
 import { getEquipmentWarranties, saveEquipmentWarranty, deleteEquipmentWarranty } from "./inventoryApi";
+import TableActionMenu from "../../TableActionMenu.jsx";
+import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const STORAGE_KEY = "bionova_equipment_warranty_v1";
 
 const INITIAL_EQUIPMENT_WARRANTIES = [];
 
 const EquipmentWarranty = ({ screenPerm }) => {
-  const [warranties, setWarranties] = useState(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch (e) {
-      return [];
-    }
-  });
+  const plantScope = getUserPlantScope();
+  const [plants, setPlants] = useState([]);
+  const [warranties, setWarranties] = useState([]);
 
   useEffect(() => {
     getEquipmentWarranties().then(res => {
       if (Array.isArray(res)) setWarranties(res);
     }).catch(err => console.warn(err));
+    const loadPlants = () => fetchActivePlants().then(setPlants);
+    loadPlants();
+    window.addEventListener("plantsUpdated", loadPlants);
+    return () => window.removeEventListener("plantsUpdated", loadPlants);
   }, []);
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -60,18 +61,18 @@ const EquipmentWarranty = ({ screenPerm }) => {
     machineName: "",
     serialNo: "",
     oem: "",
-    plantLocation: "Plant 1 - Hyderabad East CBG",
+    plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
     purchaseDate: "",
     commissionDate: "",
     warrantyStartDate: "",
     warrantyEndDate: "",
     contractType: "Comprehensive OEM AMC",
-    slaResponseHours: 24,
+    slaResponseHours: "",
     serviceContact: "",
     serviceEmail: "",
     status: "Active",
     nextServiceDate: "",
-    claimHistory: "None"
+    claimHistory: ""
   });
 
   // Claim Form State
@@ -91,14 +92,18 @@ const EquipmentWarranty = ({ screenPerm }) => {
     return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   };
 
-  // KPIs
-  const totalCount = warranties.length;
-  const activeCount = warranties.filter(w => w.status === "Active").length;
-  const expiringSoonCount = warranties.filter(w => w.status === "Expiring Soon").length;
-  const expiredCount = warranties.filter(w => w.status === "Expired").length;
+  // Scoped Warranties & KPIs
+  const scopedWarranties = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(warranties, (w) => w.plantLocation)
+    : warranties;
+
+  const totalCount = scopedWarranties.length;
+  const activeCount = scopedWarranties.filter(w => w.status === "Active").length;
+  const expiringSoonCount = scopedWarranties.filter(w => w.status === "Expiring Soon").length;
+  const expiredCount = scopedWarranties.filter(w => w.status === "Expired").length;
 
   // Filter
-  const filteredWarranties = warranties.filter(item => {
+  const filteredWarranties = scopedWarranties.filter(item => {
     const s = (searchTerm || "").toLowerCase();
     const matchesSearch =
       (item.assetTag || item.tagCode || "").toLowerCase().includes(s) ||
@@ -121,17 +126,17 @@ const EquipmentWarranty = ({ screenPerm }) => {
       machineName: "",
       serialNo: "",
       oem: "",
-      plantLocation: "Plant 1 - Hyderabad East CBG",
-      purchaseDate: "2025-01-01",
-      commissionDate: "2025-03-01",
-      warrantyStartDate: "2025-03-01",
-      warrantyEndDate: "2027-03-01",
-      contractType: "Comprehensive OEM AMC",
-      slaResponseHours: 24,
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
+      purchaseDate: "",
+      commissionDate: "",
+      warrantyStartDate: "",
+      warrantyEndDate: "",
+      contractType: "",
+      slaResponseHours: "",
       serviceContact: "",
       serviceEmail: "",
       status: "Active",
-      nextServiceDate: "2026-12-01",
+      nextServiceDate: "",
       claimHistory: "0 Claims Filed"
     });
     setIsModalOpen(true);
@@ -386,13 +391,30 @@ const EquipmentWarranty = ({ screenPerm }) => {
                     Plant Installation Site *
                   </label>
                   <select
+                    required
                     value={formData.plantLocation}
+                    disabled={plantScope.isPlantRestricted}
                     onChange={(e) => setFormData({ ...formData, plantLocation: e.target.value })}
-                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    style={{
+                      width: "100%",
+                      padding: "9px 12px",
+                      borderRadius: "8px",
+                      border: "1px solid #cbd5e1",
+                      fontSize: "13.5px",
+                      backgroundColor: plantScope.isPlantRestricted ? "#f8fafc" : "#ffffff",
+                      cursor: plantScope.isPlantRestricted ? "not-allowed" : "pointer",
+                      boxSizing: "border-box"
+                    }}
                   >
-                    <option value="Plant 1 - Hyderabad East CBG">Plant 1 - Hyderabad East CBG</option>
-                    <option value="Plant 2 - Medak Agri Hub">Plant 2 - Medak Agri Hub</option>
-                    <option value="Plant 3 - Nalgonda Biomass Facility">Plant 3 - Nalgonda Biomass Facility</option>
+                    <option value="">-- Choose Plant Installation Site --</option>
+                    {plants.map(p => {
+                      const pName = p.pltNm || p.plantNm || p.name;
+                      const pId = p.pltId || p.plantId || p.id || pName;
+                      return <option key={pId} value={pName}>{pName}</option>;
+                    })}
+                    {plantScope.isPlantRestricted && formData.plantLocation && !plants.some(p => (p.pltNm || p.plantNm || p.name) === formData.plantLocation) && (
+                      <option value={formData.plantLocation}>{formData.plantLocation}</option>
+                    )}
                   </select>
                 </div>
               </div>
@@ -778,43 +800,36 @@ const EquipmentWarranty = ({ screenPerm }) => {
                           {item.status}
                         </span>
                       </td>
-                      <td>
-                        <div className="inv-table-actions">
-                          {screenPerm.canEdit && item.status !== "Expired" && (
-                            <button
-                              className="inv-icon-btn"
-                              title="Log OEM Warranty Claim"
-                              onClick={() => handleOpenClaim(item)}
-                            >
-                              <AlertCircle size={15} color="#d97706" />
-                            </button>
-                          )}
-                          <button
-                            className="inv-icon-btn"
-                            title="View Full Warranty Certificate"
-                            onClick={() => handleOpenDetail(item)}
-                          >
-                            <Eye size={15} />
-                          </button>
-                          {screenPerm.canEdit && (
-                            <button
-                              className="inv-icon-btn"
-                              title="Edit Registry Entry"
-                              onClick={() => handleOpenEdit(item)}
-                            >
-                              <Edit2 size={15} />
-                            </button>
-                          )}
-                          {screenPerm.canDelete && (
-                            <button
-                              className="inv-icon-btn danger"
-                              title="Delete Registry"
-                              onClick={() => handleDelete(item.id)}
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          )}
-                        </div>
+                      <td style={{ textAlign: "center" }}>
+                        <TableActionMenu
+                          actions={[
+                            {
+                              label: "Log Warranty Claim",
+                              icon: AlertCircle,
+                              color: "#d97706",
+                              hidden: !screenPerm.canEdit || item.status === "Expired",
+                              onClick: () => handleOpenClaim(item)
+                            },
+                            {
+                              label: "View Certificate",
+                              icon: Eye,
+                              onClick: () => handleOpenDetail(item)
+                            },
+                            {
+                              label: "Edit Entry",
+                              icon: Edit2,
+                              hidden: !screenPerm.canEdit,
+                              onClick: () => handleOpenEdit(item)
+                            },
+                            {
+                              label: "Delete Entry",
+                              icon: Trash2,
+                              danger: true,
+                              hidden: !screenPerm.canDelete,
+                              onClick: () => handleDelete(item.id)
+                            }
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

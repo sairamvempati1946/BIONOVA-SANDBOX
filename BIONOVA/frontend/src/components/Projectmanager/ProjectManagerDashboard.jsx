@@ -7,6 +7,9 @@ import {
 import { useNavigate } from "react-router-dom";
 import Sidebar from "../Sidebar.jsx";
 import Header from "../Header.jsx";
+import ModuleDashboardsSummary from "../Common/ModuleDashboardsSummary.jsx";
+import AccessDenied from "../Common/AccessDenied.jsx";
+import { getScreenPermission } from "../../utils/permissions";
 import "../../styles/projectManagerDashboard.css";
 
 // ===== REUSABLE CUSTOM DROPDOWN =====
@@ -1238,6 +1241,18 @@ const ProjectManagerDashboard = ({ userRole, onLogout }) => {
   const uniqueProjectOptions = getUniqueProjectOptions(projectsList);
   const projectOptions = ["All Projects", ...uniqueProjectOptions];
 
+  const screenPerm = getScreenPermission("PROJECT_DASHBOARD");
+  if (!screenPerm.canView) {
+    return (
+      <AccessDenied
+        title="Project Dashboard"
+        message="You do not have permission to view the Project Dashboard. Please contact your administrator."
+        userRole={userRole}
+        onLogout={onLogout}
+      />
+    );
+  }
+
   return (
     <div className="pm-shell-container">
       {isViewAllLoading && (
@@ -1704,6 +1719,12 @@ const ProjectManagerDashboard = ({ userRole, onLogout }) => {
               </div>
             </div>
           </div>
+
+          {/* ===== PLANT-SCOPED NEW MODULE DASHBOARDS STATS ===== */}
+          <ModuleDashboardsSummary
+            scope="PLANT"
+            title="Plant Operations & Module Dashboards Summary"
+          />
 
           {/* ===== QUICK ACTIONS ===== */}
           <div className="pm-card pm-quick-actions-card">

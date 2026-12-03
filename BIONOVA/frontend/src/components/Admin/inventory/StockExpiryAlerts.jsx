@@ -28,18 +28,22 @@ import {
   getInventoryItems,
   getExpiryTierDetails
 } from "./inventoryApi";
+import TableActionMenu from "../../TableActionMenu.jsx";
+import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const STORAGE_KEY = "bionova_inventory_alerts_v1";
 
 const StockExpiryAlerts = ({ screenPerm }) => {
-  const [alerts, setAlerts] = useState(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch (e) {
-      return [];
-    }
-  });
+  const plantScope = getUserPlantScope();
+  const [plants, setPlants] = useState([]);
+  const [alerts, setAlerts] = useState([]);
+
+  useEffect(() => {
+    const loadPlants = () => fetchActivePlants().then(setPlants);
+    loadPlants();
+    window.addEventListener("plantsUpdated", loadPlants);
+    return () => window.removeEventListener("plantsUpdated", loadPlants);
+  }, []);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [typeFilter, setTypeFilter] = useState("All");
@@ -84,7 +88,7 @@ const StockExpiryAlerts = ({ screenPerm }) => {
           materialName: item.name,
           itemRef: item.sku,
           batchNo: item.batchNo || item.sku,
-          plantLocation: item.plantLocation || "Plant 1 - Hyderabad East CBG",
+          plantLocation: item.plantLocation || plantScope.userPltNm || "",
           currentVal: tier.daysLeft < 0 ? `${tier.overdueDays}d overdue (Daily Tracking)` : tier.daysLeft === 0 ? "Expires Today" : `${tier.daysLeft}d remaining`,
           thresholdVal: `Expiry: ${item.expiryDate}`,
           expiryDate: item.expiryDate,
@@ -105,10 +109,30 @@ const StockExpiryAlerts = ({ screenPerm }) => {
         });
       });
 
-      // Combine list: preserve any manually recorded items, and prepend newly computed dynamic alerts
-      const existingBatchSet = new Set(list.map(a => a.batchNo || a.itemRef));
-      const newToAdd = dynamicAlerts.filter(a => !existingBatchSet.has(a.batchNo));
-      setAlerts([...newToAdd, ...list]);
+      // Deduplicate: live dynamicAlerts supersede active auto-generated "Batch Expiry Alert" DB snapshots
+      // so edits/adds never show duplicate rows alongside real-time expiry tracking.
+      const dynSignatures = new Set(
+        dynamicAlerts.map(d => `${(d.materialName || "").trim().toLowerCase()}|${(d.plantLocation || "").trim().toLowerCase()}`)
+      );
+      const dynBatches = new Set(
+        dynamicAlerts.flatMap(d => [d.batchNo, d.itemRef].filter(Boolean).map(x => String(x).trim().toLowerCase()))
+      );
+      const seenDbKeys = new Set();
+      const filteredManual = list.filter(a => {
+        const isExpiryAlert = (a.type || a.alertType) === "Batch Expiry Alert";
+        const isStillActive = (a.status || "Active") === "Active";
+        const matKey = (a.materialName || a.itemRef || "").trim().toLowerCase();
+        const sig = `${matKey}|${(a.plantLocation || "").trim().toLowerCase()}`;
+        const batchKey = (a.batchNo || "").trim().toLowerCase();
+        if (isExpiryAlert && isStillActive && (dynSignatures.has(sig) || (batchKey && dynBatches.has(batchKey)))) {
+          return false;
+        }
+        const dedupKey = `${(a.type || "")}|${matKey}|${(a.plantLocation || "").trim().toLowerCase()}|${a.status || "Active"}`;
+        if (seenDbKeys.has(dedupKey)) return false;
+        seenDbKeys.add(dedupKey);
+        return true;
+      });
+      setAlerts([...dynamicAlerts, ...filteredManual]);
     }).catch(err => console.warn("Failed to synchronize inventory alerts:", err));
 
     return () => { isMounted = false; };
@@ -127,7 +151,7 @@ const StockExpiryAlerts = ({ screenPerm }) => {
     title: "",
     materialName: "",
     batchNo: "",
-    plantLocation: "Plant 1 - Hyderabad East CBG",
+    plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
     currentVal: "",
     thresholdVal: "",
     actionRequired: ""
@@ -137,21 +161,25 @@ const StockExpiryAlerts = ({ screenPerm }) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(alerts));
   }, [alerts]);
 
-  // Dynamic Multi-Tier KPI Counts
-  const expiredCount = alerts.filter(a => (a.tierKey === "expired" || a.tierKey === "expired_today" || (a.daysLeft !== undefined && a.daysLeft <= 0)) && a.status === "Active").length;
-  const below7Count = alerts.filter(a => (a.tierKey === "below_7" || (a.daysLeft !== undefined && a.daysLeft > 0 && a.daysLeft <= 7)) && a.status === "Active").length;
-  const below15Count = alerts.filter(a => (a.tierKey === "below_15" || (a.daysLeft !== undefined && a.daysLeft > 7 && a.daysLeft <= 15)) && a.status === "Active").length;
-  const below30Count = alerts.filter(a => (a.tierKey === "below_30" || (a.daysLeft !== undefined && a.daysLeft > 15 && a.daysLeft <= 30)) && a.status === "Active").length;
-  const below60Count = alerts.filter(a => (a.tierKey === "below_60" || (a.daysLeft !== undefined && a.daysLeft > 30 && a.daysLeft <= 60)) && a.status === "Active").length;
-  const below90Count = alerts.filter(a => (a.tierKey === "below_90" || (a.daysLeft !== undefined && a.daysLeft > 60 && a.daysLeft <= 90)) && a.status === "Active").length;
+  // Scoped Alerts & Dynamic Multi-Tier KPI Counts
+  const scopedAlerts = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(alerts, (a) => a.plantLocation)
+    : alerts;
 
-  const criticalCount = alerts.filter(a => (a.severity === "Critical" || (a.daysLeft !== undefined && a.daysLeft <= 7)) && a.status === "Active").length;
-  const lowStockCount = alerts.filter(a => a.type === "Low Stock Alert" && a.status === "Active").length;
-  const expiryCount = alerts.filter(a => (a.type === "Batch Expiry Alert" || a.tierKey) && a.status === "Active").length;
-  const rejectionCount = alerts.filter(a => a.type === "Quality Rejection Alert").length;
+  const expiredCount = scopedAlerts.filter(a => (a.tierKey === "expired" || a.tierKey === "expired_today" || (a.daysLeft !== undefined && a.daysLeft <= 0)) && a.status === "Active").length;
+  const below7Count = scopedAlerts.filter(a => (a.tierKey === "below_7" || (a.daysLeft !== undefined && a.daysLeft > 0 && a.daysLeft <= 7)) && a.status === "Active").length;
+  const below15Count = scopedAlerts.filter(a => (a.tierKey === "below_15" || (a.daysLeft !== undefined && a.daysLeft > 7 && a.daysLeft <= 15)) && a.status === "Active").length;
+  const below30Count = scopedAlerts.filter(a => (a.tierKey === "below_30" || (a.daysLeft !== undefined && a.daysLeft > 15 && a.daysLeft <= 30)) && a.status === "Active").length;
+  const below60Count = scopedAlerts.filter(a => (a.tierKey === "below_60" || (a.daysLeft !== undefined && a.daysLeft > 30 && a.daysLeft <= 60)) && a.status === "Active").length;
+  const below90Count = scopedAlerts.filter(a => (a.tierKey === "below_90" || (a.daysLeft !== undefined && a.daysLeft > 60 && a.daysLeft <= 90)) && a.status === "Active").length;
+
+  const criticalCount = scopedAlerts.filter(a => (a.severity === "Critical" || (a.daysLeft !== undefined && a.daysLeft <= 7)) && a.status === "Active").length;
+  const lowStockCount = scopedAlerts.filter(a => a.type === "Low Stock Alert" && a.status === "Active").length;
+  const expiryCount = scopedAlerts.filter(a => (a.type === "Batch Expiry Alert" || a.tierKey) && a.status === "Active").length;
+  const rejectionCount = scopedAlerts.filter(a => a.type === "Quality Rejection Alert").length;
 
   // Filter with Multi-Tier Expiry logic
-  const filteredAlerts = alerts.filter(item => {
+  const filteredAlerts = scopedAlerts.filter(item => {
     const s = (searchTerm || "").toLowerCase();
     const matchesSearch =
       (item.title || item.description || "").toLowerCase().includes(s) ||
@@ -229,7 +257,7 @@ const StockExpiryAlerts = ({ screenPerm }) => {
       title: "",
       materialName: "",
       batchNo: `LOT-${String(Date.now()).slice(-4)}`,
-      plantLocation: "Plant 1 - Hyderabad East CBG",
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       currentVal: "Contaminated Spec",
       thresholdVal: "Standard Standard",
       actionRequired: ""
@@ -435,13 +463,30 @@ const StockExpiryAlerts = ({ screenPerm }) => {
                   Plant Installation Site
                 </label>
                 <select
-                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  required
+                  disabled={plantScope.isPlantRestricted}
+                  style={{
+                    width: "100%",
+                    padding: "9px 12px",
+                    borderRadius: "8px",
+                    border: "1px solid #cbd5e1",
+                    fontSize: "13.5px",
+                    backgroundColor: plantScope.isPlantRestricted ? "#f8fafc" : "#ffffff",
+                    cursor: plantScope.isPlantRestricted ? "not-allowed" : "pointer",
+                    boxSizing: "border-box"
+                  }}
                   value={formData.plantLocation}
                   onChange={(e) => setFormData({ ...formData, plantLocation: e.target.value })}
                 >
-                  <option value="Plant 1 - Hyderabad East CBG">Plant 1 - Hyderabad East CBG</option>
-                  <option value="Plant 2 - Medak Agri Hub">Plant 2 - Medak Agri Hub</option>
-                  <option value="Plant 3 - Nalgonda Biomass Facility">Plant 3 - Nalgonda Biomass Facility</option>
+                  <option value="">-- Choose Plant Installation Site --</option>
+                  {plants.map(p => {
+                    const pName = p.pltNm || p.plantNm || p.name;
+                    const pId = p.pltId || p.plantId || p.id || pName;
+                    return <option key={pId} value={pName}>{pName}</option>;
+                  })}
+                  {plantScope.isPlantRestricted && formData.plantLocation && !plants.some(p => (p.pltNm || p.plantNm || p.name) === formData.plantLocation) && (
+                    <option value={formData.plantLocation}>{formData.plantLocation}</option>
+                  )}
                 </select>
               </div>
 
@@ -1122,30 +1167,26 @@ const StockExpiryAlerts = ({ screenPerm }) => {
                             </div>
                           )}
                         </td>
-                        <td>
-                      <div className="inv-table-actions">
-                        {item.status !== "Resolved" && screenPerm.canEdit && (
-                          <button
-                            className="inv-icon-btn"
-                            title="Resolve Alert / Record Action"
-                            style={{ backgroundColor: "#dcfce7", color: "#15803d", borderColor: "#86efac" }}
-                            onClick={() => handleOpenResolve(item)}
-                          >
-                            <Check size={15} />
-                          </button>
-                        )}
-                        {item.type === "Quality Rejection Alert" && item.status !== "Quarantined" && screenPerm.canEdit && (
-                          <button
-                            className="inv-icon-btn"
-                            title="Quarantine Material"
-                            style={{ backgroundColor: "#ede9fe", color: "#7c3aed", borderColor: "#c4b5fd" }}
-                            onClick={() => handleQuarantine(item.id)}
-                          >
-                            <ShieldAlert size={15} />
-                          </button>
-                        )}
-                      </div>
-                    </td>
+                        <td style={{ textAlign: "center" }}>
+                          <TableActionMenu
+                            actions={[
+                              {
+                                label: "Resolve Alert",
+                                icon: Check,
+                                color: "#15803d",
+                                hidden: item.status === "Resolved" || !screenPerm.canEdit,
+                                onClick: () => handleOpenResolve(item)
+                              },
+                              {
+                                label: "Quarantine Material",
+                                icon: ShieldAlert,
+                                color: "#7c3aed",
+                                hidden: item.type !== "Quality Rejection Alert" || item.status === "Quarantined" || !screenPerm.canEdit,
+                                onClick: () => handleQuarantine(item.id)
+                              }
+                            ]}
+                          />
+                        </td>
                   </tr>
                 ))
               )}

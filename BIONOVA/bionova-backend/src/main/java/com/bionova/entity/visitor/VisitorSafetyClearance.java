@@ -1,5 +1,6 @@
 package com.bionova.entity.visitor;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -8,6 +9,7 @@ import lombok.Setter;
 @Table(name = "visitor_safety_clearances")
 @Getter
 @Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class VisitorSafetyClearance {
 
     @Id
@@ -43,5 +45,8 @@ public class VisitorSafetyClearance {
 
     @Column(name = "status", length = 50)
     private String status;
+
+    @Column(name = "plant_location", length = 150)
+    private String plantLocation;
 }
 

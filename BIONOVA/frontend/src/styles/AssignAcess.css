@@ -1755,9 +1755,9 @@
   left: 0;
   right: 0;
   bottom: 0;
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(2, 21, 63, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1772,12 +1772,15 @@
 }
 
 .aa-modal {
-  background: white;
-  border-radius: var(--radius);
+  background: #ffffff;
+  border-radius: 18px;
   width: 100%;
-  max-width: 520px;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.2);
+  max-width: 560px;
+  box-shadow: 0 24px 60px rgba(2, 21, 63, 0.35);
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: 92vh;
   animation: modalSlideIn 0.3s ease;
 }
 
@@ -1796,37 +1799,43 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 16px 24px;
-  border-bottom: 1.5px solid var(--border-color);
+  padding: 20px 24px;
+  background: linear-gradient(135deg, #02153f 0%, #002b80 100%);
+  color: #ffffff;
+  border-bottom: none;
 }
 
 .aa-modal-header h3 {
   margin: 0;
   font-size: 18px;
-  font-weight: 600;
-  color: var(--text-primary);
+  font-weight: 800;
+  color: #ffffff;
 }
 
 .aa-modal-close {
-  background: none;
+  background: rgba(255, 255, 255, 0.14);
   border: none;
-  color: var(--text-muted);
+  color: #ffffff;
   cursor: pointer;
-  padding: 4px;
-  border-radius: 6px;
+  width: 34px;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
   transition: var(--transition);
 }
 
 .aa-modal-close:hover {
-  background: #fee2e2;
-  color: #ef4444;
-  transform: rotate(90deg) scale(1.1);
+  background: rgba(255, 255, 255, 0.28);
+  color: #ffffff;
 }
 
 .aa-modal-body {
   padding: 24px;
   max-height: calc(90vh - 140px);
   overflow-y: auto;
+  background: #f8fafc;
 }
 
 .aa-modal-footer {

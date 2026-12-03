@@ -23,14 +23,16 @@ import {
   X,
   Save,
   Printer,
-  ChevronRight,
   ArrowLeft,
   Lock,
   Layers,
   Calendar
 } from "lucide-react";
+import ProcurementDashboard from "./supplychain/ProcurementDashboard.jsx";
+import TableActionMenu from "../TableActionMenu.jsx";
 import "../../styles/SupplyChainOperations.css";
 import { getScreenPermission } from "../../utils/permissions";
+import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant, isPlantMatch } from "../../utils/plantContext";
 import {
   getProcurementSuppliers,
   saveProcurementSupplier,
@@ -181,8 +183,9 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
   const { tab } = useParams();
   const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState(tab || "pos");
+  const [activeTab, setActiveTab] = useState(tab || "dashboard");
   const [plants, setPlants] = useState([]);
+  const plantScope = getUserPlantScope();
 
   // Data states
   const [suppliers, setSuppliers] = useState([]);
@@ -269,10 +272,17 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
   useEffect(() => {
     loadAllData();
     fetchPlants();
+    const handlePlantsUpdated = () => fetchPlants();
+    window.addEventListener("plantsUpdated", handlePlantsUpdated);
+    return () => window.removeEventListener("plantsUpdated", handlePlantsUpdated);
   }, []);
 
   useEffect(() => {
-    if (tab && ["pos", "requisitions", "vendors", "deliveries"].includes(tab)) {
+    if (!tab) {
+      setActiveTab("dashboard");
+      setFormMode(null);
+      setViewingItem(null);
+    } else if (["dashboard", "pos", "requisitions", "vendors", "deliveries"].includes(tab)) {
       setActiveTab(tab);
       setFormMode(null);
       setViewingItem(null);
@@ -280,22 +290,9 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
   }, [tab]);
 
   const fetchPlants = async () => {
-    try {
-      const token = sessionStorage.getItem("authToken") || localStorage.getItem("authToken") || "";
-      const res = await fetch(`${apiBaseUrl}/api/plants`, {
-        headers: {
-          "Authorization": `Bearer ${token}`
-        }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-          setPlants(data);
-          return;
-        }
-      }
-    } catch (e) {
-      console.warn("fetchPlants error:", e);
+    const active = await fetchActivePlants();
+    if (Array.isArray(active)) {
+      setPlants(active);
     }
   };
 
@@ -364,20 +361,22 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       console.warn("Using offline next PO calculation:", e);
     }
 
-    const defaultPlant = plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "Atirath Holdings (Mumbai)";
+    const defaultPlant = plantScope.isPlantRestricted
+      ? plantScope.userPltNm
+      : (plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "");
     const todayDDMMYYYY = formatToDDMMYYYY(new Date());
     const deliveryDDMMYYYY = formatToDDMMYYYY(new Date(Date.now() + 14 * 86400000));
 
     setPoForm({
       poNumber: nextPoNumber,
-      supplierName: suppliers[0]?.name || "Atirath Bio Supplies Ltd (Tier 1)",
+      supplierName: "",
       plantFacility: defaultPlant,
       orderDate: todayDDMMYYYY,
       deliveryDate: deliveryDDMMYYYY,
       paymentTerms: "Net 30 Days",
-      deliveryTerms: "FOR Destination Plant Site",
-      shippingAddress: "BioNova Industrial Bio-Energy Complex, Site Bay 4",
-      items: [{ description: "Energy Napier Grass Feedstock Consignment", sku: "SKU-AGRI-01", qty: 100, unit: "MT", unitPrice: 2200, taxRate: 5, lineTotal: 231000 }],
+      deliveryTerms: "",
+      shippingAddress: "",
+      items: [{ description: "", sku: "", qty: "", unit: "MT", unitPrice: "", taxRate: "", lineTotal: 0 }],
       status: "Issued"
     });
     setEditingItem(null);
@@ -434,15 +433,17 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
   // --- Purchase Requisition Operations ---
   const handleOpenCreatePR = () => {
     const nextSeq = String(requisitions.length + 1).padStart(4, "0");
-    const defaultPlant = plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "20 TPD CBG Plant (Rangareddy)";
+    const defaultPlant = plantScope.isPlantRestricted
+      ? plantScope.userPltNm
+      : (plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "");
     setPrForm({
       prNumber: `PR-2026-${nextSeq}`,
       department: "Biogas Operations",
       plantFacility: defaultPlant,
       priority: "Normal",
       requiredDate: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
-      justification: "Critical raw substrate procurement for anaerobic digester continuous feeding.",
-      items: [{ itemName: "Silage Bacterial Inoculant Enzyme", qty: 25, uom: "Kg", estCost: 45000 }],
+      justification: "",
+      items: [{ itemName: "", qty: "", uom: "Kg", estCost: "" }],
       status: "Pending Approval"
     });
     setEditingItem(null);
@@ -616,23 +617,26 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
   const handleOpenCreateGRN = () => {
     setGrnErrors({});
     const nextGrnNumber = generateNextGrnNumber(deliveryNotes);
-    const defaultPo = purchaseOrders[0];
+    const defaultPlant = plantScope.isPlantRestricted
+      ? plantScope.userPltNm
+      : (plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "");
     setGrnForm({
       grnNumber: nextGrnNumber,
-      poNumber: defaultPo?.poNumber || "PO-2026-0001",
-      supplierName: defaultPo?.supplierName || suppliers[0]?.name || "Atirath Bio Supplies Ltd",
-      transporter: "Gati-KWE Logistics Fleet",
+      poNumber: "",
+      supplierName: "",
+      plantFacility: defaultPlant,
+      transporter: "",
       vehicleNo: "",
       eWayBill: "",
       receivedDate: formatToDDMMYYYY(new Date()),
-      receivingZone: "Raw Feedstock Silo Yard",
-      orderedQty: 100,
-      dispatchedQty: 100,
-      receivedQty: 98.5,
-      acceptedQty: 98.5,
-      rejectedQty: 0,
+      receivingZone: "",
+      orderedQty: "",
+      dispatchedQty: "",
+      receivedQty: "",
+      acceptedQty: "",
+      rejectedQty: "",
       inspectionStatus: "Passed QC - Stock Updated",
-      remarks: "Material verified and cleared for silage yard un-loading."
+      remarks: ""
     });
     setEditingItem(null);
     setFormMode("create_grn");
@@ -701,6 +705,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
     const payload = {
       ...grnForm,
       id: editingItem ? editingItem.id : undefined,
+      plantFacility: grnForm.plantFacility || (plantScope.isPlantRestricted ? plantScope.userPltNm : ""),
       vehicleNo: cleanVehicle,
       eWayBill: rawEwb
     };
@@ -730,11 +735,26 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
     document.body.removeChild(link);
   };
 
-  // KPI Computations
-  const totalPoSpend = purchaseOrders.reduce((sum, p) => sum + Number(p.totalAmount || 0), 0);
-  const pendingPrCount = requisitions.filter(r => r.status === "Pending Approval").length;
-  const activeSuppliersCount = suppliers.filter(s => s.status === "Active").length;
-  const totalDeliveriesCount = deliveryNotes.length;
+  // Scoped Arrays & KPI Computations
+  const scopedPOs = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(purchaseOrders, (p) => p.plantFacility)
+    : purchaseOrders;
+  const scopedPRs = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(requisitions, (r) => r.plantFacility)
+    : requisitions;
+  const scopedSuppliers = plantScope.isPlantRestricted
+    ? suppliers.filter((s) => !s.plantFacility || isPlantMatch(s.plantFacility, plantScope.userPltNm))
+    : suppliers;
+  const scopedDeliveryNotes = plantScope.isPlantRestricted
+    ? deliveryNotes.filter((g) => g.plantFacility
+        ? isPlantMatch(g.plantFacility, plantScope.userPltNm)
+        : scopedPOs.some((p) => p.poNumber === g.poNumber))
+    : deliveryNotes;
+
+  const totalPoSpend = scopedPOs.reduce((sum, p) => sum + Number(p.totalAmount || 0), 0);
+  const pendingPrCount = scopedPRs.filter(r => r.status === "Pending Approval").length;
+  const activeSuppliersCount = scopedSuppliers.filter(s => s.status === "Active").length;
+  const totalDeliveriesCount = scopedDeliveryNotes.length;
 
   if (!screenPerm.canView) {
     return (
@@ -760,7 +780,16 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
     <div className="sco-container">
       <Sidebar onLogout={onLogout} />
       <div className="sco-main">
-        <Header title="Procurement & Purchase Order Management" onLogout={onLogout} />
+        <Header
+          title={{
+            dashboard: "Procurement Dashboard",
+            pos: "Purchase Orders (PO)",
+            requisitions: "Purchase Requisitions (PR)",
+            vendors: "Vendor & Supplier Directory",
+            deliveries: "Delivery Notes & GRN Tracking"
+          }[activeTab] || "Procurement & Purchase Order Management"}
+          onLogout={onLogout}
+        />
 
         <div className="sco-content">
           {/* Header Row: Tagline on Left, Buttons on Right Edge */}
@@ -792,7 +821,8 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
             </div>
           </div>
 
-          {/* KPI Summary Cards */}
+          {/* KPI Summary Cards (shown on Dashboard only; removed from individual pages) */}
+          {activeTab === "dashboard" && (
           <div className="sco-kpi-grid">
             <div className="sco-kpi-card">
               <div className="sco-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
@@ -834,46 +864,14 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
               </div>
             </div>
           </div>
-
-          {/* Submodule Navigation Tabs */}
-          <div className="sco-tabs-nav">
-            <button
-              className={`sco-tab-btn ${activeTab === "pos" ? "active" : ""}`}
-              onClick={() => handleTabChange("pos")}
-            >
-              <ShoppingCart size={16} /> Purchase Orders (PO)
-              <span className="badge-count">{purchaseOrders.length}</span>
-            </button>
-
-            <button
-              className={`sco-tab-btn ${activeTab === "requisitions" ? "active" : ""}`}
-              onClick={() => handleTabChange("requisitions")}
-            >
-              <FileCheck size={16} /> Purchase Requisitions (PR)
-              <span className="badge-count">{requisitions.length}</span>
-            </button>
-
-            <button
-              className={`sco-tab-btn ${activeTab === "vendors" ? "active" : ""}`}
-              onClick={() => handleTabChange("vendors")}
-            >
-              <Building size={16} /> Vendor & Supplier Directory
-              <span className="badge-count">{suppliers.length}</span>
-            </button>
-
-            <button
-              className={`sco-tab-btn ${activeTab === "deliveries" ? "active" : ""}`}
-              onClick={() => handleTabChange("deliveries")}
-            >
-              <Truck size={16} /> Delivery Notes & GRN Tracking
-              <span className="badge-count">{deliveryNotes.length}</span>
-            </button>
-          </div>
+          )}
 
           {/* ────────────────────────────────────────────────────────────── */}
           {/* FULL PAGE FORM: CREATE / EDIT PURCHASE ORDER                   */}
           {/* ────────────────────────────────────────────────────────────── */}
           {formMode === "create_po" && (
+            <div className="sco-form-modal-overlay" onClick={() => setFormMode(null)}>
+              <div className="sco-form-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="sco-form-card">
               <div className="sco-form-title">
                 <span>{editingItem ? "Edit Purchase Order" : "Generate Enterprise Purchase Order (PO)"}</span>
@@ -922,8 +920,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       onChange={(e) => setPoForm({ ...poForm, supplierName: e.target.value })}
                     >
                       <option value="">-- Choose Vendor --</option>
-                      {suppliers.map(s => <option key={s.id} value={s.name}>{s.name} ({s.tier})</option>)}
-                      {!suppliers.length && <option value="Agritech Agro Bio Solutions Ltd">Agritech Agro Bio Solutions Ltd</option>}
+                      {scopedSuppliers.map(s => <option key={s.id} value={s.name}>{s.name} ({s.tier})</option>)}
                     </select>
                   </div>
 
@@ -932,7 +929,9 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                     <select
                       required
                       value={poForm.plantFacility}
+                      disabled={plantScope.isPlantRestricted}
                       onChange={(e) => setPoForm({ ...poForm, plantFacility: e.target.value })}
+                      style={plantScope.isPlantRestricted ? { backgroundColor: "#f8fafc", cursor: "not-allowed" } : {}}
                     >
                       <option value="" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>-- Choose Plant / Facility --</option>
                       {plants.map(p => {
@@ -944,14 +943,8 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                           </option>
                         );
                       })}
-                      {!plants.length && (
-                        <>
-                          <option value="20 TPD CBG Plant (Rangareddy)" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>20 TPD CBG Plant (Rangareddy)</option>
-                          <option value="Atirath Holdings (Mumbai)" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>Atirath Holdings (Mumbai)</option>
-                          <option value="Atirath CBG (Banglore)" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>Atirath CBG (Banglore)</option>
-                          <option value="Sivaram Industries (Rangareddy)" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>Sivaram Industries (Rangareddy)</option>
-                          <option value="Main Processing Plant - Unit 1 (Rangareddy)" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>Main Processing Plant - Unit 1 (Rangareddy)</option>
-                        </>
+                      {plantScope.isPlantRestricted && poForm.plantFacility && !plants.some(p => (p.pltNm || p.plantNm || p.plantName || p.name) === poForm.plantFacility) && (
+                        <option value={poForm.plantFacility}>{poForm.plantFacility}</option>
                       )}
                     </select>
                   </div>
@@ -1121,12 +1114,16 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                 </div>
               </form>
             </div>
+              </div>
+            </div>
           )}
 
           {/* ────────────────────────────────────────────────────────────── */}
-          {/* FULL PAGE FORM: CREATE REQUISITION (PR)                        */}
+          {/* FORM MODAL: CREATE REQUISITION (PR)                            */}
           {/* ────────────────────────────────────────────────────────────── */}
           {formMode === "create_pr" && (
+            <div className="sco-form-modal-overlay" onClick={() => setFormMode(null)}>
+              <div className="sco-form-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="sco-form-card">
               <div className="sco-form-title">
                 <span>Raise Purchase Requisition (PR)</span>
@@ -1164,7 +1161,9 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                     <select
                       required
                       value={prForm.plantFacility}
+                      disabled={plantScope.isPlantRestricted}
                       onChange={(e) => setPrForm({ ...prForm, plantFacility: e.target.value })}
+                      style={plantScope.isPlantRestricted ? { backgroundColor: "#f8fafc", cursor: "not-allowed" } : {}}
                     >
                       <option value="" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>-- Choose Plant / Facility --</option>
                       {plants.map(p => {
@@ -1176,14 +1175,8 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                           </option>
                         );
                       })}
-                      {!plants.length && (
-                        <>
-                          <option value="20 TPD CBG Plant (Rangareddy)" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>20 TPD CBG Plant (Rangareddy)</option>
-                          <option value="Atirath Holdings (Mumbai)" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>Atirath Holdings (Mumbai)</option>
-                          <option value="Atirath CBG (Banglore)" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>Atirath CBG (Banglore)</option>
-                          <option value="Sivaram Industries (Rangareddy)" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>Sivaram Industries (Rangareddy)</option>
-                          <option value="Main Processing Plant - Unit 1 (Rangareddy)" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>Main Processing Plant - Unit 1 (Rangareddy)</option>
-                        </>
+                      {plantScope.isPlantRestricted && prForm.plantFacility && !plants.some(p => (p.pltNm || p.plantNm || p.plantName || p.name) === prForm.plantFacility) && (
+                        <option value={prForm.plantFacility}>{prForm.plantFacility}</option>
                       )}
                     </select>
                   </div>
@@ -1301,12 +1294,16 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                 </div>
               </form>
             </div>
+              </div>
+            </div>
           )}
 
           {/* ────────────────────────────────────────────────────────────── */}
-          {/* FULL PAGE FORM: ONBOARD SUPPLIER                               */}
+          {/* FORM MODAL: ONBOARD SUPPLIER                                   */}
           {/* ────────────────────────────────────────────────────────────── */}
           {formMode === "create_supplier" && (
+            <div className="sco-form-modal-overlay" onClick={() => { setFormMode(null); setEditingItem(null); setSupplierErrors({}); }}>
+              <div className="sco-form-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="sco-form-card">
               <div className="sco-form-title">
                 <span>{editingItem ? "Edit Vendor / Supplier Profile" : "Onboard Vendor / Supplier"}</span>
@@ -1511,12 +1508,16 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                 </div>
               </form>
             </div>
+              </div>
+            </div>
           )}
 
           {/* ────────────────────────────────────────────────────────────── */}
-          {/* FULL PAGE FORM: CREATE DELIVERY NOTE (GRN)                     */}
+          {/* FORM MODAL: CREATE DELIVERY NOTE (GRN)                         */}
           {/* ────────────────────────────────────────────────────────────── */}
           {formMode === "create_grn" && (
+            <div className="sco-form-modal-overlay" onClick={() => { setFormMode(null); setEditingItem(null); setGrnErrors({}); }}>
+              <div className="sco-form-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="sco-form-card">
               <div className="sco-form-title">
                 <span>{editingItem ? "Edit Delivery Note (GRN)" : "Record Inward Delivery Note (GRN)"}</span>
@@ -1587,18 +1588,20 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                   <div className="sco-form-group">
                     <label>Reference Purchase Order (PO) <span className="required">*</span></label>
                     <select
+                      required
                       value={grnForm.poNumber}
                       onChange={(e) => {
-                        const selPo = purchaseOrders.find(p => p.poNumber === e.target.value);
+                        const selPo = scopedPOs.find(p => p.poNumber === e.target.value);
                         setGrnForm({
                           ...grnForm,
                           poNumber: e.target.value,
-                          supplierName: selPo?.supplierName || grnForm.supplierName
+                          supplierName: selPo?.supplierName || grnForm.supplierName,
+                          plantFacility: selPo?.plantFacility || grnForm.plantFacility
                         });
                       }}
                     >
-                      {purchaseOrders.map(p => <option key={p.id} value={p.poNumber}>{p.poNumber} — {p.supplierName}</option>)}
-                      {!purchaseOrders.length && <option value="PO-2026-0001">PO-2026-0001 (Direct PO)</option>}
+                      <option value="">-- Choose Reference Purchase Order --</option>
+                      {scopedPOs.map(p => <option key={p.id} value={p.poNumber}>{p.poNumber} — {p.supplierName}</option>)}
                     </select>
                   </div>
 
@@ -1765,12 +1768,31 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                 </div>
               </form>
             </div>
+              </div>
+            </div>
+          )}
+
+          {/* ────────────────────────────────────────────────────────────── */}
+          {/* TAB 0: PROCUREMENT DASHBOARD                                   */}
+          {/* ────────────────────────────────────────────────────────────── */}
+          {activeTab === "dashboard" && (
+            <ProcurementDashboard
+              purchaseOrders={scopedPOs}
+              requisitions={scopedPRs}
+              suppliers={scopedSuppliers}
+              deliveryNotes={scopedDeliveryNotes}
+              onNavigateTab={handleTabChange}
+              onOpenCreatePO={handleOpenCreatePO}
+              onOpenCreatePR={handleOpenCreatePR}
+              onOpenCreateSupplier={handleOpenCreateSupplier}
+              onOpenCreateGRN={handleOpenCreateGRN}
+            />
           )}
 
           {/* ────────────────────────────────────────────────────────────── */}
           {/* TAB 1: PURCHASE ORDERS (PO) TABLE                              */}
           {/* ────────────────────────────────────────────────────────────── */}
-          {activeTab === "pos" && !formMode && (
+          {activeTab === "pos" && (
             <div className="sco-card">
               <div className="sco-card-header">
                 <h3 className="sco-card-title">
@@ -1779,7 +1801,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                 </h3>
                 <div className="d-flex align-items-center gap-2">
                   <button
-                    onClick={() => exportToCSV(purchaseOrders, "Purchase_Orders")}
+                    onClick={() => exportToCSV(scopedPOs, "Purchase_Orders")}
                     className="sco-btn-secondary"
                   >
                     <Download size={14} /> Export CSV
@@ -1814,7 +1836,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                   </div>
                 </div>
 
-                {purchaseOrders.length === 0 ? (
+                {scopedPOs.length === 0 ? (
                   <div className="sco-empty-state">
                     <div className="icon"><ShoppingCart size={40} /></div>
                     <h3>No Purchase Orders Found</h3>
@@ -1840,7 +1862,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                         </tr>
                       </thead>
                       <tbody>
-                        {purchaseOrders
+                        {scopedPOs
                           .filter(po => {
                             const matchSearch =
                               po.poNumber?.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -1866,30 +1888,30 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                                 </span>
                               </td>
                               <td style={{ textAlign: "right" }}>
-                                <button
-                                  onClick={() => setViewingItem({ type: "po", data: po })}
-                                  className="sco-btn-icon"
-                                  title="View / Print PO Voucher"
-                                >
-                                  <Printer size={15} />
-                                </button>
-                                <button
-                                  onClick={() =>
-                                    setDeleteConfirm({
-                                      isOpen: true,
-                                      title: "Delete Purchase Order",
-                                      message: `Are you sure you want to delete Purchase Order "${po.poNumber}"? This action cannot be undone.`,
-                                      onConfirm: async () => {
-                                        await deletePurchaseOrder(po.id);
-                                        await loadAllData();
-                                      }
-                                    })
-                                  }
-                                  className="sco-btn-icon danger"
-                                  title="Delete PO"
-                                >
-                                  <Trash2 size={15} />
-                                </button>
+                                <TableActionMenu
+                                  actions={[
+                                    {
+                                      label: "View / Print PO",
+                                      icon: Printer,
+                                      onClick: () => setViewingItem({ type: "po", data: po })
+                                    },
+                                    {
+                                      label: "Delete PO",
+                                      icon: Trash2,
+                                      danger: true,
+                                      onClick: () =>
+                                        setDeleteConfirm({
+                                          isOpen: true,
+                                          title: "Delete Purchase Order",
+                                          message: `Are you sure you want to delete Purchase Order "${po.poNumber}"? This action cannot be undone.`,
+                                          onConfirm: async () => {
+                                            await deletePurchaseOrder(po.id);
+                                            await loadAllData();
+                                          }
+                                        })
+                                    }
+                                  ]}
+                                />
                               </td>
                             </tr>
                           ))}
@@ -1904,7 +1926,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
           {/* ────────────────────────────────────────────────────────────── */}
           {/* TAB 2: PURCHASE REQUISITIONS (PR) TABLE                        */}
           {/* ────────────────────────────────────────────────────────────── */}
-          {activeTab === "requisitions" && !formMode && (
+          {activeTab === "requisitions" && (
             <div className="sco-card">
               <div className="sco-card-header">
                 <h3 className="sco-card-title">
@@ -1913,7 +1935,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                 </h3>
                 <div className="d-flex align-items-center gap-2">
                   <button
-                    onClick={() => exportToCSV(requisitions, "Purchase_Requisitions")}
+                    onClick={() => exportToCSV(scopedPRs, "Purchase_Requisitions")}
                     className="sco-btn-secondary"
                   >
                     <Download size={14} /> Export CSV
@@ -1922,7 +1944,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
               </div>
 
               <div className="sco-card-body">
-                {requisitions.length === 0 ? (
+                {scopedPRs.length === 0 ? (
                   <div className="sco-empty-state">
                     <div className="icon"><FileCheck size={40} /></div>
                     <h3>No Requisitions Found</h3>
@@ -1947,7 +1969,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                         </tr>
                       </thead>
                       <tbody>
-                        {requisitions.map((pr) => (
+                        {scopedPRs.map((pr) => (
                           <tr key={pr.id}>
                             <td style={{ fontWeight: "700" }}>{pr.prNumber}</td>
                             <td>{pr.department}</td>
@@ -1965,44 +1987,40 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                               </span>
                             </td>
                             <td style={{ textAlign: "right" }}>
-                              {pr.status === "Pending Approval" ? (
-                                <div className="d-flex justify-content-end gap-1">
-                                  <button
-                                    onClick={() => handleApprovePR(pr, "Approved")}
-                                    className="sco-btn-primary"
-                                    style={{ padding: "4px 8px", fontSize: "12px", background: "#16a34a" }}
-                                    title="Approve Requisition"
-                                  >
-                                    Approve
-                                  </button>
-                                  <button
-                                    onClick={() => handleApprovePR(pr, "Rejected")}
-                                    className="sco-btn-secondary"
-                                    style={{ padding: "4px 8px", fontSize: "12px", color: "#dc2626" }}
-                                    title="Reject Requisition"
-                                  >
-                                    Reject
-                                  </button>
-                                </div>
-                              ) : (
-                                <button
-                                  onClick={() =>
-                                    setDeleteConfirm({
-                                      isOpen: true,
-                                      title: "Delete Purchase Requisition",
-                                      message: `Are you sure you want to delete Requisition "${pr.prNumber}"? This action cannot be undone.`,
-                                      onConfirm: async () => {
-                                        await deletePurchaseRequisition(pr.id);
-                                        await loadAllData();
-                                      }
-                                    })
+                              <TableActionMenu
+                                actions={[
+                                  {
+                                    label: "Approve Requisition",
+                                    icon: CheckCircle2,
+                                    color: "#16a34a",
+                                    hidden: pr.status !== "Pending Approval",
+                                    onClick: () => handleApprovePR(pr, "Approved")
+                                  },
+                                  {
+                                    label: "Reject Requisition",
+                                    icon: X,
+                                    danger: true,
+                                    hidden: pr.status !== "Pending Approval",
+                                    onClick: () => handleApprovePR(pr, "Rejected")
+                                  },
+                                  {
+                                    label: "Delete Requisition",
+                                    icon: Trash2,
+                                    danger: true,
+                                    hidden: pr.status === "Pending Approval",
+                                    onClick: () =>
+                                      setDeleteConfirm({
+                                        isOpen: true,
+                                        title: "Delete Purchase Requisition",
+                                        message: `Are you sure you want to delete Requisition "${pr.prNumber}"? This action cannot be undone.`,
+                                        onConfirm: async () => {
+                                          await deletePurchaseRequisition(pr.id);
+                                          await loadAllData();
+                                        }
+                                      })
                                   }
-                                  className="sco-btn-icon danger"
-                                  title="Delete Requisition"
-                                >
-                                  <Trash2 size={15} />
-                                </button>
-                              )}
+                                ]}
+                              />
                             </td>
                           </tr>
                         ))}
@@ -2017,7 +2035,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
           {/* ────────────────────────────────────────────────────────────── */}
           {/* TAB 3: VENDOR / SUPPLIER DATABASE TABLE                        */}
           {/* ────────────────────────────────────────────────────────────── */}
-          {activeTab === "vendors" && !formMode && (
+          {activeTab === "vendors" && (
             <div className="sco-card">
               <div className="sco-card-header">
                 <h3 className="sco-card-title">
@@ -2026,7 +2044,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                 </h3>
                 <div className="d-flex align-items-center gap-2">
                   <button
-                    onClick={() => exportToCSV(suppliers, "Suppliers_Directory")}
+                    onClick={() => exportToCSV(scopedSuppliers, "Suppliers_Directory")}
                     className="sco-btn-secondary"
                   >
                     <Download size={14} /> Export CSV
@@ -2047,7 +2065,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                   </div>
                 </div>
 
-                {suppliers.length === 0 ? (
+                {scopedSuppliers.length === 0 ? (
                   <div className="sco-empty-state">
                     <div className="icon"><Building size={40} /></div>
                     <h3>No Suppliers Registered</h3>
@@ -2056,7 +2074,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       <Plus size={16} /> Onboard Supplier
                     </button>
                   </div>
-                ) : suppliers.filter((s) => {
+                ) : scopedSuppliers.filter((s) => {
                     if (!searchQuery.trim()) return true;
                     const q = searchQuery.toLowerCase().trim();
                     return (
@@ -2092,7 +2110,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                         </tr>
                       </thead>
                       <tbody>
-                        {suppliers
+                        {scopedSuppliers
                           .filter((s) => {
                             if (!searchQuery.trim()) return true;
                             const q = searchQuery.toLowerCase().trim();
@@ -2118,39 +2136,35 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                               <td>{s.paymentTerms}</td>
                               <td><span className="sco-badge badge-green">{s.status}</span></td>
                               <td style={{ textAlign: "right" }}>
-                                <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                                  <button
-                                    onClick={() => setViewingItem({ type: "supplier", data: s })}
-                                    className="sco-btn-icon"
-                                    title="View Supplier Details"
-                                  >
-                                    <Eye size={15} />
-                                  </button>
-                                  <button
-                                    onClick={() => handleOpenEditSupplier(s)}
-                                    className="sco-btn-icon"
-                                    title="Edit Supplier Details"
-                                  >
-                                    <Edit2 size={15} />
-                                  </button>
-                                  <button
-                                    onClick={() =>
-                                      setDeleteConfirm({
-                                        isOpen: true,
-                                        title: "Delete Supplier Record",
-                                        message: `Are you sure you want to delete "${s.name}"? This action cannot be undone.`,
-                                        onConfirm: async () => {
-                                          await deleteProcurementSupplier(s.id);
-                                          await loadAllData();
-                                        }
-                                      })
+                                <TableActionMenu
+                                  actions={[
+                                    {
+                                      label: "View Details",
+                                      icon: Eye,
+                                      onClick: () => setViewingItem({ type: "supplier", data: s })
+                                    },
+                                    {
+                                      label: "Edit Supplier",
+                                      icon: Edit2,
+                                      onClick: () => handleOpenEditSupplier(s)
+                                    },
+                                    {
+                                      label: "Delete Supplier",
+                                      icon: Trash2,
+                                      danger: true,
+                                      onClick: () =>
+                                        setDeleteConfirm({
+                                          isOpen: true,
+                                          title: "Delete Supplier Record",
+                                          message: `Are you sure you want to delete "${s.name}"? This action cannot be undone.`,
+                                          onConfirm: async () => {
+                                            await deleteProcurementSupplier(s.id);
+                                            await loadAllData();
+                                          }
+                                        })
                                     }
-                                    className="sco-btn-icon danger"
-                                    title="Delete Supplier"
-                                  >
-                                    <Trash2 size={15} />
-                                  </button>
-                                </div>
+                                  ]}
+                                />
                               </td>
                             </tr>
                           ))}
@@ -2165,7 +2179,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
           {/* ────────────────────────────────────────────────────────────── */}
           {/* TAB 4: DELIVERY NOTES & GRN TRACKING TABLE                     */}
           {/* ────────────────────────────────────────────────────────────── */}
-          {activeTab === "deliveries" && !formMode && (
+          {activeTab === "deliveries" && (
             <div className="sco-card">
               <div className="sco-card-header">
                 <h3 className="sco-card-title">
@@ -2174,7 +2188,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                 </h3>
                 <div className="d-flex align-items-center gap-2">
                   <button
-                    onClick={() => exportToCSV(deliveryNotes, "Delivery_Notes_GRN")}
+                    onClick={() => exportToCSV(scopedDeliveryNotes, "Delivery_Notes_GRN")}
                     className="sco-btn-secondary"
                   >
                     <Download size={14} /> Export CSV
@@ -2195,7 +2209,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                   </div>
                 </div>
 
-                {deliveryNotes.length === 0 ? (
+                {scopedDeliveryNotes.length === 0 ? (
                   <div className="sco-empty-state">
                     <div className="icon"><Truck size={40} /></div>
                     <h3>No Delivery Notes Logged</h3>
@@ -2204,7 +2218,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       <Plus size={16} /> Log Inward Delivery
                     </button>
                   </div>
-                ) : deliveryNotes.filter((g) => {
+                ) : scopedDeliveryNotes.filter((g) => {
                     if (!searchQuery.trim()) return true;
                     const q = searchQuery.toLowerCase().trim();
                     return (
@@ -2238,7 +2252,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                         </tr>
                       </thead>
                       <tbody>
-                        {deliveryNotes
+                        {scopedDeliveryNotes
                           .filter((g) => {
                             if (!searchQuery.trim()) return true;
                             const q = searchQuery.toLowerCase().trim();
@@ -2266,39 +2280,35 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                                 </span>
                               </td>
                               <td style={{ textAlign: "right" }}>
-                                <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                                  <button
-                                    onClick={() => setViewingItem({ type: "grn", data: g })}
-                                    className="sco-btn-icon"
-                                    title="View Delivery Note Details"
-                                  >
-                                    <Eye size={15} />
-                                  </button>
-                                  <button
-                                    onClick={() => handleOpenEditGRN(g)}
-                                    className="sco-btn-icon"
-                                    title="Edit Delivery Note"
-                                  >
-                                    <Edit2 size={15} />
-                                  </button>
-                                  <button
-                                    onClick={() =>
-                                      setDeleteConfirm({
-                                        isOpen: true,
-                                        title: "Delete Delivery Note",
-                                        message: `Are you sure you want to delete Delivery Note "${g.grnNumber}"? This action cannot be undone.`,
-                                        onConfirm: async () => {
-                                          await deleteDeliveryNote(g.id);
-                                          await loadAllData();
-                                        }
-                                      })
+                                <TableActionMenu
+                                  actions={[
+                                    {
+                                      label: "View Delivery Note",
+                                      icon: Eye,
+                                      onClick: () => setViewingItem({ type: "grn", data: g })
+                                    },
+                                    {
+                                      label: "Edit Delivery Note",
+                                      icon: Edit2,
+                                      onClick: () => handleOpenEditGRN(g)
+                                    },
+                                    {
+                                      label: "Delete Delivery Note",
+                                      icon: Trash2,
+                                      danger: true,
+                                      onClick: () =>
+                                        setDeleteConfirm({
+                                          isOpen: true,
+                                          title: "Delete Delivery Note",
+                                          message: `Are you sure you want to delete Delivery Note "${g.grnNumber}"? This action cannot be undone.`,
+                                          onConfirm: async () => {
+                                            await deleteDeliveryNote(g.id);
+                                            await loadAllData();
+                                          }
+                                        })
                                     }
-                                    className="sco-btn-icon danger"
-                                    title="Delete GRN"
-                                  >
-                                    <Trash2 size={15} />
-                                  </button>
-                                </div>
+                                  ]}
+                                />
                               </td>
                             </tr>
                           ))}

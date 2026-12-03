@@ -22,6 +22,7 @@ import {
   Save
 } from "lucide-react";
 import { getFundingSources, saveFundingSource, deleteFundingSource } from "./executiveApi";
+import TableActionMenu from "../../TableActionMenu.jsx";
 
 const INITIAL_FACILITIES = [];
 
@@ -56,8 +57,8 @@ const TreasurySourcing = () => {
     sanctioned: "",
     received: "",
     outstanding: "",
-    interestRate: "8.50% p.a.",
-    tenor: "10 Years",
+    interestRate: "",
+    tenor: "",
     target: "",
     status: "Active & Disbursing"
   });
@@ -645,22 +646,12 @@ const TreasurySourcing = () => {
                       </span>
                     </td>
                     <td style={{ textAlign: "right" }}>
-                      <div style={{ display: "flex", justifyContent: "flex-end", gap: "6px" }}>
-                        <button
-                          onClick={() => handleOpenModal(f)}
-                          title="Edit Facility"
-                          style={{ border: "none", background: "#f1f5f9", borderRadius: "6px", padding: "6px", cursor: "pointer", color: "#059669" }}
-                        >
-                          <Edit2 size={15} />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(f.id)}
-                          title="Delete Facility"
-                          style={{ border: "none", background: "#f1f5f9", borderRadius: "6px", padding: "6px", cursor: "pointer", color: "#dc2626" }}
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
+                      <TableActionMenu
+                        actions={[
+                          { label: "Edit Facility", icon: Edit2, color: "#059669", onClick: () => handleOpenModal(f) },
+                          { label: "Delete Facility", icon: Trash2, danger: true, onClick: () => handleDelete(f.id) }
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))

@@ -18,8 +18,10 @@ import {
   getStoredData,
   saveStoredData
 } from "./visitorData";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const MaterialOutward = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
   const [outwardLogs, setOutwardLogs] = useState(() =>
     getStoredData(STORAGE_KEYS.MATERIAL_OUTWARD, INITIAL_OUTWARD)
   );
@@ -42,7 +44,7 @@ const MaterialOutward = ({ onNavigate }) => {
     recipient: "",
     vehicleNo: "",
     type: "Non-Returnable (Finished Goods)",
-    authorizedBy: "Rajesh Kumar (Plant Operations Head)"
+    authorizedBy: ""
   });
 
   const handleCreateOutward = (e) => {
@@ -53,6 +55,7 @@ const MaterialOutward = ({ onNavigate }) => {
       id: `MO-2026-${String(outwardLogs.length + 22).padStart(3, "0")}`,
       date: new Date().toISOString().slice(0, 10),
       ...formData,
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       gateSignOffTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       status: "Dispatched"
     };
@@ -63,7 +66,11 @@ const MaterialOutward = ({ onNavigate }) => {
     setIsModalOpen(false);
   };
 
-  const filtered = outwardLogs.filter(
+  const scopedOutwardLogs = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(outwardLogs, (item) => item.plantLocation)
+    : outwardLogs;
+
+  const filtered = scopedOutwardLogs.filter(
     (item) =>
       item.itemDescription.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.recipient.toLowerCase().includes(searchTerm.toLowerCase()) ||

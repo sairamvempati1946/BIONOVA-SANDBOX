@@ -275,9 +275,9 @@ export function generateLiveSkuPreview(category, specs = {}, nextSerial = "0001"
     case "AGRI":
     case "AGRI_FEEDSTOCK": {
       format = "AGR-[ITEM]-[GRADE]-[PACK_SIZE]-[SERIAL]";
-      const item = (specs.itemType || specs.item || "").trim().toUpperCase() || "MZE";
-      const grade = (specs.grade || "").trim().toUpperCase() || "A1";
-      const pack = (specs.packSize || specs.pack || "").trim().toUpperCase() || "050";
+      const item = (specs.itemType || specs.item || "").trim().toUpperCase() || "___";
+      const grade = (specs.grade || "").trim().toUpperCase() || "___";
+      const pack = (specs.packSize || specs.pack || "").trim().toUpperCase() || "___";
 
       if (!specs.itemType && !specs.item) missing.push("Item Type");
       if (!specs.grade) missing.push("Grade");
@@ -294,9 +294,9 @@ export function generateLiveSkuPreview(category, specs = {}, nextSerial = "0001"
     case "CIVIL_BOM":
     case "PLANT_CONSTRUCTION": {
       format = "PCB-[DISCIPLINE]-[ITEM]-[SPECIFICATION]-[SERIAL]";
-      const disc = (specs.discipline || "").trim().toUpperCase() || "CIV";
-      const item = (specs.item || specs.materialCode || "").trim().toUpperCase() || "CON";
-      const spec = (specs.specification || specs.spec || "").trim().toUpperCase() || "001";
+      const disc = (specs.discipline || "").trim().toUpperCase() || "___";
+      const item = (specs.item || specs.materialCode || "").trim().toUpperCase() || "___";
+      const spec = (specs.specification || specs.spec || "").trim().toUpperCase() || "___";
 
       if (!specs.discipline) missing.push("Discipline");
       if (!specs.item && !specs.materialCode) missing.push("Item Code");
@@ -313,12 +313,12 @@ export function generateLiveSkuPreview(category, specs = {}, nextSerial = "0001"
     case "FASTENERS":
     case "HARDWARE": {
       format = "FST-[TYPE]-[MATERIAL]-[DIAMETER]-[LENGTH]-[GRADE]-[SERIAL]";
-      const type = (specs.fastenerType || specs.type || "").trim().toUpperCase() || "BLT";
-      const mat = (specs.material || "").trim().toUpperCase() || "SS304";
-      const dia = (specs.diameter || "").trim().toUpperCase() || "M12";
-      let len = (specs.length || "").trim().toUpperCase() || "050";
+      const type = (specs.fastenerType || specs.type || "").trim().toUpperCase() || "___";
+      const mat = (specs.material || "").trim().toUpperCase() || "___";
+      const dia = (specs.diameter || "").trim().toUpperCase() || "___";
+      let len = (specs.length || "").trim().toUpperCase() || "___";
       if (type === "NUT" || type === "WSH") len = "000";
-      const grd = (specs.fastenerGrade || specs.grade || "").trim().toUpperCase() || "G8";
+      const grd = (specs.fastenerGrade || specs.grade || "").trim().toUpperCase() || "___";
 
       if (!specs.fastenerType && !specs.type) missing.push("Fastener Type");
       if (!specs.material) missing.push("Material");
@@ -338,9 +338,9 @@ export function generateLiveSkuPreview(category, specs = {}, nextSerial = "0001"
     }
     case "INSTRUMENTATION": {
       format = "INS-[TYPE]-[RANGE]-[CONNECTION]-[SERIAL]";
-      const type = (specs.instrumentType || specs.type || "").trim().toUpperCase() || "PRS";
-      const range = (specs.range || "").trim().toUpperCase() || "010BAR";
-      const conn = (specs.connection || specs.conn || "").trim().toUpperCase() || "THD";
+      const type = (specs.instrumentType || specs.type || "").trim().toUpperCase() || "___";
+      const range = (specs.range || "").trim().toUpperCase() || "___";
+      const conn = (specs.connection || specs.conn || "").trim().toUpperCase() || "___";
 
       if (!specs.instrumentType && !specs.type) missing.push("Instrument Type");
       if (!specs.range) missing.push("Range");
@@ -358,9 +358,9 @@ export function generateLiveSkuPreview(category, specs = {}, nextSerial = "0001"
     default: {
       if (specs.subType === "INSTRUMENTATION" || specs.instrumentType) {
         format = "INS-[TYPE]-[RANGE]-[CONNECTION]-[SERIAL]";
-        const type = (specs.instrumentType || specs.type || "").trim().toUpperCase() || "PRS";
-        const range = (specs.range || "").trim().toUpperCase() || "010BAR";
-        const conn = (specs.connection || specs.conn || "").trim().toUpperCase() || "THD";
+        const type = (specs.instrumentType || specs.type || "").trim().toUpperCase() || "___";
+        const range = (specs.range || "").trim().toUpperCase() || "___";
+        const conn = (specs.connection || specs.conn || "").trim().toUpperCase() || "___";
 
         if (!specs.instrumentType && !specs.type) missing.push("Instrument Type");
         if (!specs.range) missing.push("Range");
@@ -374,10 +374,10 @@ export function generateLiveSkuPreview(category, specs = {}, nextSerial = "0001"
         sku = `INS-${type}-${range}-${conn}-${serialStr}`;
       } else {
         format = "PIP-[TYPE]-[MATERIAL]-[SIZE]-[PRESSURE_CLASS]-[SERIAL]";
-        const type = (specs.pipingType || specs.type || "").trim().toUpperCase() || "ELB";
-        const mat = (specs.pipingMaterial || specs.material || "").trim().toUpperCase() || "CS";
-        const size = (specs.pipingSize || specs.size || "").trim().toUpperCase() || "050";
-        const pclass = (specs.pressureClass || specs.pclass || "").trim().toUpperCase() || "150";
+        const type = (specs.pipingType || specs.type || "").trim().toUpperCase() || "___";
+        const mat = (specs.pipingMaterial || specs.material || "").trim().toUpperCase() || "___";
+        const size = (specs.pipingSize || specs.size || "").trim().toUpperCase() || "___";
+        const pclass = (specs.pressureClass || specs.pclass || "").trim().toUpperCase() || "___";
 
         if (!specs.pipingType && !specs.type) missing.push("Piping Type");
         if (!specs.pipingMaterial && !specs.material) missing.push("Material");

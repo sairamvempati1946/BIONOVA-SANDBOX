@@ -21,8 +21,12 @@ import {
   getStoredData,
   saveStoredData
 } from "./visitorData";
+import TableActionMenu from "../../TableActionMenu.jsx";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const VisitRequest = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
+  const defaultPlant = plantScope.isPlantRestricted ? plantScope.userPltNm : "";
   const [requests, setRequests] = useState(() =>
     getStoredData(STORAGE_KEYS.REQUESTS, INITIAL_REQUESTS)
   );
@@ -45,12 +49,12 @@ const VisitRequest = ({ onNavigate }) => {
     email: "",
     phone: "",
     visitorCategory: "Vendor / OEM Specialist",
-    hostName: "Rajesh Kumar (Plant Operations Head)",
-    plantLocation: "Plant 1 - Hyderabad East CBG",
+    hostName: "",
+    plantLocation: defaultPlant,
     requestedDate: new Date().toISOString().slice(0, 10),
-    requestedTime: "11:00 AM",
+    requestedTime: "",
     purpose: "",
-    visitorCount: 1
+    visitorCount: ""
   });
 
   const handleStatusChange = (id, newStatus) => {
@@ -80,8 +84,8 @@ const VisitRequest = ({ onNavigate }) => {
       email: "",
       phone: "",
       visitorCategory: "Vendor / OEM Specialist",
-      hostName: "Rajesh Kumar (Plant Operations Head)",
-      plantLocation: "Plant 1 - Hyderabad East CBG",
+      hostName: "",
+      plantLocation: defaultPlant,
       requestedDate: new Date().toISOString().slice(0, 10),
       requestedTime: "11:00 AM",
       purpose: "",
@@ -89,7 +93,11 @@ const VisitRequest = ({ onNavigate }) => {
     });
   };
 
-  const filteredRequests = requests.filter((r) => {
+  const scopedRequests = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(requests, (r) => r.plantLocation)
+    : requests;
+
+  const filteredRequests = scopedRequests.filter((r) => {
     const matchSearch =
       r.requesterName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       r.organization.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -470,26 +478,24 @@ const VisitRequest = ({ onNavigate }) => {
                     </span>
                   </td>
                   <td style={{ textAlign: "right" }}>
-                    <div className="d-flex justify-content-end gap-1">
-                      {req.status !== "Approved" && (
-                        <button
-                          onClick={() => handleStatusChange(req.id, "Approved")}
-                          className="vm-action-btn text-emerald-600"
-                          title="Approve Request"
-                        >
-                          <CheckCircle2 size={15} />
-                        </button>
-                      )}
-                      {req.status !== "Rejected" && (
-                        <button
-                          onClick={() => handleStatusChange(req.id, "Rejected")}
-                          className="vm-action-btn text-red-600"
-                          title="Reject Request"
-                        >
-                          <XCircle size={15} />
-                        </button>
-                      )}
-                    </div>
+                    <TableActionMenu
+                      actions={[
+                        {
+                          label: "Approve Request",
+                          icon: CheckCircle2,
+                          color: "#059669",
+                          hidden: req.status === "Approved",
+                          onClick: () => handleStatusChange(req.id, "Approved")
+                        },
+                        {
+                          label: "Reject Request",
+                          icon: XCircle,
+                          danger: true,
+                          hidden: req.status === "Rejected",
+                          onClick: () => handleStatusChange(req.id, "Rejected")
+                        }
+                      ]}
+                    />
                   </td>
                 </tr>
               )))}

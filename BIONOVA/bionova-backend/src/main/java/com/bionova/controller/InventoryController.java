@@ -2,6 +2,7 @@ package com.bionova.controller;
 
 import com.bionova.entity.inventory.*;
 import com.bionova.repository.inventory.*;
+import com.bionova.service.PlantScopeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -39,15 +40,29 @@ public class InventoryController {
     @Autowired
     private com.bionova.service.inventory.SkuGenerationService skuService;
 
+    @Autowired
+    private PlantScopeService plantScopeService;
+
     // --- 1. Agri & Core Stock Items ---
     @GetMapping("/items")
-    public List<InventoryItem> getAllItems() {
-        return itemRepository.findAll();
+    public List<InventoryItem> getAllItems(@RequestParam(required = false) String plantLocation) {
+        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        List<InventoryItem> list = itemRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(item -> plantScopeService.isPlantMatch(item.getPlantLocation(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @PostMapping("/items")
     public ResponseEntity<InventoryItem> createItem(@RequestBody InventoryItem item) {
         item.setId(null);
+        if (item.getPlantLocation() == null || item.getPlantLocation().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) item.setPlantLocation(userPlant);
+        }
         if (item.getSku() == null || item.getSku().isBlank()) {
             item.setSku(skuService.allocateNextSku(com.bionova.dto.inventory.SkuAllocateRequest.builder()
                     .category("AGRI")
@@ -76,13 +91,24 @@ public class InventoryController {
 
     // --- 2. Civil Materials BOM ---
     @GetMapping("/civil-bom")
-    public List<InventoryCivilBom> getAllCivilBom() {
-        return civilBomRepository.findAll();
+    public List<InventoryCivilBom> getAllCivilBom(@RequestParam(required = false) String plantLocation) {
+        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        List<InventoryCivilBom> list = civilBomRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(bom -> plantScopeService.isPlantMatch(bom.getPlantLocation(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @PostMapping("/civil-bom")
     public ResponseEntity<InventoryCivilBom> createCivilBom(@RequestBody InventoryCivilBom bom) {
         bom.setId(null);
+        if (bom.getPlantLocation() == null || bom.getPlantLocation().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) bom.setPlantLocation(userPlant);
+        }
         if (bom.getSpecCode() == null || bom.getSpecCode().isBlank()) {
             bom.setSpecCode(skuService.allocateNextSku(com.bionova.dto.inventory.SkuAllocateRequest.builder()
                     .category("CIVIL_BOM")
@@ -111,13 +137,24 @@ public class InventoryController {
 
     // --- 3. Fasteners & Hardware ---
     @GetMapping("/fasteners")
-    public List<InventoryFastener> getAllFasteners() {
-        return fastenerRepository.findAll();
+    public List<InventoryFastener> getAllFasteners(@RequestParam(required = false) String plantLocation) {
+        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        List<InventoryFastener> list = fastenerRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(f -> plantScopeService.isPlantMatch(f.getPlantLocation(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @PostMapping("/fasteners")
     public ResponseEntity<InventoryFastener> createFastener(@RequestBody InventoryFastener fastener) {
         fastener.setId(null);
+        if (fastener.getPlantLocation() == null || fastener.getPlantLocation().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) fastener.setPlantLocation(userPlant);
+        }
         if (fastener.getItemCode() == null || fastener.getItemCode().isBlank()) {
             fastener.setItemCode(skuService.allocateNextSku(com.bionova.dto.inventory.SkuAllocateRequest.builder()
                     .category("FASTENERS")
@@ -148,13 +185,24 @@ public class InventoryController {
 
     // --- 4. Piping & Instrumentation ---
     @GetMapping("/piping")
-    public List<InventoryPiping> getAllPiping() {
-        return pipingRepository.findAll();
+    public List<InventoryPiping> getAllPiping(@RequestParam(required = false) String plantLocation) {
+        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        List<InventoryPiping> list = pipingRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(p -> plantScopeService.isPlantMatch(p.getPlantLocation(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @PostMapping("/piping")
     public ResponseEntity<InventoryPiping> createPiping(@RequestBody InventoryPiping piping) {
         piping.setId(null);
+        if (piping.getPlantLocation() == null || piping.getPlantLocation().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) piping.setPlantLocation(userPlant);
+        }
         if (piping.getTagNo() == null || piping.getTagNo().isBlank()) {
             piping.setTagNo(skuService.allocateNextSku(com.bionova.dto.inventory.SkuAllocateRequest.builder()
                     .category("PIPING")
@@ -184,13 +232,24 @@ public class InventoryController {
 
     // --- 5. Equipment Warranties ---
     @GetMapping("/warranties")
-    public List<InventoryWarranty> getAllWarranties() {
-        return warrantyRepository.findAll();
+    public List<InventoryWarranty> getAllWarranties(@RequestParam(required = false) String plantLocation) {
+        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        List<InventoryWarranty> list = warrantyRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(w -> plantScopeService.isPlantMatch(w.getPlantLocation(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @PostMapping("/warranties")
     public ResponseEntity<InventoryWarranty> createWarranty(@RequestBody InventoryWarranty warranty) {
         warranty.setId(null);
+        if (warranty.getPlantLocation() == null || warranty.getPlantLocation().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) warranty.setPlantLocation(userPlant);
+        }
         return ResponseEntity.ok(warrantyRepository.save(warranty));
     }
 
@@ -211,13 +270,24 @@ public class InventoryController {
 
     // --- 6. Stock Expiry & Low Stock Alerts ---
     @GetMapping("/alerts")
-    public List<InventoryAlert> getAllAlerts() {
-        return alertRepository.findAll();
+    public List<InventoryAlert> getAllAlerts(@RequestParam(required = false) String plantLocation) {
+        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        List<InventoryAlert> list = alertRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(a -> plantScopeService.isPlantMatch(a.getPlantLocation(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @PostMapping("/alerts")
     public ResponseEntity<InventoryAlert> createAlert(@RequestBody InventoryAlert alert) {
         alert.setId(null);
+        if (alert.getPlantLocation() == null || alert.getPlantLocation().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) alert.setPlantLocation(userPlant);
+        }
         return ResponseEntity.ok(alertRepository.save(alert));
     }
 
@@ -230,13 +300,24 @@ public class InventoryController {
 
     // --- 7. Warehouse & Weighbridge Live Logs ---
     @GetMapping("/weighbridge")
-    public List<InventoryWeighbridge> getAllWeighbridge() {
-        return weighbridgeRepository.findAll();
+    public List<InventoryWeighbridge> getAllWeighbridge(@RequestParam(required = false) String plantLocation) {
+        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        List<InventoryWeighbridge> list = weighbridgeRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(wb -> plantScopeService.isPlantMatch(wb.getPlantLocation(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @PostMapping("/weighbridge")
     public ResponseEntity<InventoryWeighbridge> createWeighbridge(@RequestBody InventoryWeighbridge wb) {
         wb.setId(null);
+        if (wb.getPlantLocation() == null || wb.getPlantLocation().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) wb.setPlantLocation(userPlant);
+        }
         return ResponseEntity.ok(weighbridgeRepository.save(wb));
     }
 
@@ -257,13 +338,24 @@ public class InventoryController {
 
     // --- 8. Multi-Tier Vendors ---
     @GetMapping("/vendors")
-    public List<InventoryVendor> getAllVendors() {
-        return vendorRepository.findAll();
+    public List<InventoryVendor> getAllVendors(@RequestParam(required = false) String plantLocation) {
+        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        List<InventoryVendor> list = vendorRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(v -> plantScopeService.isPlantMatch(v.getPlantLocation(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @PostMapping("/vendors")
     public ResponseEntity<InventoryVendor> createVendor(@RequestBody InventoryVendor vendor) {
         vendor.setId(null);
+        if (vendor.getPlantLocation() == null || vendor.getPlantLocation().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) vendor.setPlantLocation(userPlant);
+        }
         return ResponseEntity.ok(vendorRepository.save(vendor));
     }
 
@@ -282,4 +374,3 @@ public class InventoryController {
         return ResponseEntity.ok().build();
     }
 }
-

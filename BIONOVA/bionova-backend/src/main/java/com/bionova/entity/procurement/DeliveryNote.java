@@ -60,4 +60,7 @@ public class DeliveryNote {
 
     @Column(name = "remarks", columnDefinition = "TEXT")
     private String remarks;
+
+    @Column(name = "plant_facility", length = 150)
+    private String plantFacility;
 }

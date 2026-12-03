@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   FileBadge,
   UserCheck,
@@ -21,6 +21,7 @@ import {
   saveStoredData,
   apiCreateVisitorRecord
 } from "./visitorData";
+import { fetchActivePlants, getUserPlantScope } from "../../../utils/plantContext";
 
 const HOST_LIST = [
   { name: "Syed Mohammad Johny Basha", dept: "Executive Management", role: "Managing Director" },
@@ -32,18 +33,29 @@ const HOST_LIST = [
 ];
 
 const VisitorRegistration = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
+  const [plants, setPlants] = useState([]);
+  const defaultPlant = plantScope.isPlantRestricted ? plantScope.userPltNm : "";
+
+  useEffect(() => {
+    const loadPlants = () => fetchActivePlants().then(setPlants);
+    loadPlants();
+    window.addEventListener("plantsUpdated", loadPlants);
+    return () => window.removeEventListener("plantsUpdated", loadPlants);
+  }, []);
+
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
     email: "",
     organization: "",
     visitorType: "Vendor / Contractor",
-    plantLocation: "Plant 1 - Hyderabad East CBG",
-    hostEmployee: "Rajesh Kumar (Plant Operations Head)",
+    plantLocation: defaultPlant,
+    hostEmployee: "",
     department: "Operations & Maintenance",
     purpose: "",
-    expectedInTime: "10:00 AM",
-    expectedOutTime: "02:00 PM",
+    expectedInTime: "",
+    expectedOutTime: "",
     govtIdType: "Aadhaar Card",
     govtId: "",
     vehicleType: "None (Pedestrian)",
@@ -223,8 +235,8 @@ const VisitorRegistration = ({ onNavigate }) => {
                   email: "",
                   organization: "",
                   visitorType: "Vendor / Contractor",
-                  plantLocation: "Plant 1 - Hyderabad East CBG",
-                  hostEmployee: "Rajesh Kumar (Plant Operations Head)",
+                  plantLocation: defaultPlant,
+                  hostEmployee: "",
                   department: "Operations & Maintenance",
                   purpose: "",
                   expectedInTime: "10:00 AM",
@@ -357,10 +369,23 @@ const VisitorRegistration = ({ onNavigate }) => {
 
               <div className="vm-form-group">
                 <label>Plant Complex Location *</label>
-                <select name="plantLocation" value={formData.plantLocation} onChange={handleChange}>
-                  <option value="Plant 1 - Hyderabad East CBG">Plant 1 - Hyderabad East CBG Complex</option>
-                  <option value="Plant 2 - Medak Agri Hub">Plant 2 - Medak Agri-Feedstock Hub</option>
-                  <option value="Plant 3 - Nalgonda Biogas Center">Plant 3 - Nalgonda Biogas Unit</option>
+                <select
+                  name="plantLocation"
+                  required
+                  value={formData.plantLocation}
+                  disabled={plantScope.isPlantRestricted}
+                  onChange={handleChange}
+                  style={plantScope.isPlantRestricted ? { backgroundColor: "#f8fafc", cursor: "not-allowed" } : {}}
+                >
+                  <option value="">-- Choose Plant Complex Location --</option>
+                  {plants.map(p => {
+                    const pName = p.pltNm || p.plantNm || p.name;
+                    const pId = p.pltId || p.plantId || p.id || pName;
+                    return <option key={pId} value={pName}>{pName}</option>;
+                  })}
+                  {plantScope.isPlantRestricted && formData.plantLocation && !plants.some(p => (p.pltNm || p.plantNm || p.name) === formData.plantLocation) && (
+                    <option value={formData.plantLocation}>{formData.plantLocation}</option>
+                  )}
                 </select>
               </div>
 

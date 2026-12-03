@@ -19,8 +19,10 @@ import {
   getStoredData,
   saveStoredData
 } from "./visitorData";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const VisitorAccessManagement = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
   const [zones] = useState(INITIAL_ZONES);
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
@@ -56,7 +58,11 @@ const VisitorAccessManagement = ({ onNavigate }) => {
     saveStoredData(STORAGE_KEYS.VISITORS, updated);
   };
 
-  const filteredVisitors = visitors.filter((v) => {
+  const scopedVisitors = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(visitors, (v) => v.plantLocation)
+    : visitors;
+
+  const filteredVisitors = scopedVisitors.filter((v) => {
     const matchSearch =
       v.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       v.organization.toLowerCase().includes(searchTerm.toLowerCase()) ||

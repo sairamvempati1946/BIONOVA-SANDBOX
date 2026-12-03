@@ -23,6 +23,7 @@ import {
   Save
 } from "lucide-react";
 import { getEscrowAccounts, saveEscrowAccount, deleteEscrowAccount } from "./executiveApi";
+import TableActionMenu from "../../TableActionMenu.jsx";
 
 const INITIAL_ESCROWS = [];
 
@@ -627,22 +628,12 @@ const EscrowFinancing = () => {
                       </div>
                     </td>
                     <td style={{ textAlign: "right" }}>
-                      <div style={{ display: "flex", justifyContent: "flex-end", gap: "6px" }}>
-                        <button
-                          onClick={() => handleOpenModal(e)}
-                          title="Edit Account"
-                          style={{ border: "none", background: "#f1f5f9", borderRadius: "6px", padding: "6px", cursor: "pointer", color: "#059669" }}
-                        >
-                          <Edit2 size={15} />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(e.id)}
-                          title="Delete Account"
-                          style={{ border: "none", background: "#f1f5f9", borderRadius: "6px", padding: "6px", cursor: "pointer", color: "#dc2626" }}
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
+                      <TableActionMenu
+                        actions={[
+                          { label: "Edit Account", icon: Edit2, color: "#059669", onClick: () => handleOpenModal(e) },
+                          { label: "Delete Account", icon: Trash2, danger: true, onClick: () => handleDelete(e.id) }
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))

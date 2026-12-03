@@ -7,6 +7,9 @@ import {
 } from 'lucide-react';
 import Sidebar from '../Sidebar.jsx';
 import Header from '../Header.jsx';
+import TableActionMenu from '../TableActionMenu.jsx';
+import AccessDenied from '../Common/AccessDenied.jsx';
+import { getScreenPermission } from '../../utils/permissions';
 import '../../styles/projectList.css';
 import { calculateDynamicPriority } from '../../utils/priority';
 
@@ -225,6 +228,18 @@ export default function ProjectList({ userRole, onLogout }) {
     link.click();
   };
 
+  const screenPerm = getScreenPermission("LIVE_PROJECT_LIST");
+  if (!screenPerm.canView) {
+    return (
+      <AccessDenied
+        title="Project List"
+        message="You do not have permission to view Project List. Please contact your administrator."
+        userRole={userRole}
+        onLogout={onLogout}
+      />
+    );
+  }
+
   return (
     <div className="pl-container">
       <Sidebar userRole={userRole} onLogout={onLogout} />
@@ -409,16 +424,15 @@ export default function ProjectList({ userRole, onLogout }) {
                         <td>{p.endDate || 'N/A'}</td>
                         <td>{p.totalProjectDays || 'N/A'}</td>
                         <td>
-                          <div className="pl-actions">
-                            <button 
-                              className="pl-action-btn view" 
-                              title="View Project Details" 
-                              onClick={() => navigate(`/project-details/${p.id}`, { state: { viewMode: 'full', projectType: p._type } })}
-                            >
-                              <Eye size={14} />
-                            </button>
-                            {/* Edit and Delete buttons removed */}
-                          </div>
+                          <TableActionMenu
+                            actions={[
+                              {
+                                label: "View Project Details",
+                                icon: Eye,
+                                onClick: () => navigate(`/project-details/${p.id}`, { state: { viewMode: 'full', projectType: p._type } })
+                              }
+                            ]}
+                          />
                         </td>
                       </tr>
                     )) : (

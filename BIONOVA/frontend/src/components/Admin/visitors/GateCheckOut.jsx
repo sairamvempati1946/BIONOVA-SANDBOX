@@ -16,11 +16,21 @@ import {
   saveStoredData,
   apiCheckOutVisitor
 } from "./visitorData";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const GateCheckOut = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
   );
+
+  useEffect(() => {
+    const handleUpdate = () => {
+      setVisitors(getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS));
+    };
+    window.addEventListener("bionova_visitor_updated", handleUpdate);
+    return () => window.removeEventListener("bionova_visitor_updated", handleUpdate);
+  }, []);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedVisitor, setSelectedVisitor] = useState(null);
@@ -29,7 +39,10 @@ const GateCheckOut = ({ onNavigate }) => {
   const [outwardMaterialVerified, setOutwardMaterialVerified] = useState(true);
   const [successBanner, setSuccessBanner] = useState("");
 
-  const insideVisitors = visitors.filter((v) => v.status === "Checked-In");
+  const scopedVisitors = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(visitors, (v) => v.plantLocation)
+    : visitors;
+  const insideVisitors = scopedVisitors.filter((v) => v.status === "Checked-In");
 
   const handleSelectVisitor = (v) => {
     setSelectedVisitor(v);

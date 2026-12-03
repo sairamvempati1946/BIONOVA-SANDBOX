@@ -4,6 +4,7 @@ import { Flag, ListTodo, CheckSquare, RefreshCcw, HelpCircle, Clock, Plus, Filte
 import '../../styles/project-milestones-tab.css';
 import ProjectGanttChart from './ProjectGanttChart.jsx';
 import ExtendExternalLinkModal from '../ExtendExternalLinkModal.jsx';
+import TableActionMenu from '../TableActionMenu.jsx';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL) + "/api";
 const getAuthToken = () => sessionStorage.getItem("authToken") || "";
@@ -686,9 +687,15 @@ const ProjectMilestonesTab = ({ project, userRole }) => {
                             </div>
                           </td>
                           <td>
-                            <div className="mt-actions">
-                              <button onClick={() => handleViewTask(t)} title="View Task"><Eye size={14} /></button>
-                            </div>
+                            <TableActionMenu
+                              actions={[
+                                {
+                                  label: "View Task",
+                                  icon: Eye,
+                                  onClick: () => handleViewTask(t)
+                                }
+                              ]}
+                            />
                           </td>
                         </tr>
                       );

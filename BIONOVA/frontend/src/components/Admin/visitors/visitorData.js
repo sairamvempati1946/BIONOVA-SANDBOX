@@ -207,6 +207,14 @@ export function saveStoredData(key, data) {
               }).catch(() => {});
             }
           });
+        } else if (data.length < prev.length) {
+          // Item(s) removed — sync deletions to backend
+          const deletedItems = prev.filter(p => p.id && !data.some(d => d.id === p.id));
+          deletedItems.forEach(item => {
+            if (typeof item.id === 'number') {
+              apiDelete(`${endpoint}/${item.id}`).catch(() => {});
+            }
+          });
         } else if (data.length === prev.length) {
           // An item was updated
           const changed = data.find((item, idx) => JSON.stringify(item) !== JSON.stringify(prev[idx]));
@@ -262,8 +270,8 @@ export async function apiDeleteVisitorRecord(id) {
   return deleted;
 }
 
-export async function apiCheckInVisitor(id) {
-  const res = await apiPut(`/api/visitors/records/${id}/check-in`, {});
+export async function apiCheckInVisitor(id, extra = {}) {
+  const res = await apiPut(`/api/visitors/records/${id}/check-in`, extra || {});
   await fetchLiveVisitorData(STORAGE_KEYS.VISITORS);
   return res;
 }

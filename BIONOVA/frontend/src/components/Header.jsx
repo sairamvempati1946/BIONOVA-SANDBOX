@@ -158,6 +158,17 @@ const Header = ({ title, subtitle, showSearch = false, statusBadge, progressPerc
             sessionStorage.setItem("userAccountStatus", statusStr);
             if (photo) sessionStorage.setItem("userPhoto", photo);
 
+            // Plant Assignment Scoping
+            if (me.pltId) {
+              sessionStorage.setItem("userPltId", String(me.pltId));
+              localStorage.setItem("userPltId", String(me.pltId));
+            }
+            if (me.pltNm || me.plantNm) {
+              const pName = me.pltNm || me.plantNm;
+              sessionStorage.setItem("userPltNm", pName);
+              localStorage.setItem("userPltNm", pName);
+            }
+
             // Fetch logo using pltId or coyId
             (async () => {
               let logoUrl = null;
@@ -174,10 +185,40 @@ const Header = ({ title, subtitle, showSearch = false, statusBadge, progressPerc
                     if (pltData.logo) {
                       logoUrl = pltData.logo;
                     }
+                    if (pltData.pltNm || pltData.plantNm) {
+                      const pName = pltData.pltNm || pltData.plantNm;
+                      sessionStorage.setItem("userPltNm", pName);
+                      localStorage.setItem("userPltNm", pName);
+                    }
                   }
                 } catch (err) {
                   console.error("Failed to fetch plant logo", err);
                 }
+              } else if (!(sessionStorage.getItem("userPltNm") || localStorage.getItem("userPltNm"))) {
+                try {
+                  const allRes = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/plants`, {
+                    headers: {
+                      "Content-Type": "application/json",
+                      "Authorization": `Bearer ${sessionStorage.getItem("authToken") || ""}`
+                    }
+                  });
+                  if (allRes.ok) {
+                    const allPlts = await allRes.json();
+                    if (Array.isArray(allPlts) && allPlts.length > 0) {
+                      const pName = allPlts[0].pltNm || allPlts[0].plantNm || "";
+                      const pId = allPlts[0].pltId || allPlts[0].id || "";
+                      if (pName) {
+                        sessionStorage.setItem("userPltNm", pName);
+                        localStorage.setItem("userPltNm", pName);
+                      }
+                      if (pId) {
+                        sessionStorage.setItem("userPltId", String(pId));
+                        localStorage.setItem("userPltId", String(pId));
+                      }
+                      localStorage.setItem("bionova_real_plants", JSON.stringify(allPlts));
+                    }
+                  }
+                } catch (err) {}
               }
 
               if (!logoUrl && me.coyId) {
@@ -854,6 +895,13 @@ const Header = ({ title, subtitle, showSearch = false, statusBadge, progressPerc
                 <div style={{ borderBottom: "1px solid #f1f5f9", paddingBottom: "12px" }}>
                   <h4 style={{ margin: 0, fontSize: "15px", fontWeight: "700", color: "#0f172a" }}>{userName}</h4>
                   <span style={{ fontSize: "12px", color: "#64748b", fontWeight: "500" }}>{userRole}</span>
+                  {(sessionStorage.getItem("userPltNm") || localStorage.getItem("userPltNm")) && (
+                    <div style={{ marginTop: "4px" }}>
+                      <span style={{ fontSize: "11px", fontWeight: "700", color: "#2563eb", backgroundColor: "#eff6ff", padding: "2px 8px", borderRadius: "10px", border: "1px solid #bfdbfe", display: "inline-block" }}>
+                        🏢 {sessionStorage.getItem("userPltNm") || localStorage.getItem("userPltNm")}
+                      </span>
+                    </div>
+                  )}
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                   <div style={{ display: "flex", flexDirection: "column" }}>

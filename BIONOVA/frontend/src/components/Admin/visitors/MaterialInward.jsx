@@ -19,8 +19,10 @@ import {
   getStoredData,
   saveStoredData
 } from "./visitorData";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const MaterialInward = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
   const [inwardLogs, setInwardLogs] = useState(() =>
     getStoredData(STORAGE_KEYS.MATERIAL_INWARD, INITIAL_INWARD)
   );
@@ -44,7 +46,7 @@ const MaterialInward = ({ onNavigate }) => {
     deliveryCarrier: "",
     receivingDepartment: "Operations & Maintenance",
     type: "Non-Returnable (Raw Material)",
-    inspectorName: "Gate Security Officer"
+    inspectorName: ""
   });
 
   const handleCreateInward = (e) => {
@@ -56,6 +58,7 @@ const MaterialInward = ({ onNavigate }) => {
       date: new Date().toISOString().slice(0, 10),
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       ...formData,
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       status: "Approved & Inwarded"
     };
 
@@ -65,7 +68,11 @@ const MaterialInward = ({ onNavigate }) => {
     setIsModalOpen(false);
   };
 
-  const filtered = inwardLogs.filter(
+  const scopedInwardLogs = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(inwardLogs, (item) => item.plantLocation)
+    : inwardLogs;
+
+  const filtered = scopedInwardLogs.filter(
     (item) =>
       item.itemDescription.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.vendorName.toLowerCase().includes(searchTerm.toLowerCase()) ||

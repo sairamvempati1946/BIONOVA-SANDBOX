@@ -20,18 +20,29 @@ import {
   getStoredData,
   saveStoredData
 } from "./visitorData";
+import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const AppointmentManagement = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
+  const [plants, setPlants] = useState([]);
+  const defaultPlant = plantScope.isPlantRestricted ? plantScope.userPltNm : "";
+
   const [appointments, setAppointments] = useState(() =>
     getStoredData(STORAGE_KEYS.APPOINTMENTS, INITIAL_APPOINTMENTS)
   );
 
   useEffect(() => {
+    const loadPlants = () => fetchActivePlants().then(setPlants);
+    loadPlants();
+    window.addEventListener("plantsUpdated", loadPlants);
     const handleUpdate = () => {
       setAppointments(getStoredData(STORAGE_KEYS.APPOINTMENTS, INITIAL_APPOINTMENTS));
     };
     window.addEventListener("bionova_visitor_updated", handleUpdate);
-    return () => window.removeEventListener("bionova_visitor_updated", handleUpdate);
+    return () => {
+      window.removeEventListener("bionova_visitor_updated", handleUpdate);
+      window.removeEventListener("plantsUpdated", loadPlants);
+    };
   }, []);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -41,11 +52,11 @@ const AppointmentManagement = ({ onNavigate }) => {
     visitorName: "",
     organization: "",
     phone: "",
-    hostEmployee: "Rajesh Kumar (Plant Operations Head)",
-    plantLocation: "Plant 1 - Hyderabad East CBG",
+    hostEmployee: "",
+    plantLocation: defaultPlant,
     scheduledDate: new Date().toISOString().slice(0, 10),
-    scheduledTime: "11:00 AM - 01:00 PM",
-    venue: "Main Conference Room",
+    scheduledTime: "",
+    venue: "",
     type: "Technical Meeting",
     status: "Confirmed",
     sendNotification: true
@@ -72,7 +83,11 @@ const AppointmentManagement = ({ onNavigate }) => {
     saveStoredData(STORAGE_KEYS.APPOINTMENTS, updated);
   };
 
-  const filtered = appointments.filter(
+  const scopedAppointments = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(appointments, (a) => a.plantLocation)
+    : appointments;
+
+  const filtered = scopedAppointments.filter(
     (a) =>
       a.visitorName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       a.organization.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -266,13 +281,30 @@ const AppointmentManagement = ({ onNavigate }) => {
                   Plant Facility
                 </label>
                 <select
-                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  required
+                  disabled={plantScope.isPlantRestricted}
+                  style={{
+                    width: "100%",
+                    padding: "9px 12px",
+                    borderRadius: "8px",
+                    border: "1px solid #cbd5e1",
+                    fontSize: "13.5px",
+                    backgroundColor: plantScope.isPlantRestricted ? "#f8fafc" : "#ffffff",
+                    cursor: plantScope.isPlantRestricted ? "not-allowed" : "pointer",
+                    boxSizing: "border-box"
+                  }}
                   value={formData.plantLocation}
                   onChange={(e) => setFormData({ ...formData, plantLocation: e.target.value })}
                 >
-                  <option value="Plant 1 - Hyderabad East CBG">Plant 1 - Hyderabad East CBG</option>
-                  <option value="Plant 2 - Medak Agri Hub">Plant 2 - Medak Agri Hub</option>
-                  <option value="Plant 3 - Nalgonda Biomass Facility">Plant 3 - Nalgonda Biomass Facility</option>
+                  <option value="">-- Choose Plant Facility --</option>
+                  {plants.map(p => {
+                    const pName = p.pltNm || p.plantNm || p.name;
+                    const pId = p.pltId || p.plantId || p.id || pName;
+                    return <option key={pId} value={pName}>{pName}</option>;
+                  })}
+                  {plantScope.isPlantRestricted && formData.plantLocation && !plants.some(p => (p.pltNm || p.plantNm || p.name) === formData.plantLocation) && (
+                    <option value={formData.plantLocation}>{formData.plantLocation}</option>
+                  )}
                 </select>
               </div>
             </div>

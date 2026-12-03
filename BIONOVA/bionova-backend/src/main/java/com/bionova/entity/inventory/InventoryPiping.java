@@ -1,5 +1,6 @@
 package com.bionova.entity.inventory;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
@@ -17,6 +18,7 @@ public class InventoryPiping {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @JsonAlias("tag_no")
     @Column(name = "tag_no", length = 100)
     private String tagNo;
 
@@ -29,6 +31,7 @@ public class InventoryPiping {
         return this.tagNo;
     }
 
+    @JsonAlias("component_name")
     @Column(name = "component_name", nullable = false, length = 150)
     private String componentName;
 
@@ -41,18 +44,23 @@ public class InventoryPiping {
         return this.componentName;
     }
 
+    @JsonAlias("pnd_ref")
     @Column(name = "pnd_ref", length = 50)
     private String pndRef;
 
+    @JsonAlias("line_size")
     @Column(name = "line_size", length = 50)
     private String lineSize;
 
+    @JsonAlias("pressure_rating")
     @Column(name = "pressure_rating", length = 50)
     private String pressureRating;
 
+    @JsonAlias("material_moc")
     @Column(name = "material_moc", length = 50)
     private String materialMoc;
 
+    @JsonAlias("stock_qty")
     @Column(name = "stock_qty")
     private Integer stockQty;
 
@@ -65,6 +73,7 @@ public class InventoryPiping {
         return this.stockQty;
     }
 
+    @JsonAlias("reorder_point")
     @Column(name = "reorder_point")
     private Integer reorderPoint;
 
@@ -77,6 +86,7 @@ public class InventoryPiping {
         return this.reorderPoint;
     }
 
+    @JsonAlias("valve_type")
     @Column(name = "valve_type", length = 50)
     private String valveType;
 
@@ -90,6 +100,7 @@ public class InventoryPiping {
         return this.valveType != null ? this.valveType : "Manual Valves";
     }
 
+    @JsonAlias("plant_location")
     @Column(name = "plant_location", length = 100)
     private String plantLocation;
 

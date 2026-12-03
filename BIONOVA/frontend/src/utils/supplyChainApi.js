@@ -26,7 +26,7 @@ export async function getProcurementSuppliers() {
     const res = await apiGet("/api/procurement/suppliers");
     if (res && Array.isArray(res)) return res;
   } catch (e) {}
-  return getLocal("bionova_procurement_suppliers", []);
+  return [];
 }
 
 export async function saveProcurementSupplier(supplier) {
@@ -61,7 +61,7 @@ export async function getPurchaseRequisitions() {
     const res = await apiGet("/api/procurement/requisitions");
     if (res && Array.isArray(res)) return res;
   } catch (e) {}
-  return getLocal("bionova_procurement_prs", []);
+  return [];
 }
 
 export async function savePurchaseRequisition(pr) {
@@ -96,7 +96,7 @@ export async function getPurchaseOrders() {
     const res = await apiGet("/api/procurement/purchase-orders");
     if (res && Array.isArray(res)) return res;
   } catch (e) {}
-  return getLocal("bionova_procurement_pos", []);
+  return [];
 }
 
 export async function savePurchaseOrder(po) {
@@ -131,7 +131,7 @@ export async function getDeliveryNotes() {
     const res = await apiGet("/api/procurement/delivery-notes");
     if (res && Array.isArray(res)) return res;
   } catch (e) {}
-  return getLocal("bionova_procurement_delivery_notes", []);
+  return [];
 }
 
 export async function saveDeliveryNote(note) {
@@ -168,7 +168,7 @@ export async function getMachineryAssets() {
     const res = await apiGet("/api/asset-maintenance/assets");
     if (res && Array.isArray(res)) return res;
   } catch (e) {}
-  return getLocal("bionova_cmms_assets", []);
+  return [];
 }
 
 export async function saveMachineryAsset(asset) {
@@ -203,7 +203,7 @@ export async function getMaintenanceSchedules() {
     const res = await apiGet("/api/asset-maintenance/schedules");
     if (res && Array.isArray(res)) return res;
   } catch (e) {}
-  return getLocal("bionova_cmms_schedules", []);
+  return [];
 }
 
 export async function saveMaintenanceSchedule(schedule) {
@@ -238,7 +238,7 @@ export async function getBreakdownIncidents() {
     const res = await apiGet("/api/asset-maintenance/incidents");
     if (res && Array.isArray(res)) return res;
   } catch (e) {}
-  return getLocal("bionova_cmms_incidents", []);
+  return [];
 }
 
 export async function saveBreakdownIncident(incident) {
@@ -274,9 +274,6 @@ export async function getServicingCostLogs() {
     const res = await apiGet("/api/asset-maintenance/servicing-costs");
     if (res && Array.isArray(res)) list = res;
   } catch (e) {}
-  if (!list || !list.length) {
-    list = getLocal("bionova_cmms_costs", []);
-  }
   return list.map(l => {
     const spares = Number(l.sparesCost ?? l.spares_cost ?? 0);
     const labor = Number(l.laborCost ?? l.labor_cost ?? 0);
@@ -346,7 +343,7 @@ export async function getVehicleTripSheets() {
     const res = await apiGet("/api/dispatch-logistics/trip-sheets");
     if (res && Array.isArray(res)) return res;
   } catch (e) {}
-  return getLocal("bionova_fleet_trips", []);
+  return [];
 }
 
 export async function saveVehicleTripSheet(trip) {
@@ -381,7 +378,7 @@ export async function getDrivers() {
     const res = await apiGet("/api/dispatch-logistics/drivers");
     if (res && Array.isArray(res)) return res;
   } catch (e) {}
-  return getLocal("bionova_fleet_drivers", []);
+  return [];
 }
 
 export async function saveDriver(driver) {
@@ -416,7 +413,7 @@ export async function getLogisticsWeighbridgeSlips() {
     const res = await apiGet("/api/dispatch-logistics/weighbridge-slips");
     if (res && Array.isArray(res)) return res;
   } catch (e) {}
-  return getLocal("bionova_fleet_weighbridge_slips", []);
+  return [];
 }
 
 export async function saveLogisticsWeighbridgeSlip(slip) {
@@ -451,7 +448,7 @@ export async function getTransitTemperatureLogs() {
     const res = await apiGet("/api/dispatch-logistics/temperature-logs");
     if (res && Array.isArray(res)) return res;
   } catch (e) {}
-  return getLocal("bionova_fleet_temp_logs", []);
+  return [];
 }
 
 export async function saveTransitTemperatureLog(log) {
@@ -477,6 +474,53 @@ export async function deleteTransitTemperatureLog(id) {
   setLocal("bionova_fleet_temp_logs", updated);
   try {
     await apiDelete(`/api/dispatch-logistics/temperature-logs/${id}`);
+  } catch (e) {}
+  return true;
+}
+
+export async function getDispatchRoutes() {
+  try {
+    const res = await apiGet("/api/dispatch-logistics/routes");
+    if (res && Array.isArray(res)) {
+      setLocal("bionova_dispatch_routes", res);
+      return res;
+    }
+  } catch (e) {}
+  return [];
+}
+
+export async function saveDispatchRoute(route) {
+  const current = getLocal("bionova_dispatch_routes", []);
+  const isUpdate = Boolean(route.id && typeof route.id === "number" && route.id < 1000000000000);
+  let saved = route;
+  try {
+    if (isUpdate) {
+      const res = await apiPut(`/api/dispatch-logistics/routes/${route.id}`, route);
+      if (res && res.id) saved = res;
+    } else {
+      const res = await apiPost("/api/dispatch-logistics/routes", { ...route, id: undefined });
+      if (res && res.id) saved = res;
+    }
+  } catch (e) {}
+
+  let updated;
+  if (route.id && current.some(r => r.id === route.id)) {
+    updated = current.map(r => (r.id === route.id ? { ...r, ...saved } : r));
+  } else {
+    const localObj = saved.id ? saved : { ...saved, id: Date.now() };
+    updated = [localObj, ...current];
+    saved = localObj;
+  }
+  setLocal("bionova_dispatch_routes", updated);
+  return saved;
+}
+
+export async function deleteDispatchRoute(id) {
+  const current = getLocal("bionova_dispatch_routes", []);
+  const updated = current.filter(r => r.id !== id);
+  setLocal("bionova_dispatch_routes", updated);
+  try {
+    await apiDelete(`/api/dispatch-logistics/routes/${id}`);
   } catch (e) {}
   return true;
 }

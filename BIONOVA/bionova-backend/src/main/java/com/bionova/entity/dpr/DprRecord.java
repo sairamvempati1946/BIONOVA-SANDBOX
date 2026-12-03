@@ -157,4 +157,7 @@ public class DprRecord {
         if (this.auditTrail == null || this.auditTrail.trim().isEmpty()) return null;
         try { return MAPPER.readTree(this.auditTrail); } catch (Exception e) { return this.auditTrail; }
     }
+
+    @Column(name = "plant_location", length = 150)
+    private String plantLocation;
 }

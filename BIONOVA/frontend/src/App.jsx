@@ -17,6 +17,7 @@ const ScrollToTop = () => {
 };
 
 import Login from "./components/Login";
+import ErrorBoundary from "./components/ErrorBoundary";
 import AdminDashboard from "./components/Projectmanager/AdminDashboard";
 import UserDashboard from "./components/Projectmanager/UserDashboard"; // New User Dashboard
 import ProjectManagerDashboard from "./components/Projectmanager/ProjectManagerDashboard";
@@ -44,6 +45,7 @@ import Assignment from "./components/Assignment";
 import ResetPassword from "./components/ResetPassword";
 import AllProjectGanttChart from "./components/Projectmanager/AllProjectGanttChart";
 import InventoryManagement from "./components/Admin/InventoryManagement";
+import VendorManagement from "./components/Admin/VendorManagement";
 import ExecutiveModule from "./components/Executive/ExecutiveModule";
 import VisitorManagement from "./components/Admin/VisitorManagement";
 import ProcurementManagement from "./components/Admin/ProcurementManagement";
@@ -95,6 +97,7 @@ const AppContent = () => {
 
         // 2. Check if user has specific new operational module access:
         const hasInventory = perms.some(p => p.screenCode === 'INVENTORY_MANAGEMENT' && (p.viewFlg || p.view_flg));
+        const hasVendor = perms.some(p => p.screenCode === 'VENDOR_MANAGEMENT' && (p.viewFlg || p.view_flg));
         const hasVisitor = perms.some(p => p.screenCode === 'VISITOR_MANAGEMENT' && (p.viewFlg || p.view_flg));
         const hasExecutive = perms.some(p => p.screenCode === 'EXECUTIVE_MODULE' && (p.viewFlg || p.view_flg));
         const hasProcurement = perms.some(p => p.screenCode === 'PROCUREMENT_MANAGEMENT' && (p.viewFlg || p.view_flg));
@@ -108,6 +111,7 @@ const AppContent = () => {
         // If user does not have User Dashboard or Project Dashboard, route to their module's first screen!
         if (!hasUserDashboard && !hasProjectDashboard) {
           if (hasInventory) return '/inventory';
+          if (hasVendor) return '/vendor-management';
           if (hasVisitor) return '/visitor-management';
           if (hasExecutive) return '/executive';
           if (hasProcurement) return '/procurement';
@@ -119,6 +123,7 @@ const AppContent = () => {
 
         // If user's role specifically matches one of the operational modules:
         if (lowerRole.includes('inventory') && hasInventory) return '/inventory';
+        if (lowerRole.includes('vendor') && hasVendor) return '/vendor-management';
         if (lowerRole.includes('visitor') && hasVisitor) return '/visitor-management';
         if (lowerRole.includes('executive') && hasExecutive) return '/executive';
         if ((lowerRole.includes('procurement') || lowerRole.includes('supply')) && hasProcurement) return '/procurement';
@@ -149,18 +154,24 @@ const AppContent = () => {
             'PLANT_CREATION': '/plant-creation',
             'LAND_CREATION': '/agriland-allocation',
             'DEPARTMENT_CREATION': '/department-creation',
+            'DEPT_CREATION': '/department-creation',
             'DEPARTMENT_MAPPING': '/department-mapping',
+            'DEPT_MAPPING': '/department-mapping',
             'DESIGNATION_CREATION': '/designation-creation',
             'EMPLOYEE_CREATION': '/employee-creation',
             'PROJECT_CREATION': '/project-creation',
             'MILESTONE_CREATION': '/milestone-creation',
             'PROJECT_DASHBOARD': '/pm-dashboard',
+            'LIVE_PROJECT_LIST': '/project-list',
+            'PROJECT_LIST': '/project-list',
             'TASK_BOARD': '/task-board',
             'GANTT_CHART': '/all-project-gantt-chart',
             'ALL_PROJECT_GANTT_CHART': '/all-project-gantt-chart',
+            'ALL_PROJECT_GANTT': '/all-project-gantt-chart',
             'USER_DASHBOARD': '/user-dashboard',
             'MY_TASK': '/my-tasks',
             'MY_PROJECTS': '/projects',
+            'MY_PROJECT': '/projects',
             'CALENDAR': '/calendar',
             'USER_TASK_BOARD': '/user-task-board',
             'PUBLIC_HOLIDAYS': '/public-holidays',
@@ -169,6 +180,7 @@ const AppContent = () => {
             'ASSIGN_ACCESS': '/assign-access',
             'PROJECT_ACCESS': '/project-access',
             'INVENTORY_MANAGEMENT': '/inventory',
+            'VENDOR_MANAGEMENT': '/vendor-management',
             'EXECUTIVE_MODULE': '/executive',
             'VISITOR_MANAGEMENT': '/visitor-management',
             'PROCUREMENT_MANAGEMENT': '/procurement',
@@ -222,10 +234,12 @@ const AppContent = () => {
     navigate("/", { replace: true });
   };
 
+  const { pathname } = useLocation();
   if (loading) return null;
 
   return (
-    <Routes>
+    <ErrorBoundary resetKey={pathname}>
+      <Routes>
       <Route path="/" element={!isLoggedIn ? <Login onLogin={handleLogin} /> : <Navigate to={getDashboardRoute(userRole)} replace />} />
 
       {/* Dashboards */}
@@ -246,7 +260,9 @@ const AppContent = () => {
       <Route path="/department-mapping" element={isLoggedIn ? <DepartmentMapping userRole={userRole} onLogout={handleLogout} /> : <Navigate to="/" replace />} />
       <Route path="/designation-creation" element={isLoggedIn ? <DesignationCreation userRole={userRole} onLogout={handleLogout} /> : <Navigate to="/" replace />} />
       <Route path="/inventory" element={isLoggedIn ? <InventoryManagement userRole={userRole} onLogout={handleLogout} /> : <Navigate to="/" replace />} />
+      <Route path="/inventory/vendors" element={<Navigate to="/vendor-management" replace />} />
       <Route path="/inventory/:submodule" element={isLoggedIn ? <InventoryManagement userRole={userRole} onLogout={handleLogout} /> : <Navigate to="/" replace />} />
+      <Route path="/vendor-management" element={isLoggedIn ? <VendorManagement userRole={userRole} onLogout={handleLogout} /> : <Navigate to="/" replace />} />
       <Route path="/executive" element={isLoggedIn ? <ExecutiveModule userRole={userRole} onLogout={handleLogout} /> : <Navigate to="/" replace />} />
       <Route path="/executive/:submodule" element={isLoggedIn ? <ExecutiveModule userRole={userRole} onLogout={handleLogout} /> : <Navigate to="/" replace />} />
       <Route path="/visitor-management" element={isLoggedIn ? <VisitorManagement userRole={userRole} onLogout={handleLogout} /> : <Navigate to="/" replace />} />
@@ -287,7 +303,8 @@ const AppContent = () => {
       <Route path="/external-task/:token" element={<MyTasks />} />
 
       <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+      </Routes>
+    </ErrorBoundary>
   );
 };
 

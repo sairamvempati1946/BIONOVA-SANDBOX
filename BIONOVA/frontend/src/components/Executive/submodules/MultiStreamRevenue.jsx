@@ -23,6 +23,7 @@ import {
   Save
 } from "lucide-react";
 import { getRevenueRecords, saveRevenueRecord, deleteRevenueRecord } from "./executiveApi";
+import TableActionMenu from "../../TableActionMenu.jsx";
 
 const INITIAL_TRANSACTIONS = [];
 
@@ -58,7 +59,7 @@ const MultiStreamRevenue = () => {
     invoiceDate: "",
     dueDate: "",
     paymentStatus: "Pending",
-    utr: "-",
+    utr: "",
     plant: "Plant 1 - Hyderabad East"
   });
 
@@ -716,22 +717,12 @@ const MultiStreamRevenue = () => {
                       </span>
                     </td>
                     <td style={{ textAlign: "right" }}>
-                      <div style={{ display: "flex", justifyContent: "flex-end", gap: "6px" }}>
-                        <button
-                          onClick={() => handleOpenModal(t)}
-                          title="Edit Transaction"
-                          style={{ border: "none", background: "#f1f5f9", borderRadius: "6px", padding: "6px", cursor: "pointer", color: "#059669" }}
-                        >
-                          <Edit2 size={15} />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(t.id)}
-                          title="Delete Record"
-                          style={{ border: "none", background: "#f1f5f9", borderRadius: "6px", padding: "6px", cursor: "pointer", color: "#dc2626" }}
-                        >
-                          <Trash2 size={15} />
-                        </button>
-                      </div>
+                      <TableActionMenu
+                        actions={[
+                          { label: "Edit Transaction", icon: Edit2, color: "#059669", onClick: () => handleOpenModal(t) },
+                          { label: "Delete Record", icon: Trash2, danger: true, onClick: () => handleDelete(t.id) }
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))

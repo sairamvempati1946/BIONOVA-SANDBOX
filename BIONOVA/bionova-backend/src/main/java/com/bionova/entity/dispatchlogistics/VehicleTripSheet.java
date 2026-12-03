@@ -42,4 +42,7 @@ public class VehicleTripSheet {
 
     @Column(name = "status", length = 50)
     private String status;
+
+    @Column(name = "plant_location", length = 150)
+    private String plantLocation;
 }

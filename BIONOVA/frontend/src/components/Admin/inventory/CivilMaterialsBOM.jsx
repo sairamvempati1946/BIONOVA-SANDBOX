@@ -27,6 +27,8 @@ import {
 } from "lucide-react";
 import { getCivilMaterials, saveCivilMaterial, deleteCivilMaterial } from "./inventoryApi";
 import SkuPreviewCard from "./SkuPreviewCard";
+import TableActionMenu from "../../TableActionMenu.jsx";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 import {
   DEFAULT_MASTER_DATA,
   getSkuMasterDataSync,
@@ -38,76 +40,8 @@ import {
 
 const STORAGE_KEY = "bionova_civil_materials_bom_v1";
 
-const INITIAL_CIVIL_MATERIALS = [
-  {
-    id: 1,
-    code: "CIV-STEEL-01",
-    name: "Thermo-Mechanically Treated (TMT) Fe550D Rebar 16mm",
-    category: "Structural Steel",
-    stage: "Digester Foundation",
-    gradeSpec: "Fe550D IS 1786",
-    bomRequiredQty: 120,
-    procuredQty: 100,
-    currentStock: 45,
-    allocatedQty: 55,
-    uom: "MT",
-    unitCost: 58000,
-    targetStructure: "Anaerobic Digester Tank #1 RCC Raft",
-    supplier: "Tata Steel Ltd (Tiscon)",
-    deliveryStatus: "Stock Available",
-    inspectionStatus: "Passed 3rd-Party QC"
-  },
-  {
-    id: 2,
-    code: "CIV-CONC-02",
-    name: "Ready Mix Concrete M35 Sulfate-Resistant",
-    category: "Cement & Aggregates",
-    stage: "Gas Holder Sump RCC",
-    gradeSpec: "M35 High Durability",
-    bomRequiredQty: 450,
-    procuredQty: 380,
-    currentStock: 120,
-    allocatedQty: 260,
-    uom: "Cu.M",
-    unitCost: 4800,
-    targetStructure: "Biogas Storage Dome Foundation",
-    supplier: "UltraTech Concrete Solutions",
-    deliveryStatus: "Stock Available",
-    inspectionStatus: "Cube Test Verified (28 Days)"
-  },
-  {
-    id: 3,
-    code: "CIV-BEAM-03",
-    name: "Heavy Universal Columns / I-Beams UC 203x203",
-    category: "Structural Steel",
-    stage: "Gas Upgradation Shed",
-    gradeSpec: "IS 2062 Grade E350",
-    bomRequiredQty: 65,
-    procuredQty: 50,
-    currentStock: 22,
-    allocatedQty: 28,
-    uom: "MT",
-    unitCost: 64000,
-    targetStructure: "Membrane Purification Skid Gantry",
-    supplier: "Jindal Steel & Power Ltd (JSPL)",
-    deliveryStatus: "Stock Available",
-    inspectionStatus: "MTC & Ultrasonic Tested"
-  }
-];
-
 const CivilMaterialsBOM = ({ screenPerm }) => {
-  const [materials, setMaterials] = useState(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-      return INITIAL_CIVIL_MATERIALS;
-    } catch (e) {
-      return INITIAL_CIVIL_MATERIALS;
-    }
-  });
+  const [materials, setMaterials] = useState([]);
 
   useEffect(() => {
     getCivilMaterials().then(res => {
@@ -182,14 +116,20 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(materials));
   }, [materials]);
 
-  // KPIs
-  const totalBOMValue = materials.reduce((acc, it) => acc + (it.procuredQty * it.unitCost), 0);
-  const totalStockValue = materials.reduce((acc, it) => acc + (it.currentStock * it.unitCost), 0);
-  const criticalCount = materials.filter(it => it.status === "Critical Shortage").length;
-  const reorderCount = materials.filter(it => it.status === "Reorder Needed").length;
+  const plantScope = getUserPlantScope();
+
+  // Scoped Materials & KPIs
+  const scopedMaterials = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(materials, (m) => m.plantLocation || m.plant_location)
+    : materials;
+
+  const totalBOMValue = scopedMaterials.reduce((acc, it) => acc + (it.procuredQty * it.unitCost), 0);
+  const totalStockValue = scopedMaterials.reduce((acc, it) => acc + (it.currentStock * it.unitCost), 0);
+  const criticalCount = scopedMaterials.filter(it => it.status === "Critical Shortage").length;
+  const reorderCount = scopedMaterials.filter(it => it.status === "Reorder Needed").length;
 
   // Filter
-  const filteredMaterials = materials.filter(item => {
+  const filteredMaterials = scopedMaterials.filter(item => {
     const s = (searchTerm || "").toLowerCase();
     const code = item.code || item.specCode || item.sku || "";
     const name = item.name || item.materialName || "";
@@ -217,18 +157,18 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
     setNextSerial(freshSerial);
     setModalMode("add");
     const initialSpecs = {
-      discipline: "CIV",
-      item: "CON",
-      specification: "001"
+      discipline: "",
+      item: "",
+      specification: ""
     };
     const preview = generateLiveSkuPreview("CIVIL_BOM", initialSpecs, freshSerial);
     setFormData({
       code: preview.sku,
-      discipline: "CIV",
-      item: "CON",
-      specification: "001",
+      discipline: "",
+      item: "",
+      specification: "",
       name: "",
-      category: "Concrete Grades",
+      category: "",
       gradeSpec: "",
       uom: "Cu.m",
       bomRequiredQty: "",
@@ -237,6 +177,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
       allocatedQty: "",
       allocatedStructure: "",
       yardLocation: "",
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       unitCost: "",
       supplier: "",
       status: "Adequate",
@@ -560,10 +501,12 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                     Engineering Discipline [DISCIPLINE] *
                   </label>
                   <select
-                    value={formData.discipline || "CIV"}
+                    required
+                    value={formData.discipline || ""}
                     onChange={(e) => updateSpecAndSku("discipline", e.target.value)}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Discipline --</option>
                     {(masterData.CIVIL_BOM?.DISCIPLINE || DEFAULT_MASTER_DATA.CIVIL_BOM.DISCIPLINE).map(d => (
                       <option key={d.code} value={d.code}>{d.label}</option>
                     ))}
@@ -575,10 +518,12 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                     Item Code / Equipment [ITEM] *
                   </label>
                   <select
-                    value={formData.item || "CON"}
+                    required
+                    value={formData.item || ""}
                     onChange={(e) => updateSpecAndSku("item", e.target.value)}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Item Code --</option>
                     {(masterData.CIVIL_BOM?.ITEM || DEFAULT_MASTER_DATA.CIVIL_BOM.ITEM).map(it => (
                       <option key={it.code} value={it.code}>{it.label}</option>
                     ))}
@@ -590,10 +535,12 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                     Engineering Specification [SPECIFICATION] *
                   </label>
                   <select
-                    value={formData.specification || "001"}
+                    required
+                    value={formData.specification || ""}
                     onChange={(e) => updateSpecAndSku("specification", e.target.value)}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Specification --</option>
                     {(masterData.CIVIL_BOM?.SPECIFICATION || DEFAULT_MASTER_DATA.CIVIL_BOM.SPECIFICATION).map(sp => (
                       <option key={sp.code} value={sp.code}>{sp.label}</option>
                     ))}
@@ -605,10 +552,12 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                     Category *
                   </label>
                   <select
-                    value={formData.category}
+                    required
+                    value={formData.category || ""}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Category --</option>
                     <option value="Concrete Grades">Concrete Grades</option>
                     <option value="TMT Rebars">TMT Rebars</option>
                     <option value="Structural Steel">Structural Steel</option>
@@ -1016,43 +965,36 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                           {mat.status}
                         </span>
                       </td>
-                      <td>
-                        <div className="inv-table-actions">
-                          {screenPerm.canEdit && (
-                            <button
-                              className="inv-icon-btn"
-                              title="Record Structure Usage / Allocation (+/-)"
-                              onClick={() => handleOpenUsageModal(mat)}
-                            >
-                              <ArrowUpDown size={15} color="#2563eb" />
-                            </button>
-                          )}
-                          <button
-                            className="inv-icon-btn"
-                            title="View Material Specification & Ledger"
-                            onClick={() => handleOpenDetailModal(mat)}
-                          >
-                            <Eye size={15} />
-                          </button>
-                          {screenPerm.canEdit && (
-                            <button
-                              className="inv-icon-btn"
-                              title="Edit Material"
-                              onClick={() => handleOpenEditModal(mat)}
-                            >
-                              <Edit2 size={15} />
-                            </button>
-                          )}
-                          {screenPerm.canDelete && (
-                            <button
-                              className="inv-icon-btn danger"
-                              title="Delete Material"
-                              onClick={() => handleDelete(mat.id)}
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          )}
-                        </div>
+                      <td style={{ textAlign: "center" }}>
+                        <TableActionMenu
+                          actions={[
+                            {
+                              label: "Record Usage (+/-)",
+                              icon: ArrowUpDown,
+                              color: "#2563eb",
+                              hidden: !screenPerm.canEdit,
+                              onClick: () => handleOpenUsageModal(mat)
+                            },
+                            {
+                              label: "View Specification",
+                              icon: Eye,
+                              onClick: () => handleOpenDetailModal(mat)
+                            },
+                            {
+                              label: "Edit Material",
+                              icon: Edit2,
+                              hidden: !screenPerm.canEdit,
+                              onClick: () => handleOpenEditModal(mat)
+                            },
+                            {
+                              label: "Delete Material",
+                              icon: Trash2,
+                              danger: true,
+                              hidden: !screenPerm.canDelete,
+                              onClick: () => handleDelete(mat.id)
+                            }
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

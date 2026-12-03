@@ -20,7 +20,6 @@ import {
   Activity,
   X,
   Save,
-  ChevronRight,
   Flame,
   FileText,
   Lock,
@@ -28,8 +27,11 @@ import {
   Edit2,
   Printer
 } from "lucide-react";
+import AssetMaintenanceDashboard from "./supplychain/AssetMaintenanceDashboard.jsx";
+import TableActionMenu from "../TableActionMenu.jsx";
 import "../../styles/SupplyChainOperations.css";
 import { getScreenPermission } from "../../utils/permissions";
+import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant, isPlantMatch } from "../../utils/plantContext";
 import {
   getMachineryAssets,
   saveMachineryAsset,
@@ -694,8 +696,9 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
   const { tab } = useParams();
   const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState(tab || "assets");
+  const [activeTab, setActiveTab] = useState(tab || "dashboard");
   const [plants, setPlants] = useState([]);
+  const plantScope = getUserPlantScope();
 
   // Data states
   const [assets, setAssets] = useState([]);
@@ -775,27 +778,24 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
   useEffect(() => {
     loadAllData();
     fetchPlants();
+    const handlePlantsUpdated = () => fetchPlants();
+    window.addEventListener("plantsUpdated", handlePlantsUpdated);
+    return () => window.removeEventListener("plantsUpdated", handlePlantsUpdated);
   }, []);
 
   useEffect(() => {
-    if (tab && ["assets", "schedules", "incidents", "costs"].includes(tab)) {
+    if (!tab) {
+      setActiveTab("dashboard");
+      setFormMode(null);
+    } else if (["dashboard", "assets", "schedules", "incidents", "costs"].includes(tab)) {
       setActiveTab(tab);
       setFormMode(null);
     }
   }, [tab]);
 
   const fetchPlants = async () => {
-    try {
-      const res = await fetch(`${apiBaseUrl}/api/plants`, {
-        headers: {
-          "Authorization": `Bearer ${sessionStorage.getItem("authToken") || ""}`
-        }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setPlants(data || []);
-      }
-    } catch (e) {}
+    const active = await fetchActivePlants();
+    setPlants(active);
   };
 
   const loadAllData = async () => {
@@ -844,11 +844,14 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
   const handleOpenCreateAsset = () => {
     setAssetErrors({});
     const nextTag = generateNextAssetTag(assets);
+    const defaultPlant = plantScope.isPlantRestricted
+      ? plantScope.userPltNm
+      : (plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "");
     setAssetForm({
       assetCode: nextTag,
       name: "",
       category: "Anaerobic Digester & Agitators",
-      facility: plants[0]?.pltNm || plants[0]?.plantNm || "20 TPD CBG Plant (Rangareddy)",
+      facility: defaultPlant,
       oemManufacturer: "",
       modelSerial: "",
       commissionDate: formatToDDMMYYYY(new Date()),
@@ -949,13 +952,16 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
   const handleOpenCreateSchedule = () => {
     setScheduleErrors({});
     const nextCode = generateNextScheduleCode(schedules);
+    const defaultPlant = plantScope.isPlantRestricted
+      ? plantScope.userPltNm
+      : (plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "");
     setScheduleForm({
       scheduleCode: nextCode,
       assetName: "",
-      facility: plants[0]?.pltNm || plants[0]?.plantNm || "20 TPD CBG Plant (Rangareddy)",
+      facility: defaultPlant,
       frequency: "",
       nextDueDate: "",
-      meterThresholdHrs: 500,
+      meterThresholdHrs: "",
       checklistItems: "",
       leadTechnician: "",
       status: "Upcoming"
@@ -1035,9 +1041,12 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
   const handleOpenCreateIncident = () => {
     setIncidentErrors({});
     const nextTicket = generateNextIncidentTicket(incidents);
+    const defaultPlant = plantScope.isPlantRestricted
+      ? plantScope.userPltNm
+      : (plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "");
     setIncidentForm({
       ticketNumber: nextTicket,
-      facility: plants[0]?.pltNm || plants[0]?.plantNm || "20 TPD CBG Plant",
+      facility: defaultPlant,
       assetName: "",
       reportedTime: formatToDDMMYYYYTime(new Date()),
       severity: "",
@@ -1138,20 +1147,22 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
 
   // --- Cost Log Operations ---
   const handleOpenCreateCost = () => {
-    const initialAsset = assets[0]?.name || "Heavy-Duty Harvesting Biomass Tractor";
-    const nextCode = generateNextServiceLogCode(costLogs, initialAsset);
+    const defaultPlant = plantScope.isPlantRestricted
+      ? plantScope.userPltNm
+      : (plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "");
+    const nextCode = generateNextServiceLogCode(costLogs, "");
     setCostForm({
       logNumber: nextCode,
-      assetName: initialAsset,
-      facility: plants[0]?.pltNm || plants[0]?.plantNm || "20 TPD CBG Plant",
+      assetName: "",
+      facility: defaultPlant,
       serviceDate: formatToDDMMYYYY(new Date()),
       serviceNature: "Emergency Breakdown Repair",
-      sparesConsumed: "High-Pressure Hydraulic Hose & Coupling O-Rings",
-      sparesCost: 18500,
-      laborCost: 4500,
-      externalVendorFee: 7000,
-      servicingVendor: "Mahindra & Mahindra Authorized Heavy Farm Service Center",
-      invoiceRef: "INV-MM-8849",
+      sparesConsumed: "",
+      sparesCost: "",
+      laborCost: "",
+      externalVendorFee: "",
+      servicingVendor: "",
+      invoiceRef: "",
       warrantyCovered: false
     });
     setEditingItem(null);
@@ -1220,11 +1231,24 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
     document.body.removeChild(link);
   };
 
-  // KPI Computations
-  const totalAssetsCount = assets.length;
-  const activeBreakdownsCount = incidents.filter(i => i.status !== "Closed" && i.status !== "Resolved").length;
-  const upcomingPmCount = schedules.filter(s => s.status === "Upcoming" || s.status === "Due").length;
-  const totalMaintenanceCost = costLogs.reduce((acc, c) => {
+  // Scoped Arrays & KPI Computations
+  const scopedAssets = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(assets, (a) => a.facility)
+    : assets;
+  const scopedAssetNames = new Set(scopedAssets.map((a) => (a.name || "").trim().toLowerCase()));
+  const matchesAssetOrFacility = (rec) => {
+    if (!plantScope.isPlantRestricted) return true;
+    if (rec?.facility) return isPlantMatch(rec.facility, plantScope.userPltNm);
+    return Boolean(rec?.assetName && scopedAssetNames.has(rec.assetName.trim().toLowerCase()));
+  };
+  const scopedSchedules = schedules.filter(matchesAssetOrFacility);
+  const scopedIncidents = incidents.filter(matchesAssetOrFacility);
+  const scopedCostLogs = costLogs.filter(matchesAssetOrFacility);
+
+  const totalAssetsCount = scopedAssets.length;
+  const activeBreakdownsCount = scopedIncidents.filter(i => i.status !== "Closed" && i.status !== "Resolved").length;
+  const upcomingPmCount = scopedSchedules.filter(s => s.status === "Upcoming" || s.status === "Due").length;
+  const totalMaintenanceCost = scopedCostLogs.reduce((acc, c) => {
     const spares = Number(c.sparesCost ?? c.spares_cost ?? 0);
     const labor = Number(c.laborCost ?? c.labor_cost ?? 0);
     const vendorFee = Number(c.externalVendorFee ?? c.external_vendor_fee ?? 0);
@@ -1260,7 +1284,16 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
     <div className="sco-container">
       <Sidebar onLogout={onLogout} />
       <div className="sco-main">
-        <Header title="Equipment & Asset Maintenance (CMMS)" onLogout={onLogout} />
+        <Header
+          title={{
+            dashboard: "Asset Maintenance Dashboard",
+            assets: "Machinery & Assets Registry",
+            schedules: "Preventive Maintenance (PM)",
+            incidents: "Breakdown Incidents",
+            costs: "Servicing Cost & Spares Log"
+          }[activeTab] || "Equipment & Asset Maintenance (CMMS)"}
+          onLogout={onLogout}
+        />
 
         <div className="sco-content">
           {/* Header Row: Tagline on Left, Buttons on Right Edge */}
@@ -1292,7 +1325,8 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
             </div>
           </div>
 
-          {/* KPI Summary Cards */}
+          {/* KPI Summary Cards (shown on Dashboard only; removed from individual pages) */}
+          {activeTab === "dashboard" && (
           <div className="sco-kpi-grid">
             <div className="sco-kpi-card">
               <div className="sco-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
@@ -1334,46 +1368,14 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
               </div>
             </div>
           </div>
-
-          {/* Submodule Navigation Tabs */}
-          <div className="sco-tabs-nav">
-            <button
-              className={`sco-tab-btn ${activeTab === "assets" ? "active" : ""}`}
-              onClick={() => handleTabChange("assets")}
-            >
-              <Cpu size={16} /> Machinery & Assets Registry
-              <span className="badge-count">{assets.length}</span>
-            </button>
-
-            <button
-              className={`sco-tab-btn ${activeTab === "schedules" ? "active" : ""}`}
-              onClick={() => handleTabChange("schedules")}
-            >
-              <Clock size={16} /> Preventive Maintenance (PM)
-              <span className="badge-count">{schedules.length}</span>
-            </button>
-
-            <button
-              className={`sco-tab-btn ${activeTab === "incidents" ? "active" : ""}`}
-              onClick={() => handleTabChange("incidents")}
-            >
-              <AlertTriangle size={16} /> Breakdown Incidents
-              <span className="badge-count">{incidents.length}</span>
-            </button>
-
-            <button
-              className={`sco-tab-btn ${activeTab === "costs" ? "active" : ""}`}
-              onClick={() => handleTabChange("costs")}
-            >
-              <DollarSign size={16} /> Servicing Cost & Spares Log
-              <span className="badge-count">{costLogs.length}</span>
-            </button>
-          </div>
+          )}
 
           {/* ────────────────────────────────────────────────────────────── */}
           {/* FULL PAGE FORM: REGISTER / EDIT MACHINERY ASSET                 */}
           {/* ────────────────────────────────────────────────────────────── */}
           {formMode === "create_asset" && (
+            <div className="sco-form-modal-overlay" onClick={() => { setFormMode(null); setEditingItem(null); setAssetErrors({}); }}>
+              <div className="sco-form-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="sco-form-card">
               <div className="sco-form-title">
                 <span>{editingItem ? "Edit Plant Machinery & Infrastructure" : "Register Plant Machinery & Physical Infrastructure"}</span>
@@ -1458,7 +1460,9 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                     <select
                       required
                       value={assetForm.facility}
+                      disabled={plantScope.isPlantRestricted}
                       onChange={(e) => setAssetForm({ ...assetForm, facility: e.target.value })}
+                      style={plantScope.isPlantRestricted ? { backgroundColor: "#f8fafc", cursor: "not-allowed" } : {}}
                     >
                       <option value="">-- Choose Plant / Facility --</option>
                       {plants.map(p => {
@@ -1470,14 +1474,8 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                           </option>
                         );
                       })}
-                      {!plants.length && (
-                        <>
-                          <option value="20 TPD CBG Plant (Rangareddy)" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>20 TPD CBG Plant (Rangareddy)</option>
-                          <option value="Atirath Holdings (Mumbai)" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>Atirath Holdings (Mumbai)</option>
-                          <option value="Atirath CBG (Banglore)" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>Atirath CBG (Banglore)</option>
-                          <option value="Sivaram Industries (Rangareddy)" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>Sivaram Industries (Rangareddy)</option>
-                          <option value="Main Processing Plant - Unit 1 (Rangareddy)" style={{ color: "#0f172a", backgroundColor: "#ffffff" }}>Main Processing Plant - Unit 1 (Rangareddy)</option>
-                        </>
+                      {plantScope.isPlantRestricted && assetForm.facility && !plants.some(p => (p.pltNm || p.plantNm || p.name) === assetForm.facility) && (
+                        <option value={assetForm.facility}>{assetForm.facility}</option>
                       )}
                     </select>
                   </div>
@@ -1580,12 +1578,16 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                 </div>
               </form>
             </div>
+              </div>
+            </div>
           )}
 
           {/* ────────────────────────────────────────────────────────────── */}
-          {/* FULL PAGE FORM: CREATE / EDIT PREVENTIVE MAINTENANCE SCHEDULE   */}
+          {/* FORM MODAL: CREATE / EDIT PREVENTIVE MAINTENANCE SCHEDULE      */}
           {/* ────────────────────────────────────────────────────────────── */}
           {formMode === "create_schedule" && (
+            <div className="sco-form-modal-overlay" onClick={() => { setFormMode(null); setEditingItem(null); setScheduleErrors({}); }}>
+              <div className="sco-form-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="sco-form-card">
               <div className="sco-form-title">
                 <span>{editingItem ? "Edit Preventive Maintenance (PM) Schedule" : "Configure Preventive Maintenance (PM) Schedule"}</span>
@@ -1642,7 +1644,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                       style={scheduleErrors.assetName ? { borderColor: "#dc2626" } : {}}
                     >
                       <option value="">-- Choose Machinery Asset --</option>
-                      {assets.map(a => <option key={a.id} value={a.name}>{a.name} ({a.assetCode})</option>)}
+                      {scopedAssets.map(a => <option key={a.id} value={a.name}>{a.name} ({a.assetCode})</option>)}
                     </select>
                     {scheduleErrors.assetName && (
                       <span style={{ color: "#dc2626", fontSize: "11.5px", marginTop: "3px", display: "block" }}>
@@ -1734,12 +1736,16 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                 </div>
               </form>
             </div>
+              </div>
+            </div>
           )}
 
           {/* ────────────────────────────────────────────────────────────── */}
-          {/* FULL PAGE FORM: LOG BREAKDOWN INCIDENT                         */}
+          {/* FORM MODAL: LOG BREAKDOWN INCIDENT                             */}
           {/* ────────────────────────────────────────────────────────────── */}
           {formMode === "create_incident" && (
+            <div className="sco-form-modal-overlay" onClick={() => { setFormMode(null); setEditingItem(null); setIncidentErrors({}); }}>
+              <div className="sco-form-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="sco-form-card" style={{ borderColor: "#fca5a5" }}>
               <div className="sco-form-title" style={{ color: "#dc2626" }}>
                 <span>{editingItem ? "Edit Breakdown Incident Log" : "Log Unscheduled Breakdown Incident"}</span>
@@ -1813,7 +1819,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                       style={incidentErrors.assetName ? { border: "1.5px solid #ef4444" } : {}}
                     >
                       <option value="">-- Choose Affected Machinery Asset --</option>
-                      {assets.map((a) => (
+                      {scopedAssets.map((a) => (
                         <option key={a.id} value={a.name}>
                           {a.name}
                         </option>
@@ -1923,12 +1929,16 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                 </div>
               </form>
             </div>
+              </div>
+            </div>
           )}
 
           {/* ────────────────────────────────────────────────────────────── */}
-          {/* FULL PAGE FORM: RECORD SERVICING COST LOG                      */}
+          {/* FORM MODAL: RECORD SERVICING COST LOG                          */}
           {/* ────────────────────────────────────────────────────────────── */}
           {formMode === "create_cost" && (
+            <div className="sco-form-modal-overlay" onClick={() => { setFormMode(null); setEditingItem(null); }}>
+              <div className="sco-form-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="sco-form-card">
               <div className="sco-form-title">
                 <span>{editingItem ? "Edit Servicing Cost & Consumed Spares" : "Record Servicing Cost & Consumed Spares"}</span>
@@ -1971,8 +1981,8 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                         }
                       }}
                     >
-                      {assets.map(a => <option key={a.id} value={a.name}>{a.name}</option>)}
-                      {!assets.length && <option value="Heavy-Duty Harvesting Biomass Tractor">Heavy-Duty Harvesting Biomass Tractor</option>}
+                      <option value="">-- Choose Serviced Machinery Asset --</option>
+                      {scopedAssets.map(a => <option key={a.id} value={a.name}>{a.name}</option>)}
                     </select>
                   </div>
 
@@ -2074,12 +2084,31 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                 </div>
               </form>
             </div>
+              </div>
+            </div>
+          )}
+
+          {/* ────────────────────────────────────────────────────────────── */}
+          {/* TAB 0: ASSET MAINTENANCE DASHBOARD                             */}
+          {/* ────────────────────────────────────────────────────────────── */}
+          {activeTab === "dashboard" && (
+            <AssetMaintenanceDashboard
+              assets={scopedAssets}
+              schedules={scopedSchedules}
+              incidents={scopedIncidents}
+              costLogs={scopedCostLogs}
+              onNavigateTab={handleTabChange}
+              onOpenCreateAsset={handleOpenCreateAsset}
+              onOpenCreateSchedule={handleOpenCreateSchedule}
+              onOpenCreateIncident={handleOpenCreateIncident}
+              onOpenCreateCost={handleOpenCreateCost}
+            />
           )}
 
           {/* ────────────────────────────────────────────────────────────── */}
           {/* TAB 1: MACHINERY ASSETS TABLE                                  */}
           {/* ────────────────────────────────────────────────────────────── */}
-          {activeTab === "assets" && !formMode && (
+          {activeTab === "assets" && (
             <div className="sco-card">
               <div className="sco-card-header">
                 <h3 className="sco-card-title">
@@ -2087,14 +2116,14 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                   Facility Machinery & Plant Infrastructure Directory
                 </h3>
                 <div className="d-flex align-items-center gap-2">
-                  <button onClick={() => exportToCSV(assets, "Plant_Machinery_Assets")} className="sco-btn-secondary">
+                  <button onClick={() => exportToCSV(scopedAssets, "Plant_Machinery_Assets")} className="sco-btn-secondary">
                     <Download size={14} /> Export CSV
                   </button>
                 </div>
               </div>
 
               <div className="sco-card-body">
-                {assets.length === 0 ? (
+                {scopedAssets.length === 0 ? (
                   <div className="sco-empty-state">
                     <div className="icon"><Cpu size={40} /></div>
                     <h3>No Machinery Registered Yet</h3>
@@ -2119,7 +2148,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                         </tr>
                       </thead>
                       <tbody>
-                        {assets.map((a) => (
+                        {scopedAssets.map((a) => (
                           <tr key={a.id}>
                             <td style={{ fontWeight: "700" }}>{a.assetCode}</td>
                             <td>{a.name}</td>
@@ -2138,39 +2167,35 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                               </span>
                             </td>
                             <td style={{ textAlign: "right" }}>
-                              <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                                <button
-                                  onClick={() => setViewingItem({ type: "asset", data: a })}
-                                  className="sco-btn-icon"
-                                  title="View Asset Details"
-                                >
-                                  <Eye size={15} />
-                                </button>
-                                <button
-                                  onClick={() => handleOpenEditAsset(a)}
-                                  className="sco-btn-icon"
-                                  title="Edit Machinery Details"
-                                >
-                                  <Edit2 size={15} />
-                                </button>
-                                <button
-                                  onClick={() =>
-                                    setDeleteConfirm({
-                                      isOpen: true,
-                                      title: "Delete Machinery Asset",
-                                      message: `Are you sure you want to delete "${a.name}" (${a.assetCode})? This action cannot be undone.`,
-                                      onConfirm: async () => {
-                                        await deleteMachineryAsset(a.id);
-                                        await loadAllData();
-                                      }
-                                    })
+                              <TableActionMenu
+                                actions={[
+                                  {
+                                    label: "View Details",
+                                    icon: Eye,
+                                    onClick: () => setViewingItem({ type: "asset", data: a })
+                                  },
+                                  {
+                                    label: "Edit Asset",
+                                    icon: Edit2,
+                                    onClick: () => handleOpenEditAsset(a)
+                                  },
+                                  {
+                                    label: "Delete Asset",
+                                    icon: Trash2,
+                                    danger: true,
+                                    onClick: () =>
+                                      setDeleteConfirm({
+                                        isOpen: true,
+                                        title: "Delete Machinery Asset",
+                                        message: `Are you sure you want to delete "${a.name}" (${a.assetCode})? This action cannot be undone.`,
+                                        onConfirm: async () => {
+                                          await deleteMachineryAsset(a.id);
+                                          await loadAllData();
+                                        }
+                                      })
                                   }
-                                  className="sco-btn-icon danger"
-                                  title="Delete Asset"
-                                >
-                                  <Trash2 size={15} />
-                                </button>
-                              </div>
+                                ]}
+                              />
                             </td>
                           </tr>
                         ))}
@@ -2185,7 +2210,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
           {/* ────────────────────────────────────────────────────────────── */}
           {/* TAB 2: PREVENTIVE MAINTENANCE SCHEDULES TABLE                  */}
           {/* ────────────────────────────────────────────────────────────── */}
-          {activeTab === "schedules" && !formMode && (
+          {activeTab === "schedules" && (
             <div className="sco-card">
               <div className="sco-card-header">
                 <h3 className="sco-card-title">
@@ -2193,14 +2218,14 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                   Preventive Maintenance (PM) Inspection Schedules
                 </h3>
                 <div className="d-flex align-items-center gap-2">
-                  <button onClick={() => exportToCSV(schedules, "PM_Schedules")} className="sco-btn-secondary">
+                  <button onClick={() => exportToCSV(scopedSchedules, "PM_Schedules")} className="sco-btn-secondary">
                     <Download size={14} /> Export CSV
                   </button>
                 </div>
               </div>
 
               <div className="sco-card-body">
-                {schedules.length === 0 ? (
+                {scopedSchedules.length === 0 ? (
                   <div className="sco-empty-state">
                     <div className="icon"><Clock size={40} /></div>
                     <h3>No PM Schedules Configured</h3>
@@ -2224,7 +2249,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                         </tr>
                       </thead>
                       <tbody>
-                        {schedules.map((s) => (
+                        {scopedSchedules.map((s) => (
                           <tr key={s.id}>
                             <td style={{ fontWeight: "700" }}>{s.scheduleCode}</td>
                             <td>{s.assetName}</td>
@@ -2233,39 +2258,35 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                             <td>{s.leadTechnician || "—"}</td>
                             <td><span className="sco-badge badge-blue">{s.status || "Upcoming"}</span></td>
                             <td style={{ textAlign: "right" }}>
-                              <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                                <button
-                                  onClick={() => setViewingItem({ type: "schedule", data: s })}
-                                  className="sco-btn-icon"
-                                  title="View Schedule Details"
-                                >
-                                  <Eye size={15} />
-                                </button>
-                                <button
-                                  onClick={() => handleOpenEditSchedule(s)}
-                                  className="sco-btn-icon"
-                                  title="Edit PM Schedule"
-                                >
-                                  <Edit2 size={15} />
-                                </button>
-                                <button
-                                  onClick={() =>
-                                    setDeleteConfirm({
-                                      isOpen: true,
-                                      title: "Delete PM Schedule",
-                                      message: `Are you sure you want to delete PM schedule "${s.scheduleCode}" for ${s.assetName}? This action cannot be undone.`,
-                                      onConfirm: async () => {
-                                        await deleteMaintenanceSchedule(s.id);
-                                        await loadAllData();
-                                      }
-                                    })
+                              <TableActionMenu
+                                actions={[
+                                  {
+                                    label: "View Schedule",
+                                    icon: Eye,
+                                    onClick: () => setViewingItem({ type: "schedule", data: s })
+                                  },
+                                  {
+                                    label: "Edit Schedule",
+                                    icon: Edit2,
+                                    onClick: () => handleOpenEditSchedule(s)
+                                  },
+                                  {
+                                    label: "Delete Schedule",
+                                    icon: Trash2,
+                                    danger: true,
+                                    onClick: () =>
+                                      setDeleteConfirm({
+                                        isOpen: true,
+                                        title: "Delete PM Schedule",
+                                        message: `Are you sure you want to delete PM schedule "${s.scheduleCode}" for ${s.assetName}? This action cannot be undone.`,
+                                        onConfirm: async () => {
+                                          await deleteMaintenanceSchedule(s.id);
+                                          await loadAllData();
+                                        }
+                                      })
                                   }
-                                  className="sco-btn-icon danger"
-                                  title="Delete Schedule"
-                                >
-                                  <Trash2 size={15} />
-                                </button>
-                              </div>
+                                ]}
+                              />
                             </td>
                           </tr>
                         ))}
@@ -2280,7 +2301,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
           {/* ────────────────────────────────────────────────────────────── */}
           {/* TAB 3: BREAKDOWN INCIDENTS TABLE                               */}
           {/* ────────────────────────────────────────────────────────────── */}
-          {activeTab === "incidents" && !formMode && (
+          {activeTab === "incidents" && (
             <div className="sco-card">
               <div className="sco-card-header">
                 <h3 className="sco-card-title">
@@ -2288,14 +2309,14 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                   Breakdown Incident Log & Downtime Tracking
                 </h3>
                 <div className="d-flex align-items-center gap-2">
-                  <button onClick={() => exportToCSV(incidents, "Breakdown_Incidents")} className="sco-btn-secondary">
+                  <button onClick={() => exportToCSV(scopedIncidents, "Breakdown_Incidents")} className="sco-btn-secondary">
                     <Download size={14} /> Export CSV
                   </button>
                 </div>
               </div>
 
               <div className="sco-card-body">
-                {incidents.length === 0 ? (
+                {scopedIncidents.length === 0 ? (
                   <div className="sco-empty-state">
                     <div className="icon"><AlertTriangle size={40} /></div>
                     <h3>No Breakdowns Reported</h3>
@@ -2320,7 +2341,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                         </tr>
                       </thead>
                       <tbody>
-                        {incidents.map((i) => (
+                        {scopedIncidents.map((i) => (
                           <tr key={i.id}>
                             <td style={{ fontWeight: "700" }}>{i.ticketNumber}</td>
                             <td>{i.assetName}</td>
@@ -2334,39 +2355,35 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                             <td>{i.symptomDescription?.slice(0, 45)}...</td>
                             <td><span className="sco-badge badge-amber">{i.status}</span></td>
                             <td style={{ textAlign: "right" }}>
-                              <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-                                <button
-                                  onClick={() => setViewingItem({ type: "incident", data: i })}
-                                  className="sco-btn-icon"
-                                  title="View Incident Details"
-                                >
-                                  <Eye size={15} />
-                                </button>
-                                <button
-                                  onClick={() => handleOpenEditIncident(i)}
-                                  className="sco-btn-icon"
-                                  title="Edit Incident Log"
-                                >
-                                  <Edit2 size={15} />
-                                </button>
-                                <button
-                                  onClick={() =>
-                                    setDeleteConfirm({
-                                      isOpen: true,
-                                      title: "Delete Incident Log",
-                                      message: `Are you sure you want to delete incident ticket "${i.ticketNumber}"? This action cannot be undone.`,
-                                      onConfirm: async () => {
-                                        await deleteBreakdownIncident(i.id);
-                                        await loadAllData();
-                                      }
-                                    })
+                              <TableActionMenu
+                                actions={[
+                                  {
+                                    label: "View Incident",
+                                    icon: Eye,
+                                    onClick: () => setViewingItem({ type: "incident", data: i })
+                                  },
+                                  {
+                                    label: "Edit Incident",
+                                    icon: Edit2,
+                                    onClick: () => handleOpenEditIncident(i)
+                                  },
+                                  {
+                                    label: "Delete Incident",
+                                    icon: Trash2,
+                                    danger: true,
+                                    onClick: () =>
+                                      setDeleteConfirm({
+                                        isOpen: true,
+                                        title: "Delete Incident Log",
+                                        message: `Are you sure you want to delete incident ticket "${i.ticketNumber}"? This action cannot be undone.`,
+                                        onConfirm: async () => {
+                                          await deleteBreakdownIncident(i.id);
+                                          await loadAllData();
+                                        }
+                                      })
                                   }
-                                  className="sco-btn-icon danger"
-                                  title="Delete Incident Log"
-                                >
-                                  <Trash2 size={15} />
-                                </button>
-                              </div>
+                                ]}
+                              />
                             </td>
                           </tr>
                         ))}
@@ -2381,7 +2398,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
           {/* ────────────────────────────────────────────────────────────── */}
           {/* TAB 4: SERVICING COST LEDGER TABLE                             */}
           {/* ────────────────────────────────────────────────────────────── */}
-          {activeTab === "costs" && !formMode && (
+          {activeTab === "costs" && (
             <div className="sco-card">
               <div className="sco-card-header">
                 <h3 className="sco-card-title">
@@ -2389,14 +2406,14 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                   Machinery Servicing Costs & Consumed Spare Parts Ledger
                 </h3>
                 <div className="d-flex align-items-center gap-2">
-                  <button onClick={() => exportToCSV(costLogs, "Servicing_Costs")} className="sco-btn-secondary">
+                  <button onClick={() => exportToCSV(scopedCostLogs, "Servicing_Costs")} className="sco-btn-secondary">
                     <Download size={14} /> Export CSV
                   </button>
                 </div>
               </div>
 
               <div className="sco-card-body">
-                {costLogs.length === 0 ? (
+                {scopedCostLogs.length === 0 ? (
                   <div className="sco-empty-state">
                     <div className="icon"><DollarSign size={40} /></div>
                     <h3>No Cost Entries Found</h3>
@@ -2422,7 +2439,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                         </tr>
                       </thead>
                       <tbody>
-                        {costLogs.map((c) => {
+                        {scopedCostLogs.map((c) => {
                           const rowTotal = Number(
                             c.totalCost !== undefined && c.totalCost !== null && Number(c.totalCost) > 0
                               ? c.totalCost
@@ -2441,39 +2458,35 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                               </td>
                               <td>{c.servicingVendor || "In-House Team"}</td>
                               <td style={{ textAlign: "right" }}>
-                                <div className="d-flex justify-content-end gap-1">
-                                  <button
-                                    onClick={() => setViewingItem({ type: "cost", data: { ...c, totalCost: rowTotal } })}
-                                    className="sco-btn-icon"
-                                    title="View Servicing Cost Details"
-                                  >
-                                    <Eye size={15} />
-                                  </button>
-                                  <button
-                                    onClick={() => handleOpenEditCost(c)}
-                                    className="sco-btn-icon"
-                                    title="Edit Servicing Cost Log"
-                                  >
-                                    <Edit2 size={15} />
-                                  </button>
-                                  <button
-                                    onClick={() =>
-                                      setDeleteConfirm({
-                                        isOpen: true,
-                                        title: "Delete Servicing Cost Log",
-                                        message: `Are you sure you want to delete cost ledger log "${c.logNumber}"? This action cannot be undone.`,
-                                        onConfirm: async () => {
-                                          await deleteServicingCostLog(c.id);
-                                          await loadAllData();
-                                        }
-                                      })
+                                <TableActionMenu
+                                  actions={[
+                                    {
+                                      label: "View Cost Log",
+                                      icon: Eye,
+                                      onClick: () => setViewingItem({ type: "cost", data: { ...c, totalCost: rowTotal } })
+                                    },
+                                    {
+                                      label: "Edit Cost Log",
+                                      icon: Edit2,
+                                      onClick: () => handleOpenEditCost(c)
+                                    },
+                                    {
+                                      label: "Delete Cost Log",
+                                      icon: Trash2,
+                                      danger: true,
+                                      onClick: () =>
+                                        setDeleteConfirm({
+                                          isOpen: true,
+                                          title: "Delete Servicing Cost Log",
+                                          message: `Are you sure you want to delete cost ledger log "${c.logNumber}"? This action cannot be undone.`,
+                                          onConfirm: async () => {
+                                            await deleteServicingCostLog(c.id);
+                                            await loadAllData();
+                                          }
+                                        })
                                     }
-                                    className="sco-btn-icon danger"
-                                    title="Delete Cost Log"
-                                  >
-                                    <Trash2 size={15} />
-                                  </button>
-                                </div>
+                                  ]}
+                                />
                               </td>
                             </tr>
                           );

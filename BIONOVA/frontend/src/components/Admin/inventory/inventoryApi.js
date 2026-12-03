@@ -71,7 +71,7 @@ function mapItemFromDb(r) {
     currentStock: r.current_stock !== undefined && r.current_stock !== null ? Number(r.current_stock) : (r.currentStock || 0),
     reorderThreshold: r.reorder_threshold !== undefined && r.reorder_threshold !== null ? Number(r.reorder_threshold) : (r.reorderThreshold || 0),
     uom: r.uom || "Kg",
-    plantLocation: r.plant_location || r.plantLocation || "Plant 1 - Hyderabad East CBG",
+    plantLocation: r.plant_location || r.plantLocation || "",
     unitCost: r.unit_cost !== undefined && r.unit_cost !== null ? Number(r.unit_cost) : (r.unitCost || 0),
     expiryDate: r.expiry_date || r.expiryDate || "",
     status: r.status || "In Stock",
@@ -90,7 +90,7 @@ function mapItemToDb(item) {
     current_stock: Number(item.currentStock ?? item.current_stock ?? 0),
     reorder_threshold: Number(item.reorderThreshold ?? item.reorder_threshold ?? 0),
     uom: item.uom || "Kg",
-    plant_location: item.plantLocation || item.plant_location || "Plant 1 - Hyderabad East CBG",
+    plant_location: item.plantLocation || item.plant_location || "",
     unit_cost: Number(item.unitCost ?? item.unit_cost ?? 0),
     expiry_date: item.expiryDate || item.expiry_date || "",
     status: item.status || "In Stock",
@@ -101,7 +101,7 @@ function mapItemToDb(item) {
 export async function getInventoryItems() {
   // 1. Try Supabase direct
   const sbData = await supabaseFetch("inventory_items", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData) && sbData.length > 0) {
+  if (Array.isArray(sbData)) {
     const mapped = sbData.map(mapItemFromDb);
     setLocal(STORAGE_KEY_ITEMS, mapped);
     return mapped;
@@ -109,14 +109,13 @@ export async function getInventoryItems() {
   // 2. Try Backend
   try {
     const res = await apiGet("/api/inventory/items");
-    if (Array.isArray(res) && res.length > 0) {
+    if (Array.isArray(res)) {
       const mapped = res.map(mapItemFromDb);
       setLocal(STORAGE_KEY_ITEMS, mapped);
       return mapped;
     }
   } catch (e) {}
-  // 3. Fallback to LocalStorage
-  return getLocal(STORAGE_KEY_ITEMS, []);
+  return [];
 }
 
 export async function saveInventoryItem(item, id = null) {
@@ -135,14 +134,15 @@ export async function saveInventoryItem(item, id = null) {
     if (Array.isArray(res) && res[0]) savedRecord = mapItemFromDb(res[0]);
   }
 
-  // Backend sync (fire-and-forget / parallel)
-  try {
-    if (isUpdate && recordId) {
-      await apiPut(`/api/inventory/items/${recordId}`, { ...dbPayload, id: recordId });
-    } else {
-      await apiPost("/api/inventory/items", dbPayload);
-    }
-  } catch (e) {}
+  // Backend fallback sync ONLY if Supabase direct failed (using camelCase for Spring Boot)
+  if (!savedRecord) {
+    try {
+      const apiRes = isUpdate && recordId
+        ? await apiPut(`/api/inventory/items/${recordId}`, { ...item, id: recordId })
+        : await apiPost("/api/inventory/items", { ...item, id: undefined });
+      if (apiRes && apiRes.id) savedRecord = mapItemFromDb(apiRes);
+    } catch (e) {}
+  }
 
   const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
 
@@ -199,7 +199,8 @@ function mapCivilFromDb(r) {
     costPerUnit: Number(r.cost_per_unit ?? r.costPerUnit ?? 0),
     inspectionStatus: r.inspection_status || r.inspectionStatus || "Passed 3rd-Party QC",
     gradeSpec: r.grade_spec || r.gradeSpec || "IS Standard Grade",
-    targetStructure: r.target_structure || r.targetStructure || "Anaerobic Digester Complex"
+    targetStructure: r.target_structure || r.targetStructure || "Anaerobic Digester Complex",
+    plantLocation: r.plant_location || r.plantLocation || ""
   };
 }
 
@@ -214,26 +215,27 @@ function mapCivilToDb(item) {
     supplier: item.supplier || "",
     delivery_status: item.deliveryStatus || item.status || item.delivery_status || "Stock Available",
     cost_per_unit: Number(item.unitCost ?? item.costPerUnit ?? item.cost_per_unit ?? 0),
-    inspection_status: item.inspectionStatus || item.inspection_status || "Passed 3rd-Party QC"
+    inspection_status: item.inspectionStatus || item.inspection_status || "Passed 3rd-Party QC",
+    plant_location: (item.plantLocation || item.plant_location || "").slice(0, 100)
   };
 }
 
 export async function getCivilMaterials() {
   const sbData = await supabaseFetch("inventory_civil_bom", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData) && sbData.length > 0) {
+  if (Array.isArray(sbData)) {
     const mapped = sbData.map(mapCivilFromDb);
     setLocal(STORAGE_KEY_CIVIL, mapped);
     return mapped;
   }
   try {
     const res = await apiGet("/api/inventory/civil-bom");
-    if (Array.isArray(res) && res.length > 0) {
+    if (Array.isArray(res)) {
       const mapped = res.map(mapCivilFromDb);
       setLocal(STORAGE_KEY_CIVIL, mapped);
       return mapped;
     }
   } catch (e) {}
-  return getLocal(STORAGE_KEY_CIVIL, []);
+  return [];
 }
 
 export async function saveCivilMaterial(item, id = null) {
@@ -250,13 +252,14 @@ export async function saveCivilMaterial(item, id = null) {
     if (Array.isArray(res) && res[0]) savedRecord = mapCivilFromDb(res[0]);
   }
 
-  try {
-    if (isUpdate && recordId) {
-      await apiPut(`/api/inventory/civil-bom/${recordId}`, { ...dbPayload, id: recordId });
-    } else {
-      await apiPost("/api/inventory/civil-bom", dbPayload);
-    }
-  } catch (e) {}
+  if (!savedRecord) {
+    try {
+      const apiRes = isUpdate && recordId
+        ? await apiPut(`/api/inventory/civil-bom/${recordId}`, { ...item, id: recordId })
+        : await apiPost("/api/inventory/civil-bom", { ...item, id: undefined });
+      if (apiRes && apiRes.id) savedRecord = mapCivilFromDb(apiRes);
+    } catch (e) {}
+  }
 
   const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
   const current = getLocal(STORAGE_KEY_CIVIL, []);
@@ -310,7 +313,8 @@ function mapFastenerFromDb(r) {
     uom: r.uom || "Nos",
     unitCost: Number(r.unit_cost ?? r.unitCost ?? 85),
     supplier: r.supplier || "Sundram Fasteners Ltd",
-    application: r.application || "Plant Infrastructure Assembly"
+    application: r.application || "Plant Infrastructure Assembly",
+    plantLocation: r.plant_location || r.plantLocation || ""
   };
 }
 
@@ -325,26 +329,27 @@ function mapFastenerToDb(item) {
     uom: item.uom || "Nos",
     bin_location: item.location || item.binLocation || item.bin_location || "Rack B-04 / Bin 12",
     supplier: item.supplier || "",
-    standard_cert: item.mtcCertNo || item.standardCert || item.standard_cert || ""
+    standard_cert: item.mtcCertNo || item.standardCert || item.standard_cert || "",
+    plant_location: (item.plantLocation || item.plant_location || "").slice(0, 100)
   };
 }
 
 export async function getFasteners() {
   const sbData = await supabaseFetch("inventory_fasteners", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData) && sbData.length > 0) {
+  if (Array.isArray(sbData)) {
     const mapped = sbData.map(mapFastenerFromDb);
     setLocal(STORAGE_KEY_FASTENERS, mapped);
     return mapped;
   }
   try {
     const res = await apiGet("/api/inventory/fasteners");
-    if (Array.isArray(res) && res.length > 0) {
+    if (Array.isArray(res)) {
       const mapped = res.map(mapFastenerFromDb);
       setLocal(STORAGE_KEY_FASTENERS, mapped);
       return mapped;
     }
   } catch (e) {}
-  return getLocal(STORAGE_KEY_FASTENERS, []);
+  return [];
 }
 
 export async function saveFastener(item, id = null) {
@@ -361,13 +366,14 @@ export async function saveFastener(item, id = null) {
     if (Array.isArray(res) && res[0]) savedRecord = mapFastenerFromDb(res[0]);
   }
 
-  try {
-    if (isUpdate && recordId) {
-      await apiPut(`/api/inventory/fasteners/${recordId}`, { ...dbPayload, id: recordId });
-    } else {
-      await apiPost("/api/inventory/fasteners", dbPayload);
-    }
-  } catch (e) {}
+  if (!savedRecord) {
+    try {
+      const apiRes = isUpdate && recordId
+        ? await apiPut(`/api/inventory/fasteners/${recordId}`, { ...item, id: recordId })
+        : await apiPost("/api/inventory/fasteners", { ...item, id: undefined });
+      if (apiRes && apiRes.id) savedRecord = mapFastenerFromDb(apiRes);
+    } catch (e) {}
+  }
 
   const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
   const current = getLocal(STORAGE_KEY_FASTENERS, []);
@@ -416,8 +422,8 @@ function mapPipingFromDb(r) {
     reorderPoint: Number(r.reorder_point ?? r.reorderPoint ?? 0),
     category: r.valve_type || r.category || "Manual Valves",
     valveType: r.valve_type || r.valveType || "Manual Valves",
-    location: r.plant_location || r.location || "Valves & Actuators Store",
-    plantLocation: r.plant_location || r.plantLocation || "Valves & Actuators Store",
+    location: r.plant_location || r.location || "",
+    plantLocation: r.plant_location || r.plantLocation || "",
     uom: r.uom || "Units",
     unitCost: Number(r.unit_cost ?? r.unitCost ?? 45000),
     supplier: r.supplier || "L&T Valves Limited",
@@ -436,26 +442,26 @@ function mapPipingToDb(item) {
     stock_qty: Number(item.currentStock ?? item.stockQty ?? item.stock_qty ?? 0),
     reorder_point: Number(item.reorderThreshold ?? item.reorderPoint ?? item.reorder_point ?? 0),
     valve_type: (item.category || item.valveType || "Manual Valves").slice(0, 50),
-    plant_location: (item.location || item.plantLocation || "Valves & Actuators Store").slice(0, 100)
+    plant_location: (item.plantLocation || item.location || "").slice(0, 100)
   };
 }
 
 export async function getPipingSpares() {
   const sbData = await supabaseFetch("inventory_piping", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData) && sbData.length > 0) {
+  if (Array.isArray(sbData)) {
     const mapped = sbData.map(mapPipingFromDb);
     setLocal(STORAGE_KEY_PIPING, mapped);
     return mapped;
   }
   try {
     const res = await apiGet("/api/inventory/piping");
-    if (Array.isArray(res) && res.length > 0) {
+    if (Array.isArray(res)) {
       const mapped = res.map(mapPipingFromDb);
       setLocal(STORAGE_KEY_PIPING, mapped);
       return mapped;
     }
   } catch (e) {}
-  return getLocal(STORAGE_KEY_PIPING, []);
+  return [];
 }
 
 export async function savePipingSpare(item, id = null) {
@@ -472,13 +478,14 @@ export async function savePipingSpare(item, id = null) {
     if (Array.isArray(res) && res[0]) savedRecord = mapPipingFromDb(res[0]);
   }
 
-  try {
-    if (isUpdate && recordId) {
-      await apiPut(`/api/inventory/piping/${recordId}`, { ...dbPayload, id: recordId });
-    } else {
-      await apiPost("/api/inventory/piping", dbPayload);
-    }
-  } catch (e) {}
+  if (!savedRecord) {
+    try {
+      const apiRes = isUpdate && recordId
+        ? await apiPut(`/api/inventory/piping/${recordId}`, { ...item, id: recordId })
+        : await apiPost("/api/inventory/piping", { ...item, id: undefined });
+      if (apiRes && apiRes.id) savedRecord = mapPipingFromDb(apiRes);
+    } catch (e) {}
+  }
 
   const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
   const current = getLocal(STORAGE_KEY_PIPING, []);
@@ -518,7 +525,7 @@ function mapWarrantyFromDb(r) {
     name: r.equipment_name || r.name || "",
     oem: r.oem_vendor || r.oem || "",
     oemVendor: r.oem_vendor || r.oemVendor || "",
-    plantLocation: r.plant_location || r.plantLocation || "Plant 1 - Hyderabad East CBG",
+    plantLocation: r.plant_location || r.plantLocation || "",
     purchaseDate: r.purchase_date || r.purchaseDate || "2025-01-15",
     commissionDate: r.commissioning_date || r.commissionDate || "",
     commissioningDate: r.commissioning_date || r.commissioningDate || "",
@@ -553,20 +560,20 @@ function mapWarrantyToDb(item) {
 
 export async function getEquipmentWarranties() {
   const sbData = await supabaseFetch("inventory_warranty", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData) && sbData.length > 0) {
+  if (Array.isArray(sbData)) {
     const mapped = sbData.map(mapWarrantyFromDb);
     setLocal(STORAGE_KEY_WARRANTY, mapped);
     return mapped;
   }
   try {
     const res = await apiGet("/api/inventory/warranties");
-    if (Array.isArray(res) && res.length > 0) {
+    if (Array.isArray(res)) {
       const mapped = res.map(mapWarrantyFromDb);
       setLocal(STORAGE_KEY_WARRANTY, mapped);
       return mapped;
     }
   } catch (e) {}
-  return getLocal(STORAGE_KEY_WARRANTY, []);
+  return [];
 }
 
 export async function saveEquipmentWarranty(item, id = null) {
@@ -583,13 +590,14 @@ export async function saveEquipmentWarranty(item, id = null) {
     if (Array.isArray(res) && res[0]) savedRecord = mapWarrantyFromDb(res[0]);
   }
 
-  try {
-    if (isUpdate && recordId) {
-      await apiPut(`/api/inventory/warranties/${recordId}`, { ...dbPayload, id: recordId });
-    } else {
-      await apiPost("/api/inventory/warranties", dbPayload);
-    }
-  } catch (e) {}
+  if (!savedRecord) {
+    try {
+      const apiRes = isUpdate && recordId
+        ? await apiPut(`/api/inventory/warranties/${recordId}`, { ...item, id: recordId })
+        : await apiPost("/api/inventory/warranties", { ...item, id: undefined });
+      if (apiRes && apiRes.id) savedRecord = mapWarrantyFromDb(apiRes);
+    } catch (e) {}
+  }
 
   const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
   const current = getLocal(STORAGE_KEY_WARRANTY, []);
@@ -765,7 +773,7 @@ function mapAlertFromDb(r) {
     materialName: r.item_ref || r.materialName || "",
     itemRef: r.item_ref || r.itemRef || "",
     batchNo: r.batch_no || r.batchNo || "",
-    plantLocation: r.plant_location || r.plantLocation || "Plant 1 - Hyderabad East CBG",
+    plantLocation: r.plant_location || r.plantLocation || "",
     severity: r.severity || "Medium",
     currentVal: r.current_val || r.currentVal || 0,
     thresholdVal: r.threshold_val || r.thresholdVal || 0,
@@ -782,7 +790,7 @@ function mapAlertToDb(item) {
     alert_type: (item.type || item.alertType || item.alert_type || "Low Stock Alert").slice(0, 50),
     item_ref: (item.materialName || item.itemRef || item.item_ref || item.batchNo || "Material Ref").slice(0, 50),
     description: (item.title || item.description || "Alert Details").slice(0, 255),
-    plant_location: (item.plantLocation || item.plant_location || "Plant 1 - Hyderabad East CBG").slice(0, 100),
+    plant_location: (item.plantLocation || item.plant_location || "").slice(0, 100),
     severity: (item.severity || "Medium").slice(0, 30),
     expiry_days_remaining: Number(item.expiryDaysRemaining ?? item.expiry_days_remaining ?? 0),
     action_taken: (item.actionRequired || item.actionTaken || item.action_taken || "Action pending").slice(0, 100),
@@ -792,20 +800,20 @@ function mapAlertToDb(item) {
 
 export async function getStockAlerts() {
   const sbData = await supabaseFetch("inventory_alerts", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData) && sbData.length > 0) {
+  if (Array.isArray(sbData)) {
     const mapped = sbData.map(mapAlertFromDb);
     setLocal(STORAGE_KEY_ALERTS, mapped);
     return mapped;
   }
   try {
     const res = await apiGet("/api/inventory/alerts");
-    if (Array.isArray(res) && res.length > 0) {
+    if (Array.isArray(res)) {
       const mapped = res.map(mapAlertFromDb);
       setLocal(STORAGE_KEY_ALERTS, mapped);
       return mapped;
     }
   } catch (e) {}
-  return getLocal(STORAGE_KEY_ALERTS, []);
+  return [];
 }
 
 export async function saveStockAlert(item, id = null) {
@@ -822,14 +830,12 @@ export async function saveStockAlert(item, id = null) {
     if (Array.isArray(res) && res[0]) savedRecord = mapAlertFromDb(res[0]);
   }
 
-  try {
-    if (isUpdate && recordId) {
-      // Backend only defines POST and DELETE for alerts
-      await apiPost("/api/inventory/alerts", { ...dbPayload, id: recordId });
-    } else {
-      await apiPost("/api/inventory/alerts", dbPayload);
-    }
-  } catch (e) {}
+  if (!savedRecord) {
+    try {
+      const apiRes = await apiPost("/api/inventory/alerts", { ...item, id: isUpdate ? recordId : undefined });
+      if (apiRes && apiRes.id) savedRecord = mapAlertFromDb(apiRes);
+    } catch (e) {}
+  }
 
   const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
   const current = getLocal(STORAGE_KEY_ALERTS, []);
@@ -885,6 +891,7 @@ function mapWeighbridgeFromDb(r) {
     status: r.status || "Gross Weighed (Pending Tare)",
     warehouseZone: r.warehouse_zone || r.warehouseZone || "Zone 1 - Raw Biomass Yard",
     supplier: r.supplier || "BioNova Registered Vendor",
+    plantLocation: r.plant_location || r.plantLocation || "",
     notes: r.notes || ""
   };
 }
@@ -907,26 +914,27 @@ function mapWeighbridgeToDb(item) {
     weighbridge_operator: (item.weighbridgeOperator || item.weighbridge_operator || "Scale Operator").slice(0, 100),
     time_in: (item.inTime || item.timeIn || item.time_in || "").slice(0, 30),
     time_out: (item.outTime || item.timeOut || item.time_out || "").slice(0, 30) || null,
-    status: (item.status || (t !== null ? "Completed" : "Gross Weighed (Pending Tare)")).slice(0, 50)
+    status: (item.status || (t !== null ? "Completed" : "Gross Weighed (Pending Tare)")).slice(0, 50),
+    plant_location: (item.plantLocation || item.plant_location || "").slice(0, 100)
   };
 }
 
 export async function getWeighbridgeSlips() {
   const sbData = await supabaseFetch("inventory_weighbridge", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData) && sbData.length > 0) {
+  if (Array.isArray(sbData)) {
     const mapped = sbData.map(mapWeighbridgeFromDb);
     setLocal(STORAGE_KEY_WEIGHBRIDGE, mapped);
     return mapped;
   }
   try {
     const res = await apiGet("/api/inventory/weighbridge");
-    if (Array.isArray(res) && res.length > 0) {
+    if (Array.isArray(res)) {
       const mapped = res.map(mapWeighbridgeFromDb);
       setLocal(STORAGE_KEY_WEIGHBRIDGE, mapped);
       return mapped;
     }
   } catch (e) {}
-  return getLocal(STORAGE_KEY_WEIGHBRIDGE, []);
+  return [];
 }
 
 export async function saveWeighbridgeSlip(item, id = null) {
@@ -943,13 +951,14 @@ export async function saveWeighbridgeSlip(item, id = null) {
     if (Array.isArray(res) && res[0]) savedRecord = mapWeighbridgeFromDb(res[0]);
   }
 
-  try {
-    if (isUpdate && recordId) {
-      await apiPut(`/api/inventory/weighbridge/${recordId}`, { ...dbPayload, id: recordId });
-    } else {
-      await apiPost("/api/inventory/weighbridge", dbPayload);
-    }
-  } catch (e) {}
+  if (!savedRecord) {
+    try {
+      const apiRes = isUpdate && recordId
+        ? await apiPut(`/api/inventory/weighbridge/${recordId}`, { ...item, id: recordId })
+        : await apiPost("/api/inventory/weighbridge", { ...item, id: undefined });
+      if (apiRes && apiRes.id) savedRecord = mapWeighbridgeFromDb(apiRes);
+    } catch (e) {}
+  }
 
   const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
   const current = getLocal(STORAGE_KEY_WEIGHBRIDGE, []);
@@ -987,7 +996,7 @@ function mapVendorFromDb(r) {
     vendorName: r.vendor_name || r.vendorName || "",
     tier: r.tier || "Tier 1 - Strategic EPC / OEM",
     category: r.category || "Plant Construction & Civil",
-    plantLocation: r.plant_location || r.plantLocation || "Plant 1 - Hyderabad East CBG",
+    plantLocation: r.plant_location || r.plantLocation || "",
     contactPerson: r.contact_person || r.contactPerson || "",
     phone: r.phone || "",
     email: r.email || "",
@@ -1019,7 +1028,7 @@ function mapVendorToDb(item) {
     vendor_name: (item.name || item.vendorName || item.vendor_name || "").slice(0, 150),
     tier: (item.tier || "Tier 1 - Strategic EPC / OEM").slice(0, 30),
     category: (item.category || "Plant Construction & Civil").slice(0, 100),
-    plant_location: (item.plantLocation || item.plant_location || "Plant 1 - Hyderabad East CBG").slice(0, 100),
+    plant_location: (item.plantLocation || item.plant_location || "").slice(0, 100),
     contact_person: (item.contactPerson || item.contact_person || "").slice(0, 100),
     phone: (item.phone || "").slice(0, 50),
     email: (item.email || "").slice(0, 100),
@@ -1035,20 +1044,20 @@ function mapVendorToDb(item) {
 
 export async function getInventoryVendors() {
   const sbData = await supabaseFetch("inventory_vendors", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData) && sbData.length > 0) {
+  if (Array.isArray(sbData)) {
     const mapped = sbData.map(mapVendorFromDb);
     setLocal(STORAGE_KEY_VENDORS, mapped);
     return mapped;
   }
   try {
     const res = await apiGet("/api/inventory/vendors");
-    if (Array.isArray(res) && res.length > 0) {
+    if (Array.isArray(res)) {
       const mapped = res.map(mapVendorFromDb);
       setLocal(STORAGE_KEY_VENDORS, mapped);
       return mapped;
     }
   } catch (e) {}
-  return getLocal(STORAGE_KEY_VENDORS, []);
+  return [];
 }
 
 export async function saveInventoryVendor(item, id = null) {
@@ -1065,13 +1074,14 @@ export async function saveInventoryVendor(item, id = null) {
     if (Array.isArray(res) && res[0]) savedRecord = mapVendorFromDb(res[0]);
   }
 
-  try {
-    if (isUpdate && recordId) {
-      await apiPut(`/api/inventory/vendors/${recordId}`, { ...dbPayload, id: recordId });
-    } else {
-      await apiPost("/api/inventory/vendors", dbPayload);
-    }
-  } catch (e) {}
+  if (!savedRecord) {
+    try {
+      const apiRes = isUpdate && recordId
+        ? await apiPut(`/api/inventory/vendors/${recordId}`, { ...item, id: recordId })
+        : await apiPost("/api/inventory/vendors", { ...item, id: undefined });
+      if (apiRes && apiRes.id) savedRecord = mapVendorFromDb(apiRes);
+    } catch (e) {}
+  }
 
   const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
   const current = getLocal(STORAGE_KEY_VENDORS, []);

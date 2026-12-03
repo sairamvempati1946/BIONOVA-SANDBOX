@@ -2,6 +2,7 @@ package com.bionova.controller;
 
 import com.bionova.entity.assetmaintenance.*;
 import com.bionova.repository.assetmaintenance.*;
+import com.bionova.service.PlantScopeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -24,15 +25,29 @@ public class AssetMaintenanceController {
     @Autowired
     private ServicingCostLogRepository costLogRepository;
 
+    @Autowired
+    private PlantScopeService plantScopeService;
+
     // --- Assets ---
     @GetMapping("/assets")
-    public List<MachineryAsset> getAssets() {
-        return assetRepository.findAll();
+    public List<MachineryAsset> getAssets(@RequestParam(required = false) String facility) {
+        String targetPlant = plantScopeService.getEffectivePlant(facility);
+        List<MachineryAsset> list = assetRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(a -> plantScopeService.isPlantMatch(a.getFacility(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @PostMapping("/assets")
     public ResponseEntity<MachineryAsset> createAsset(@RequestBody MachineryAsset asset) {
         asset.setId(null);
+        if (asset.getFacility() == null || asset.getFacility().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) asset.setFacility(userPlant);
+        }
         return ResponseEntity.ok(assetRepository.save(asset));
     }
 
@@ -61,13 +76,24 @@ public class AssetMaintenanceController {
 
     // --- Schedules ---
     @GetMapping("/schedules")
-    public List<MaintenanceSchedule> getSchedules() {
-        return scheduleRepository.findAll();
+    public List<MaintenanceSchedule> getSchedules(@RequestParam(required = false) String facility) {
+        String targetPlant = plantScopeService.getEffectivePlant(facility);
+        List<MaintenanceSchedule> list = scheduleRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(s -> plantScopeService.isPlantMatch(s.getFacility(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @PostMapping("/schedules")
     public ResponseEntity<MaintenanceSchedule> createSchedule(@RequestBody MaintenanceSchedule schedule) {
         schedule.setId(null);
+        if (schedule.getFacility() == null || schedule.getFacility().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) schedule.setFacility(userPlant);
+        }
         return ResponseEntity.ok(scheduleRepository.save(schedule));
     }
 
@@ -96,13 +122,24 @@ public class AssetMaintenanceController {
 
     // --- Incidents ---
     @GetMapping("/incidents")
-    public List<BreakdownIncident> getIncidents() {
-        return incidentRepository.findAll();
+    public List<BreakdownIncident> getIncidents(@RequestParam(required = false) String facility) {
+        String targetPlant = plantScopeService.getEffectivePlant(facility);
+        List<BreakdownIncident> list = incidentRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(i -> plantScopeService.isPlantMatch(i.getFacility(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @PostMapping("/incidents")
     public ResponseEntity<BreakdownIncident> createIncident(@RequestBody BreakdownIncident incident) {
         incident.setId(null);
+        if (incident.getFacility() == null || incident.getFacility().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) incident.setFacility(userPlant);
+        }
         return ResponseEntity.ok(incidentRepository.save(incident));
     }
 
@@ -132,13 +169,24 @@ public class AssetMaintenanceController {
 
     // --- Servicing Costs ---
     @GetMapping("/servicing-costs")
-    public List<ServicingCostLog> getServicingCosts() {
-        return costLogRepository.findAll();
+    public List<ServicingCostLog> getServicingCosts(@RequestParam(required = false) String facility) {
+        String targetPlant = plantScopeService.getEffectivePlant(facility);
+        List<ServicingCostLog> list = costLogRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(c -> plantScopeService.isPlantMatch(c.getFacility(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @PostMapping("/servicing-costs")
     public ResponseEntity<ServicingCostLog> createServicingCost(@RequestBody ServicingCostLog costLog) {
         costLog.setId(null);
+        if (costLog.getFacility() == null || costLog.getFacility().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) costLog.setFacility(userPlant);
+        }
         return ResponseEntity.ok(costLogRepository.save(costLog));
     }
 

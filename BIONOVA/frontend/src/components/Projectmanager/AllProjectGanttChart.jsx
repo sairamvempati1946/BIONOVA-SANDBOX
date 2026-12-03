@@ -3,6 +3,8 @@ import { Download, Filter, Search, ChevronDown, ChevronLeft, ChevronRight, ZoomI
 import "../../styles/AllProjectGanttChart.css";
 import Sidebar from "../Sidebar.jsx";
 import Header from "../Header.jsx";
+import AccessDenied from "../Common/AccessDenied.jsx";
+import { getScreenPermission } from "../../utils/permissions";
 import { useNavigate, useLocation } from "react-router-dom";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL) + "/api";
@@ -843,6 +845,18 @@ export default function AllProjectGanttChart({ userRole, onLogout }) {
     if (days.length === 0) days.push(1);
     return days;
   };
+
+  const screenPerm = getScreenPermission("ALL_PROJECT_GANTT_CHART");
+  if (!screenPerm.canView) {
+    return (
+      <AccessDenied
+        title="All Project Gantt Chart"
+        message="You do not have permission to view the All Project Gantt Chart. Please contact your administrator."
+        userRole={userRole}
+        onLogout={onLogout}
+      />
+    );
+  }
 
   return (
     <div className="gantt-page">

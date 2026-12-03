@@ -2,6 +2,7 @@ package com.bionova.controller;
 
 import com.bionova.entity.procurement.*;
 import com.bionova.repository.procurement.*;
+import com.bionova.service.PlantScopeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -25,15 +26,29 @@ public class ProcurementController {
     @Autowired
     private DeliveryNoteRepository deliveryNoteRepository;
 
+    @Autowired
+    private PlantScopeService plantScopeService;
+
     // --- Suppliers ---
     @GetMapping("/suppliers")
-    public List<ProcurementSupplier> getSuppliers() {
-        return supplierRepository.findAll();
+    public List<ProcurementSupplier> getSuppliers(@RequestParam(required = false) String plantFacility) {
+        String targetPlant = plantScopeService.getEffectivePlant(plantFacility);
+        List<ProcurementSupplier> list = supplierRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(s -> plantScopeService.isPlantMatch(s.getPlantFacility(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @PostMapping("/suppliers")
     public ResponseEntity<ProcurementSupplier> createSupplier(@RequestBody ProcurementSupplier supplier) {
         supplier.setId(null);
+        if (supplier.getPlantFacility() == null || supplier.getPlantFacility().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) supplier.setPlantFacility(userPlant);
+        }
         return ResponseEntity.ok(supplierRepository.save(supplier));
     }
 
@@ -67,13 +82,24 @@ public class ProcurementController {
 
     // --- Requisitions ---
     @GetMapping("/requisitions")
-    public List<PurchaseRequisition> getRequisitions() {
-        return requisitionRepository.findAll();
+    public List<PurchaseRequisition> getRequisitions(@RequestParam(required = false) String plantFacility) {
+        String targetPlant = plantScopeService.getEffectivePlant(plantFacility);
+        List<PurchaseRequisition> list = requisitionRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(r -> plantScopeService.isPlantMatch(r.getPlantFacility(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @PostMapping("/requisitions")
     public ResponseEntity<PurchaseRequisition> createRequisition(@RequestBody PurchaseRequisition pr) {
         pr.setId(null);
+        if (pr.getPlantFacility() == null || pr.getPlantFacility().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) pr.setPlantFacility(userPlant);
+        }
         return ResponseEntity.ok(requisitionRepository.save(pr));
     }
 
@@ -106,8 +132,15 @@ public class ProcurementController {
 
     // --- Purchase Orders ---
     @GetMapping("/purchase-orders")
-    public List<PurchaseOrder> getPurchaseOrders() {
-        return purchaseOrderRepository.findAll();
+    public List<PurchaseOrder> getPurchaseOrders(@RequestParam(required = false) String plantFacility) {
+        String targetPlant = plantScopeService.getEffectivePlant(plantFacility);
+        List<PurchaseOrder> list = purchaseOrderRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(po -> plantScopeService.isPlantMatch(po.getPlantFacility(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @GetMapping("/next-po-number")
@@ -144,6 +177,10 @@ public class ProcurementController {
     @PostMapping("/purchase-orders")
     public ResponseEntity<PurchaseOrder> createPurchaseOrder(@RequestBody PurchaseOrder po) {
         po.setId(null);
+        if (po.getPlantFacility() == null || po.getPlantFacility().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) po.setPlantFacility(userPlant);
+        }
         if (po.getPoNumber() == null || po.getPoNumber().trim().isEmpty()) {
             po.setPoNumber(generateNextPoNumber());
         }
@@ -182,13 +219,24 @@ public class ProcurementController {
 
     // --- Delivery Notes ---
     @GetMapping("/delivery-notes")
-    public List<DeliveryNote> getDeliveryNotes() {
-        return deliveryNoteRepository.findAll();
+    public List<DeliveryNote> getDeliveryNotes(@RequestParam(required = false) String plantFacility) {
+        String targetPlant = plantScopeService.getEffectivePlant(plantFacility);
+        List<DeliveryNote> list = deliveryNoteRepository.findAll();
+        if (targetPlant != null && !targetPlant.isBlank()) {
+            return list.stream()
+                    .filter(dn -> plantScopeService.isPlantMatch(dn.getPlantFacility(), targetPlant))
+                    .toList();
+        }
+        return list;
     }
 
     @PostMapping("/delivery-notes")
     public ResponseEntity<DeliveryNote> createDeliveryNote(@RequestBody DeliveryNote note) {
         note.setId(null);
+        if (note.getPlantFacility() == null || note.getPlantFacility().isBlank()) {
+            String userPlant = plantScopeService.resolveUserPlantName();
+            if (userPlant != null) note.setPlantFacility(userPlant);
+        }
         return ResponseEntity.ok(deliveryNoteRepository.save(note));
     }
 
@@ -210,6 +258,9 @@ public class ProcurementController {
             existing.setRejectedQty(updated.getRejectedQty());
             existing.setInspectionStatus(updated.getInspectionStatus());
             existing.setRemarks(updated.getRemarks());
+            if (updated.getPlantFacility() != null && !updated.getPlantFacility().isBlank()) {
+                existing.setPlantFacility(updated.getPlantFacility());
+            }
             return ResponseEntity.ok(deliveryNoteRepository.save(existing));
         }).orElse(ResponseEntity.notFound().build());
     }

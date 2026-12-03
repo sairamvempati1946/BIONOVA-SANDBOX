@@ -25,6 +25,8 @@ import {
   ShieldCheck
 } from "lucide-react";
 import { getWeighbridgeSlips, saveWeighbridgeSlip, deleteWeighbridgeSlip } from "./inventoryApi";
+import TableActionMenu from "../../TableActionMenu.jsx";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const STORAGE_KEY = "bionova_weightbridge_portal_v1";
 
@@ -40,14 +42,8 @@ const WAREHOUSE_ZONES = [
 const SAMPLE_SCAN_TAGS = [];
 
 const WarehouseWeightbridge = ({ screenPerm }) => {
-  const [slips, setSlips] = useState(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch (e) {
-      return [];
-    }
-  });
+  const plantScope = getUserPlantScope();
+  const [slips, setSlips] = useState([]);
 
   useEffect(() => {
     getWeighbridgeSlips().then(res => {
@@ -75,11 +71,11 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
     driverName: "",
     driverPhone: "",
     supplier: "",
-    materialName: "Napier Grass Stems (Fresh Harvest Feedstock)",
+    materialName: "",
     warehouseZone: "Zone 1 - Raw Biomass Silo Yard",
-    grossWeightKg: 25000,
-    moisturePercent: 65,
-    weighbridgeOperator: "M. Ramesh (Gate Scale 1)",
+    grossWeightKg: "",
+    moisturePercent: "",
+    weighbridgeOperator: "",
     notes: ""
   });
 
@@ -90,17 +86,21 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(slips));
   }, [slips]);
 
-  // KPIs
-  const totalBiomassMT = slips
+  // Scoped Slips & KPIs
+  const scopedSlips = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(slips, (s) => s.plantLocation || s.plant_location)
+    : slips;
+
+  const totalBiomassMT = scopedSlips
     .filter(s => s.status === "Completed")
     .reduce((acc, s) => acc + (Number(s.netWeightKg || s.net_weight || 0) / 1000), 0);
 
-  const totalTrucksToday = slips.length;
-  const activeOnScale = slips.filter(s => (s.status || "").includes("Pending")).length;
-  const rejectedCount = slips.filter(s => s.status === "Quality Rejected").length;
+  const totalTrucksToday = scopedSlips.length;
+  const activeOnScale = scopedSlips.filter(s => (s.status || "").includes("Pending")).length;
+  const rejectedCount = scopedSlips.filter(s => s.status === "Quality Rejected").length;
 
   // Filter
-  const filteredSlips = slips.filter(item => {
+  const filteredSlips = scopedSlips.filter(item => {
     const s = (searchTerm || "").toLowerCase();
     const matchesSearch =
       (item.slipNo || item.slip_no || "").toLowerCase().includes(s) ||
@@ -171,6 +171,7 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
       outTime: "In Unloading Process",
       date: new Date().toISOString().slice(0, 10),
       weighbridgeOperator: formData.weighbridgeOperator,
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       notes: formData.notes
     };
     saveWeighbridgeSlip(newSlip).then(res => {
@@ -802,35 +803,30 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
                         {item.status}
                       </span>
                     </td>
-                    <td>
-                      <div className="inv-table-actions">
-                        {item.status.includes("Pending") && screenPerm.canEdit && (
-                          <button
-                            className="inv-icon-btn"
-                            title="Record Second Tare Weight (Weigh-Out)"
-                            style={{ backgroundColor: "#fef3c7", color: "#d97706", borderColor: "#fde68a" }}
-                            onClick={() => handleOpenTare(item)}
-                          >
-                            <Scale size={15} />
-                          </button>
-                        )}
-                        <button
-                          className="inv-icon-btn"
-                          title="View / Print Digital Weighbridge Slip"
-                          onClick={() => handleOpenSlipModal(item)}
-                        >
-                          <Printer size={15} />
-                        </button>
-                        {screenPerm.canDelete && (
-                          <button
-                            className="inv-icon-btn danger"
-                            title="Delete Slip Record"
-                            onClick={() => handleDelete(item.id)}
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        )}
-                      </div>
+                    <td style={{ textAlign: "center" }}>
+                      <TableActionMenu
+                        actions={[
+                          {
+                            label: "Record Tare Weight",
+                            icon: Scale,
+                            color: "#d97706",
+                            hidden: !item.status.includes("Pending") || !screenPerm.canEdit,
+                            onClick: () => handleOpenTare(item)
+                          },
+                          {
+                            label: "View / Print Slip",
+                            icon: Printer,
+                            onClick: () => handleOpenSlipModal(item)
+                          },
+                          {
+                            label: "Delete Slip",
+                            icon: Trash2,
+                            danger: true,
+                            hidden: !screenPerm.canDelete,
+                            onClick: () => handleDelete(item.id)
+                          }
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))

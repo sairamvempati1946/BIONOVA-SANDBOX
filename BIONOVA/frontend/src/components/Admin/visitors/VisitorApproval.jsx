@@ -19,11 +19,22 @@ import {
   getStoredData,
   saveStoredData
 } from "./visitorData";
+import TableActionMenu from "../../TableActionMenu.jsx";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const VisitorApproval = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
   );
+
+  useEffect(() => {
+    const handleUpdate = () => {
+      setVisitors(getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS));
+    };
+    window.addEventListener("bionova_visitor_updated", handleUpdate);
+    return () => window.removeEventListener("bionova_visitor_updated", handleUpdate);
+  }, []);
 
   const [selectedVisitor, setSelectedVisitor] = useState(null);
   const [approvalConditions, setApprovalConditions] = useState({
@@ -34,7 +45,10 @@ const VisitorApproval = ({ onNavigate }) => {
     remarks: "Approved for plant inspection under certified HSE escort."
   });
 
-  const pendingList = visitors.filter((v) => v.status === "Pending Approval");
+  const scopedVisitors = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(visitors, (v) => v.plantLocation)
+    : visitors;
+  const pendingList = scopedVisitors.filter((v) => v.status === "Pending Approval");
 
   const handleApprove = (v) => {
     const updated = visitors.map((item) => {
@@ -411,22 +425,22 @@ const VisitorApproval = ({ onNavigate }) => {
                       </span>
                     </td>
                     <td style={{ textAlign: "right" }}>
-                      <div className="d-flex justify-content-end gap-1">
-                        <button
-                          onClick={() => setSelectedVisitor(v)}
-                          className="vm-btn-primary text-xs"
-                          style={{ padding: "6px 12px" }}
-                        >
-                          Review & Authorize
-                        </button>
-                        <button
-                          onClick={() => handleReject(v.id, "Security criteria not met")}
-                          className="vm-action-btn text-red-600"
-                          title="Quick Reject"
-                        >
-                          <XCircle size={16} />
-                        </button>
-                      </div>
+                      <TableActionMenu
+                        actions={[
+                          {
+                            label: "Review & Authorize",
+                            icon: ShieldCheck,
+                            color: "#2563eb",
+                            onClick: () => setSelectedVisitor(v)
+                          },
+                          {
+                            label: "Reject Visitor",
+                            icon: XCircle,
+                            danger: true,
+                            onClick: () => handleReject(v.id, "Security criteria not met")
+                          }
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))

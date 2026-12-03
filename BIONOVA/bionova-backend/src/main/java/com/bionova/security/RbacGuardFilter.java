@@ -58,10 +58,10 @@ public class RbacGuardFilter extends OncePerRequestFilter {
         mapPath("plants",               "PLANT_CREATION");
         mapPath("landmasters",          "LAND_CREATION");
         mapPath("landmaster",           "LAND_CREATION");
-        mapPath("departments",          "DEPARTMENT_CREATION");
-        mapPath("designations",         "DEPARTMENT_CREATION");
-        mapPath("dept-company-plant",   "DEPARTMENT_MAPPING");
-        mapPath("dept-coy-plt",         "DEPARTMENT_MAPPING");
+        mapPath("departments",          "DEPARTMENT_CREATION", "DEPT_CREATION");
+        mapPath("designations",         "DESIGNATION_CREATION", "DEPARTMENT_CREATION", "DEPT_CREATION");
+        mapPath("dept-company-plant",   "DEPARTMENT_MAPPING", "DEPT_MAPPING");
+        mapPath("dept-coy-plt",         "DEPARTMENT_MAPPING", "DEPT_MAPPING");
 
         // ─── User Management / Employee Creation ──────────────────────────
         mapPath("employees",            "EMPLOYEE_CREATION");
@@ -69,42 +69,45 @@ public class RbacGuardFilter extends OncePerRequestFilter {
 
         // ─── Project group ────────────────────────────────────────────────
         // Draft Phase / Project Creation
-        mapPath("project-drafts",       "PROJECT_CREATION");
-        mapPath("milestone-drafts",     "PROJECT_CREATION");
-        mapPath("task-drafts",          "PROJECT_CREATION");
+        mapPath("project-drafts",       "PROJECT_CREATION", "LIVE_PROJECT_LIST", "PROJECT_LIST");
+        mapPath("milestone-drafts",     "PROJECT_CREATION", "MILESTONE_CREATION");
+        mapPath("task-drafts",          "PROJECT_CREATION", "MILESTONE_CREATION");
 
         // Dashboards
-        mapPath("dashboard",            "PROJECT_DASHBOARD");
+        mapPath("dashboard/modules-summary", "PROJECT_DASHBOARD", "ADMIN_DASHBOARD", "EXECUTIVE_MODULE");
+        mapPath("dashboard",            "PROJECT_DASHBOARD", "ADMIN_DASHBOARD");
+        mapPath("user-dashboard/my-tasks", "USER_DASHBOARD", "USER_TASK_BOARD", "MY_TASK");
         mapPath("user-dashboard",       "USER_DASHBOARD");
 
         // Project Live / Project List
-        // (Shared endpoint: Managers use LIVE_PROJECT_LIST, regular users use MY_PROJECTS)
-        mapPath("project-live",         "LIVE_PROJECT_LIST", "MY_PROJECTS");
-        mapPath("project-forecasting",  "LIVE_PROJECT_LIST");
+        // (Shared endpoint: Managers use LIVE_PROJECT_LIST/PROJECT_DASHBOARD, regular users use MY_PROJECTS)
+        mapPath("project-live",         "LIVE_PROJECT_LIST", "PROJECT_LIST", "MY_PROJECTS", "MY_PROJECT", "PROJECT_DASHBOARD", "PROJECT_CREATION", "TASK_BOARD", "GANTT_CHART", "ALL_PROJECT_GANTT_CHART", "ALL_PROJECT_GANTT", "DPR_MANAGEMENT", "DPR", "DAILY_PROGRESS_REPORT");
+        mapPath("project-forecasting",  "LIVE_PROJECT_LIST", "PROJECT_LIST", "MY_PROJECTS", "MY_PROJECT", "PROJECT_DASHBOARD");
 
         // Live Milestones & Tasks / Gantt / Team Members
         // (Shared endpoints: Managers use TASK_BOARD, regular users use MY_TASK or USER_TASK_BOARD)
-        mapPath("milestone-live",       "TASK_BOARD", "MY_TASK", "MY_PROJECTS", "USER_TASK_BOARD");
-        mapPath("task-live",            "TASK_BOARD", "MY_TASK", "USER_TASK_BOARD");
-        mapPath("gantt",                "TASK_BOARD", "MY_PROJECTS", "GANTT_CHART");
-        mapPath("team-members",         "TASK_BOARD", "MY_TASK", "USER_TASK_BOARD");
+        mapPath("milestone-live",       "TASK_BOARD", "MY_TASK", "MY_PROJECTS", "MY_PROJECT", "USER_TASK_BOARD", "MILESTONE_CREATION", "PROJECT_DASHBOARD", "LIVE_PROJECT_LIST", "PROJECT_LIST");
+        mapPath("task-live",            "TASK_BOARD", "MY_TASK", "USER_TASK_BOARD", "MY_PROJECTS", "MY_PROJECT", "PROJECT_DASHBOARD", "MILESTONE_CREATION");
+        mapPath("gantt",                "TASK_BOARD", "MY_PROJECTS", "MY_PROJECT", "GANTT_CHART", "ALL_PROJECT_GANTT_CHART", "ALL_PROJECT_GANTT", "PROJECT_DASHBOARD");
+        mapPath("team-members",         "TASK_BOARD", "MY_TASK", "USER_TASK_BOARD", "MY_PROJECTS", "MY_PROJECT", "PROJECT_CREATION");
 
         // ─── Role/Access Management ───────────────────────────────────────
         mapPath("rbac",                 "ASSIGN_ACCESS");
 
         // ─── Process / Checklist ─────────────────────────────────────────
         mapPath("process-config",       "PROJECT_CREATION", "MILESTONE_CREATION", "ASSIGN_ACCESS", "INDIVIDUAL_TASK");
-        mapPath("process",              "TASK_BOARD", "MY_TASK", "USER_TASK_BOARD", "INDIVIDUAL_TASK");
+        mapPath("process",              "TASK_BOARD", "MY_TASK", "USER_TASK_BOARD", "MY_PROJECTS", "MY_PROJECT", "INDIVIDUAL_TASK");
         mapPath("checklists",           "TASK_BOARD", "MY_TASK", "USER_TASK_BOARD", "INDIVIDUAL_TASK", "MILESTONE_CREATION");
 
         // ─── Calendar ────────────────────────────────────────────────────
-        mapPath("calendar",             "CALENDAR", "PUBLIC_HOLIDAYS");
+        mapPath("calendar",             "CALENDAR", "PUBLIC_HOLIDAYS", "USER_DASHBOARD");
 
         // ─── Project Access ───────────────────────────────────────────────
         mapPath("project-access-control", "PROJECT_ACCESS");
         mapPath("project-access",       "PROJECT_ACCESS");
 
         // ─── Operations & Executive Modules ───────────────────────────────
+        mapPath("inventory/vendors",    "VENDOR_MANAGEMENT", "INVENTORY_MANAGEMENT", "PROCUREMENT_MANAGEMENT");
         mapPath("inventory",            "INVENTORY_MANAGEMENT");
         mapPath("visitor",              "VISITOR_MANAGEMENT");
         mapPath("visitors",             "VISITOR_MANAGEMENT");
@@ -113,8 +116,8 @@ public class RbacGuardFilter extends OncePerRequestFilter {
         mapPath("asset-maintenance",    "ASSET_MAINTENANCE");
         mapPath("dispatch-logistics",   "FLEET_DISPATCH");
         mapPath("logistics",            "FLEET_DISPATCH");
-        mapPath("harvesting",           "HARVESTING_MODULE");
-        mapPath("dpr",                  "DPR_MANAGEMENT");
+        mapPath("harvesting",           "HARVESTING_MODULE", "HARVESTING_MANAGEMENT", "HARVESTING");
+        mapPath("dpr",                  "DPR_MANAGEMENT", "DPR", "DAILY_PROGRESS_REPORT");
     }
 
     /**

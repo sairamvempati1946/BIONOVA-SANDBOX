@@ -1,5 +1,6 @@
 package com.bionova.entity.inventory;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
@@ -26,24 +27,30 @@ public class InventoryItem {
     @Column(name = "category", length = 50)
     private String category;
 
+    @JsonAlias("batch_no")
     @Column(name = "batch_no", length = 50)
     private String batchNo;
 
+    @JsonAlias("current_stock")
     @Column(name = "current_stock")
     private Double currentStock;
 
+    @JsonAlias("reorder_threshold")
     @Column(name = "reorder_threshold")
     private Double reorderThreshold;
 
     @Column(name = "uom", length = 20)
     private String uom;
 
+    @JsonAlias("plant_location")
     @Column(name = "plant_location", length = 100)
     private String plantLocation;
 
+    @JsonAlias("unit_cost")
     @Column(name = "unit_cost")
     private Double unitCost;
 
+    @JsonAlias("expiry_date")
     @Column(name = "expiry_date", length = 30)
     private String expiryDate;
 

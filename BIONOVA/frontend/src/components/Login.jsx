@@ -134,6 +134,68 @@ const Login = ({ onLogin }) => {
               if (me.photoUrl) realPhoto = me.photoUrl;
               const isInactive = me.sts === false || me.sts === "INACTIVE" || me.sts === 0 || me.sts === "false" || me.status === "Inactive" || me.status === false;
               realStatus = isInactive ? "Inactive" : "Active";
+
+              // Plant Assignment Scoping
+              let pltId = me.pltId || me.plantId || "";
+              let pltNm = me.pltNm || me.plantNm || me.plant || "";
+
+              if (pltId && !pltNm) {
+                try {
+                  const pltRes = await fetch(`${apiBaseUrl}/api/plants/${pltId}`, {
+                    headers: {
+                      "Content-Type": "application/json",
+                      "Authorization": `Bearer ${data.token || ""}`
+                    }
+                  });
+                  if (pltRes.ok) {
+                    const pltData = await pltRes.json();
+                    if (pltData && (pltData.pltNm || pltData.plantNm)) {
+                      pltNm = pltData.pltNm || pltData.plantNm;
+                    }
+                  }
+                } catch (pe) {
+                  console.warn("Could not fetch plant name on login", pe);
+                }
+              }
+
+              // If still no plant assigned (e.g. Admin account), fallback to first active plant from Plant Master
+              if (!pltNm) {
+                try {
+                  const allPltsRes = await fetch(`${apiBaseUrl}/api/plants`, {
+                    headers: {
+                      "Content-Type": "application/json",
+                      "Authorization": `Bearer ${data.token || ""}`
+                    }
+                  });
+                  if (allPltsRes.ok) {
+                    const allPlts = await allPltsRes.json();
+                    if (Array.isArray(allPlts) && allPlts.length > 0) {
+                      const first = allPlts[0];
+                      pltNm = first.pltNm || first.plantNm || first.name || "";
+                      if (!pltId) pltId = first.pltId || first.id || "";
+                      localStorage.setItem("bionova_real_plants", JSON.stringify(allPlts));
+                    }
+                  }
+                } catch (pe) {
+                  console.warn("Could not fetch plants list on login", pe);
+                }
+              }
+
+              if (pltId) {
+                sessionStorage.setItem("userPltId", String(pltId));
+                localStorage.setItem("userPltId", String(pltId));
+              } else {
+                sessionStorage.removeItem("userPltId");
+                localStorage.removeItem("userPltId");
+              }
+
+              if (pltNm) {
+                sessionStorage.setItem("userPltNm", pltNm);
+                localStorage.setItem("userPltNm", pltNm);
+              } else {
+                sessionStorage.removeItem("userPltNm");
+                localStorage.removeItem("userPltNm");
+              }
             }
           }
         } catch (profileErr) {

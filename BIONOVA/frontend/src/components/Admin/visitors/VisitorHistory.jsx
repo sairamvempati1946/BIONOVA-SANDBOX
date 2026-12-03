@@ -15,8 +15,10 @@ import {
   INITIAL_VISITORS,
   getStoredData
 } from "./visitorData";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const VisitorHistory = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
   );
@@ -32,7 +34,10 @@ const VisitorHistory = ({ onNavigate }) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [dateFilter, setDateFilter] = useState("All");
 
-  const completedVisits = visitors.filter((v) => v.status === "Checked-Out" || v.actualOutTime);
+  const scopedVisitors = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(visitors, (v) => v.plantLocation)
+    : visitors;
+  const completedVisits = scopedVisitors.filter((v) => v.status === "Checked-Out" || v.actualOutTime);
 
   const exportHistoryCSV = () => {
     const headers = [

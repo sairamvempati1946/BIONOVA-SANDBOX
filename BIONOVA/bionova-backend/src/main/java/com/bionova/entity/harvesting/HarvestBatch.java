@@ -60,4 +60,7 @@ public class HarvestBatch {
 
     @Column(name = "notes", columnDefinition = "TEXT")
     private String notes;
+
+    @Column(name = "plant_location", length = 150)
+    private String plantLocation;
 }

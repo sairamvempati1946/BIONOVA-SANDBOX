@@ -12,6 +12,8 @@ import {
 import Sidebar from '../Sidebar';
 import Header from '../Header';
 import AlertModal from '../AlertModal';
+import AccessDenied from '../Common/AccessDenied.jsx';
+import { getScreenPermission } from '../../utils/permissions';
 import '../../styles/ProjectAccess.css';
 import { apiGet, apiPost, apiPut, apiDelete } from '../../utils/api';
 import { calculateDynamicPriority } from '../../utils/priority';
@@ -2846,6 +2848,18 @@ const ProjectAccess = ({ userRole, onLogout }) => {
   };
 
   // ── MAIN RENDER ──
+  const screenPerm = getScreenPermission("PROJECT_ACCESS");
+  if (!screenPerm.canView) {
+    return (
+      <AccessDenied
+        title="Project Access Control"
+        message="You do not have permission to view Project Access Control. Please contact your administrator."
+        userRole={userRole}
+        onLogout={onLogout}
+      />
+    );
+  }
+
   return (
     <div className="cc-shell-container">
       <Sidebar userRole={userRole} onLogout={onLogout} />

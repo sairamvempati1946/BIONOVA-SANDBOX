@@ -28,7 +28,10 @@ const Sidebar = ({ onLogout }) => {
   const [openSubDropdowns, setOpenSubDropdowns] = useState({
     gateManagement: false,
     securityManagement: false,
-    visitorTracking: false
+    visitorTracking: false,
+    procurementManagement: false,
+    assetMaintenance: false,
+    dispatchLogistics: false
   });
   const [hasNoAccess, setHasNoAccess] = useState(false);
   const [isRouteForbidden, setIsRouteForbidden] = useState(false);
@@ -45,13 +48,17 @@ const Sidebar = ({ onLogout }) => {
         'PLANT_CREATION': { path: '/plant-creation', icon: Factory },
         'LAND_CREATION': { path: '/agriland-allocation', icon: MapPinned },
         'DEPARTMENT_CREATION': { path: '/department-creation', icon: Settings },
+        'DEPT_CREATION': { path: '/department-creation', icon: Settings },
         'DEPARTMENT_MAPPING': { path: '/department-mapping', icon: Settings },
+        'DEPT_MAPPING': { path: '/department-mapping', icon: Settings },
         'DESIGNATION_CREATION': { path: '/designation-creation', icon: Briefcase },
         'EMPLOYEE_CREATION': { path: '/employee-creation', icon: User },
 
         'PROJECT_CREATION': { path: '/project-creation', icon: FolderPlus },
         'MILESTONE_CREATION': { path: '/milestone-creation', icon: FolderPlus },
         'PROJECT_DASHBOARD': { path: '/pm-dashboard', icon: FolderPlus },
+        'LIVE_PROJECT_LIST': { path: '/project-list', icon: FolderPlus },
+        'PROJECT_LIST': { path: '/project-list', icon: FolderPlus },
 
         'TASK_BOARD': { path: '/task-board', icon: FolderPlus },
         'GANTT_CHART': { path: '/all-project-gantt-chart', icon: FolderPlus },
@@ -61,6 +68,7 @@ const Sidebar = ({ onLogout }) => {
         'USER_DASHBOARD': { path: '/user-dashboard', icon: House },
         'MY_TASK': { path: '/my-tasks', icon: ClipboardCheck },
         'MY_PROJECTS': { path: '/projects', icon: FolderPlus },
+        'MY_PROJECT': { path: '/projects', icon: FolderPlus },
         'CALENDAR': { path: '/calendar', icon: Calendar },
         'USER_TASK_BOARD': { path: '/user-task-board', icon: ClipboardCheck, displayName: "Task Board" },
 
@@ -71,6 +79,7 @@ const Sidebar = ({ onLogout }) => {
         'ASSIGN_ACCESS': { path: '/assign-access', icon: ClipboardCheck },
         'PROJECT_ACCESS': { path: '/project-access', icon: FolderPlus },
         'INVENTORY_MANAGEMENT': { path: '/inventory', icon: Boxes, displayName: "Inventory" },
+        'VENDOR_MANAGEMENT': { path: '/vendor-management', icon: Briefcase, displayName: "Vendor Management" },
         'VISITOR_MANAGEMENT': { path: '/visitor-management', icon: ShieldCheck, displayName: "Visitor Management" },
         'EXECUTIVE_MODULE': { path: '/executive', icon: TrendingUp, displayName: "Executive Overview" },
         'PROCUREMENT_MANAGEMENT': { path: '/procurement', icon: ShoppingCart, displayName: "Procurement & PO" },
@@ -101,7 +110,7 @@ const Sidebar = ({ onLogout }) => {
           };
 
           const dropdownGroups = ['Company Master', 'Project', 'User'];
-          if (screen.screenCode === 'INVENTORY_MANAGEMENT' || screen.screenCode === 'EXECUTIVE_MODULE' || screen.screenCode === 'VISITOR_MANAGEMENT' || screen.screenCode === 'PROCUREMENT_MANAGEMENT' || screen.screenCode === 'ASSET_MAINTENANCE' || screen.screenCode === 'FLEET_DISPATCH' || screen.screenCode === 'HARVESTING_MANAGEMENT' || screen.screenCode === 'HARVESTING' || screen.screenCode === 'HARVESTING_MODULE' || screen.screenCode === 'DPR_MANAGEMENT' || screen.screenCode === 'DPR' || screen.screenCode === 'DAILY_PROGRESS_REPORT') {
+          if (screen.screenCode === 'INVENTORY_MANAGEMENT' || screen.screenCode === 'VENDOR_MANAGEMENT' || screen.screenCode === 'EXECUTIVE_MODULE' || screen.screenCode === 'VISITOR_MANAGEMENT' || screen.screenCode === 'PROCUREMENT_MANAGEMENT' || screen.screenCode === 'ASSET_MAINTENANCE' || screen.screenCode === 'FLEET_DISPATCH' || screen.screenCode === 'HARVESTING_MANAGEMENT' || screen.screenCode === 'HARVESTING' || screen.screenCode === 'HARVESTING_MODULE' || screen.screenCode === 'DPR_MANAGEMENT' || screen.screenCode === 'DPR' || screen.screenCode === 'DAILY_PROGRESS_REPORT') {
             // Inventory, Executive, Visitor Management, Supply Chain, DPR, and standalone Harvesting are positioned below explicitly
             return;
           }
@@ -115,18 +124,18 @@ const Sidebar = ({ onLogout }) => {
           }
         });
 
-        // Add Inventory dropdown group (just like Company Master) with all six submodules
+        // Add Inventory dropdown group (just like Company Master) with dashboard + all submodules
         const hasInventoryAccess = isAdmin || allowedScreens.some(s => s.screenCode === 'INVENTORY_MANAGEMENT' && (s.viewFlg !== false));
         if (hasInventoryAccess || (allowedScreens.length === 0 && !empId)) {
           groups['Inventory'] = [
-            { name: "Agri & Feedstock Stock", path: "/inventory", code: "INVENTORY_MANAGEMENT" },
+            { name: "Inventory Dashboard", path: "/inventory/dashboard", code: "INVENTORY_MANAGEMENT" },
+            { name: "Agri & Feedstock Stock", path: "/inventory/agri-stock", code: "INVENTORY_MANAGEMENT" },
             { name: "Plant Construction BOM", path: "/inventory/civil-bom", code: "INVENTORY_MANAGEMENT" },
             { name: "Fasteners & Hardware", path: "/inventory/fasteners", code: "INVENTORY_MANAGEMENT" },
             { name: "Piping & Instrumentation", path: "/inventory/piping", code: "INVENTORY_MANAGEMENT" },
             { name: "Equipment Warranty", path: "/inventory/warranty", code: "INVENTORY_MANAGEMENT" },
             { name: "Alerts & Expiry Center", path: "/inventory/alerts", code: "INVENTORY_MANAGEMENT" },
-            { name: "Warehouse & Weighbridge", path: "/inventory/weightbridge", code: "INVENTORY_MANAGEMENT" },
-            { name: "Vendor Management", path: "/inventory/vendors", code: "INVENTORY_MANAGEMENT" }
+            { name: "Warehouse & Weighbridge", path: "/inventory/weightbridge", code: "INVENTORY_MANAGEMENT" }
           ];
         }
 
@@ -202,24 +211,74 @@ const Sidebar = ({ onLogout }) => {
           ];
         }
 
-        // Add Supply Chain, Fleet & Plant Operations dropdown group with 3 core modules (matching Inventory access)
-        const hasSupplyChainAccess = isAdmin || allowedScreens.length === 0 || allowedScreens.some(s =>
-          (s.screenCode === 'PROCUREMENT_MANAGEMENT' || s.screenCode === 'ASSET_MAINTENANCE' || s.screenCode === 'FLEET_DISPATCH' || s.screenCode === 'INVENTORY_MANAGEMENT') && (s.viewFlg !== false)
+        // Add Supply Chain, Fleet & Plant Operations dropdown group with nested submodules (matching Visitor Management)
+        const hasProcurementAccess = isAdmin || (allowedScreens.length === 0 && !empId) || allowedScreens.some(s =>
+          s.screenCode === 'PROCUREMENT_MANAGEMENT' && (s.viewFlg !== false)
         );
-        if (hasSupplyChainAccess || (allowedScreens.length === 0 && !empId)) {
-          groups['Supply Chain & Operations'] = [
-            { name: "Procurement & PO", path: "/procurement", code: "PROCUREMENT_MANAGEMENT" },
-            { name: "Asset Maintenance (CMMS)", path: "/asset-maintenance", code: "ASSET_MAINTENANCE" },
-            { name: "Fleet & Dispatch Logistics", path: "/dispatch-logistics", code: "FLEET_DISPATCH" }
-          ];
+        const hasAssetAccess = isAdmin || (allowedScreens.length === 0 && !empId) || allowedScreens.some(s =>
+          s.screenCode === 'ASSET_MAINTENANCE' && (s.viewFlg !== false)
+        );
+        const hasDispatchAccess = isAdmin || (allowedScreens.length === 0 && !empId) || allowedScreens.some(s =>
+          s.screenCode === 'FLEET_DISPATCH' && (s.viewFlg !== false)
+        );
+        if (hasProcurementAccess || hasAssetAccess || hasDispatchAccess || (allowedScreens.length === 0 && !empId)) {
+          const scoGroups = [];
+          if (hasProcurementAccess || (allowedScreens.length === 0 && !empId)) {
+            scoGroups.push({
+              name: "Procurement & PO",
+              key: "procurementManagement",
+              isSubFolder: true,
+              code: "PROCUREMENT_MANAGEMENT",
+              children: [
+                { name: "Procurement Dashboard", path: "/procurement/dashboard" },
+                { name: "Purchase Orders (PO)", path: "/procurement/pos" },
+                { name: "Purchase Requisitions (PR)", path: "/procurement/requisitions" },
+                { name: "Vendor & Supplier Directory", path: "/procurement/vendors" },
+                { name: "Delivery Notes & GRN", path: "/procurement/deliveries" }
+              ]
+            });
+          }
+          if (hasAssetAccess || (allowedScreens.length === 0 && !empId)) {
+            scoGroups.push({
+              name: "Asset Maintenance (CMMS)",
+              key: "assetMaintenance",
+              isSubFolder: true,
+              code: "ASSET_MAINTENANCE",
+              children: [
+                { name: "Asset Maintenance Dashboard", path: "/asset-maintenance/dashboard" },
+                { name: "Machinery & Assets Registry", path: "/asset-maintenance/assets" },
+                { name: "Preventive Maintenance (PM)", path: "/asset-maintenance/schedules" },
+                { name: "Breakdown Incidents", path: "/asset-maintenance/incidents" },
+                { name: "Servicing Cost & Spares", path: "/asset-maintenance/costs" }
+              ]
+            });
+          }
+          if (hasDispatchAccess || (allowedScreens.length === 0 && !empId)) {
+            scoGroups.push({
+              name: "Fleet & Dispatch Logistics",
+              key: "dispatchLogistics",
+              isSubFolder: true,
+              code: "FLEET_DISPATCH",
+              children: [
+                { name: "Dispatch Logistics Dashboard", path: "/dispatch-logistics/dashboard" },
+                { name: "Vehicle Trip Sheets", path: "/dispatch-logistics/trips" },
+                { name: "Driver Roster & Allocation", path: "/dispatch-logistics/drivers" },
+                { name: "Weighbridge Slip Logs", path: "/dispatch-logistics/weighbridge" },
+                { name: "Route Tracking & Telemetry", path: "/dispatch-logistics/routes" },
+                { name: "Perishables & Cold Chain Temp", path: "/dispatch-logistics/temperature" }
+              ]
+            });
+          }
+          groups['Supply Chain & Operations'] = scoGroups;
         }
 
-        // Add Harvesting dropdown group with all four submodules from the Harvesting Module
-        const hasHarvestingAccess = isAdmin || allowedScreens.length === 0 || allowedScreens.some(s =>
-          (s.screenCode === 'HARVESTING_MANAGEMENT' || s.screenCode === 'HARVESTING' || s.screenCode === 'HARVESTING_MODULE' || s.screenCode === 'PROCUREMENT_MANAGEMENT' || s.screenCode === 'ASSET_MAINTENANCE' || s.screenCode === 'FLEET_DISPATCH' || s.screenCode === 'INVENTORY_MANAGEMENT') && (s.viewFlg !== false)
+        // Add Harvesting dropdown group with Dashboard + all four submodules from the Harvesting Module
+        const hasHarvestingAccess = isAdmin || (allowedScreens.length === 0 && !empId) || allowedScreens.some(s =>
+          (s.screenCode === 'HARVESTING_MANAGEMENT' || s.screenCode === 'HARVESTING' || s.screenCode === 'HARVESTING_MODULE') && (s.viewFlg !== false)
         );
         if (hasHarvestingAccess || (allowedScreens.length === 0 && !empId)) {
           groups['Harvesting'] = [
+            { name: "Harvesting Dashboard", path: "/harvesting/dashboard", code: "HARVESTING" },
             { name: "Active Harvesting Cycles", path: "/harvesting/harvest-cycles", code: "HARVESTING" },
             { name: "Contracted Plantation Blocks (1,200 Ac)", path: "/harvesting/plantation-parcels", code: "HARVESTING" },
             { name: "Forage Harvesters & Machinery Fleet", path: "/harvesting/machinery-fleet", code: "HARVESTING" },
@@ -276,7 +335,15 @@ const Sidebar = ({ onLogout }) => {
               key: groupKeys[groupNm],
               name: groupNm,
               icon: groupIcons[groupNm] || FolderPlus,
-              isActive: groups[groupNm].some(sub => location.pathname === sub.path || (sub.path !== '/' && location.pathname.startsWith(sub.path))),
+              isActive: groups[groupNm].some(sub => {
+                if (sub.isSubFolder && sub.children) {
+                  return sub.children.some(c => {
+                    const baseRoot = c.path.replace(/\/dashboard$/, '');
+                    return location.pathname === c.path || location.pathname === baseRoot || (c.path !== '/' && location.pathname.startsWith(c.path));
+                  });
+                }
+                return location.pathname === sub.path || (sub.path !== '/' && location.pathname.startsWith(sub.path));
+              }),
               subItems: groups[groupNm]
             });
           }
@@ -285,16 +352,39 @@ const Sidebar = ({ onLogout }) => {
         // Ensure Company Master ONLY contains core company/plant/dept/emp master screens
         if (groups['Company Master']) {
           groups['Company Master'] = groups['Company Master'].filter(
-            item => !item.path.startsWith('/inventory') && item.path !== '/visitor-management' && item.path !== '/executive' && !item.path.startsWith('/procurement') && !item.path.startsWith('/asset-maintenance') && !item.path.startsWith('/dispatch-logistics') && !item.path.startsWith('/harvesting')
+            item => !item.path.startsWith('/inventory') && item.path !== '/vendor-management' && item.path !== '/visitor-management' && item.path !== '/executive' && !item.path.startsWith('/procurement') && !item.path.startsWith('/asset-maintenance') && !item.path.startsWith('/dispatch-logistics') && !item.path.startsWith('/harvesting')
           );
         }
 
         // Ensure standalone never contains dedicated dropdown sub-items
-        standalone = standalone.filter(item => !item.path.startsWith('/inventory') && !item.path.startsWith('/visitor-management') && !item.path.startsWith('/executive') && !item.path.startsWith('/procurement') && !item.path.startsWith('/asset-maintenance') && !item.path.startsWith('/dispatch-logistics') && !item.path.startsWith('/harvesting'));
+        standalone = standalone.filter(item => !item.path.startsWith('/inventory') && item.path !== '/vendor-management' && !item.path.startsWith('/visitor-management') && !item.path.startsWith('/executive') && !item.path.startsWith('/procurement') && !item.path.startsWith('/asset-maintenance') && !item.path.startsWith('/dispatch-logistics') && !item.path.startsWith('/harvesting'));
+
+        // Place Vendor Management directly above Daily Progress Report (DPR) / Public Holidays in standalone
+        const hasVendorAccess = isAdmin || (allowedScreens.length === 0 && !empId) || allowedScreens.some(s =>
+          s.screenCode === 'VENDOR_MANAGEMENT' && (s.viewFlg !== false)
+        );
+        if (hasVendorAccess) {
+          const vendorItem = {
+            name: "Vendor Management",
+            path: "/vendor-management",
+            icon: Briefcase,
+            code: "VENDOR_MANAGEMENT"
+          };
+          const holidayIndex = standalone.findIndex(
+            item =>
+              item.code === 'PUBLIC_HOLIDAYS' ||
+              item.path === '/public-holidays'
+          );
+          if (holidayIndex !== -1) {
+            standalone.splice(holidayIndex, 0, vendorItem);
+          } else {
+            standalone.push(vendorItem);
+          }
+        }
 
         // Place Daily Progress Report (DPR) directly above Public Holidays in standalone
-        const hasDPRAccess = isAdmin || allowedScreens.length === 0 || allowedScreens.some(s =>
-          (s.screenCode === 'DPR_MANAGEMENT' || s.screenCode === 'DPR' || s.screenCode === 'DAILY_PROGRESS_REPORT' || s.screenCode === 'PROJECT_CREATION' || s.screenCode === 'PROJECT_DASHBOARD') && (s.viewFlg !== false)
+        const hasDPRAccess = isAdmin || (allowedScreens.length === 0 && !empId) || allowedScreens.some(s =>
+          (s.screenCode === 'DPR_MANAGEMENT' || s.screenCode === 'DPR' || s.screenCode === 'DAILY_PROGRESS_REPORT') && (s.viewFlg !== false)
         );
         if (hasDPRAccess) {
           const dprItem = {
@@ -435,6 +525,14 @@ const Sidebar = ({ onLogout }) => {
       location.pathname.startsWith('/dispatch-logistics')
     ) {
       setOpenDropdowns(prev => ({ ...prev, supplyChain: true }));
+    }
+
+    if (location.pathname.startsWith('/procurement')) {
+      setOpenSubDropdowns(prev => ({ ...prev, procurementManagement: true }));
+    } else if (location.pathname.startsWith('/asset-maintenance')) {
+      setOpenSubDropdowns(prev => ({ ...prev, assetMaintenance: true }));
+    } else if (location.pathname.startsWith('/dispatch-logistics')) {
+      setOpenSubDropdowns(prev => ({ ...prev, dispatchLogistics: true }));
     }
 
     if (location.pathname.startsWith('/harvesting')) {
@@ -681,7 +779,10 @@ const Sidebar = ({ onLogout }) => {
                       {item.subItems.map((sub, sIdx) => {
                         if (sub.isSubFolder) {
                           const isSubOpen = openSubDropdowns[sub.key] ?? false;
-                          const isChildActive = sub.children?.some(c => location.pathname === c.path);
+                          const isChildActive = sub.children?.some(c => {
+                            const baseRoot = c.path.replace(/\/dashboard$/, '');
+                            return location.pathname === c.path || (c.path.endsWith('/dashboard') && location.pathname === baseRoot);
+                          });
                           return (
                             <li key={sIdx} className={`nested-subfolder-container ${isChildActive ? 'nested-active-parent' : ''}`}>
                               <div
@@ -696,16 +797,22 @@ const Sidebar = ({ onLogout }) => {
                               </div>
                               {isSubOpen && (
                                 <ul className="nested-subfolder-list">
-                                  {sub.children.map((child, cIdx) => (
-                                    <li
-                                      key={cIdx}
-                                      onClick={() => handleNavigate(child.path)}
-                                      className={`nested-subfolder-item ${location.pathname === child.path ? "submenu-active" : ""}`}
-                                    >
-                                      <span>{child.name}</span>
-                                      {child.badge && <span className="submenu-badge">{child.badge}</span>}
-                                    </li>
-                                  ))}
+                                  {sub.children.map((child, cIdx) => {
+                                    const baseRoot = child.path.replace(/\/dashboard$/, '');
+                                    const isChildExactActive =
+                                      location.pathname === child.path ||
+                                      (child.path.endsWith('/dashboard') && location.pathname === baseRoot);
+                                    return (
+                                      <li
+                                        key={cIdx}
+                                        onClick={() => handleNavigate(child.path)}
+                                        className={`nested-subfolder-item ${isChildExactActive ? "submenu-active" : ""}`}
+                                      >
+                                        <span>{child.name}</span>
+                                        {child.badge && <span className="submenu-badge">{child.badge}</span>}
+                                      </li>
+                                    );
+                                  })}
                                 </ul>
                               )}
                             </li>
@@ -722,8 +829,9 @@ const Sidebar = ({ onLogout }) => {
                         const isSubActive =
                           location.pathname === sub.path ||
                           (sub.path !== '/' && location.pathname.startsWith(sub.path)) ||
+                          (sub.path === '/inventory/dashboard' && location.pathname === '/inventory') ||
                           (sub.path === '/visitor-management/dashboard' && location.pathname === '/visitor-management') ||
-                          (sub.path === '/harvesting/harvest-cycles' && location.pathname === '/harvesting');
+                          (sub.path === '/harvesting/dashboard' && location.pathname === '/harvesting');
                         return (
                           <li
                             key={sIdx}

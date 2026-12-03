@@ -7,6 +7,8 @@ import {
 } from "lucide-react";
 import Sidebar from "../Sidebar";
 import Header from "../Header";
+import AccessDenied from "../Common/AccessDenied.jsx";
+import { getScreenPermission } from "../../utils/permissions";
 import UserOverview from "./UserOverview";
 import UserMilestone from "./UserMilestone";
 import UserMyTask from "./UserMyTask";
@@ -400,6 +402,18 @@ const MyProjects = ({ userRole, onLogout }) => {
       default: return "#3b82f6";
     }
   };
+
+  const screenPerm = getScreenPermission("MY_PROJECTS");
+  if (!screenPerm.canView) {
+    return (
+      <AccessDenied
+        title="My Projects"
+        message="You do not have permission to view My Projects. Please contact your administrator."
+        userRole={userRole}
+        onLogout={onLogout}
+      />
+    );
+  }
 
   if (loading) {
     return (

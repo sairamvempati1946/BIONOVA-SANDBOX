@@ -3,6 +3,7 @@ import { Calendar, Calendar as CalendarIcon, List, Plus, Search, Edit2, Trash2, 
 import Sidebar from "../Sidebar.jsx";
 import Header from "../Header.jsx";
 import AlertModal from "../AlertModal.jsx";
+import TableActionMenu from "../TableActionMenu.jsx";
 import { useNavigate } from 'react-router-dom';
 import '../../styles/PublicHoliday.css';
 import { apiGet, apiPost, apiPut, apiDelete } from "../../utils/api";
@@ -918,16 +919,27 @@ const PublicHoliday = ({ userRole, onLogout }) => {
                               </span>
                             </td>
                             <td>
-                              <div className="ph-actions">
-                                {screenPerm.canEdit ? (
-                                  <button className="ph-action-btn edit" onClick={() => openEditDrawer(h)}><Edit2 size={14} /></button>
-                                ) : (
-                                  <span style={{ fontSize: '12px', color: '#94a3b8', fontStyle: 'italic' }}>View Only</span>
-                                )}
-                                {screenPerm.canDelete && (
-                                  <button className="ph-action-btn delete" onClick={() => handleDelete(h.id)}><Trash2 size={14} /></button>
-                                )}
-                              </div>
+                              {screenPerm.canEdit || screenPerm.canDelete ? (
+                                <TableActionMenu
+                                  actions={[
+                                    {
+                                      label: "Edit Holiday",
+                                      icon: Edit2,
+                                      hidden: !screenPerm.canEdit,
+                                      onClick: () => openEditDrawer(h)
+                                    },
+                                    {
+                                      label: "Delete Holiday",
+                                      icon: Trash2,
+                                      danger: true,
+                                      hidden: !screenPerm.canDelete,
+                                      onClick: () => handleDelete(h.id)
+                                    }
+                                  ]}
+                                />
+                              ) : (
+                                <span style={{ fontSize: '12px', color: '#94a3b8', fontStyle: 'italic' }}>View Only</span>
+                              )}
                             </td>
                           </tr>
                         ))}

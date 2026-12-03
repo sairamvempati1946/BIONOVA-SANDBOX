@@ -33,14 +33,33 @@ import { exportToCSV } from '../../../utils/exportUtils';
 import {
   getHarvestBatches,
   saveHarvestBatch,
-  deleteHarvestBatch
+  deleteHarvestBatch,
+  getPlantationParcels,
+  savePlantationParcel,
+  deletePlantationParcel,
+  getHarvestFleet,
+  saveHarvestFleet,
+  deleteHarvestFleet,
+  getSilageBunkers,
+  saveSilageBunker,
+  deleteSilageBunker
 } from '../../../utils/harvestingApi';
+import {
+  fetchActivePlants,
+  getUserPlantScope,
+  isPlantMatch
+} from '../../../utils/plantContext';
 import Sidebar from '../../Sidebar.jsx';
 import Header from '../../Header.jsx';
+import AccessDenied from '../../Common/AccessDenied.jsx';
+import { getScreenPermission } from '../../../utils/permissions';
+import HarvestingDashboard from './HarvestingDashboard.jsx';
+import TableActionMenu from '../../TableActionMenu.jsx';
 import '../../../styles/harvesting.css';
 import '../../../styles/SupplyChainOperations.css';
 
 const TAB_KEY_MAP = {
+  'dashboard': 'dashboard',
   'harvest-cycles': 'harvest-cycles',
   'cycles': 'harvest-cycles',
   'active-harvesting-cycles': 'harvest-cycles',
@@ -57,6 +76,7 @@ const TAB_KEY_MAP = {
 };
 
 export default function HarvestingModule({ data, selectedPlant, userRole, onLogout, standalone }) {
+  const screenPerm = getScreenPermission('HARVESTING_MODULE');
   const { tab } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
@@ -64,10 +84,11 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
   const getResolvedTab = () => {
     if (tab && TAB_KEY_MAP[tab]) return TAB_KEY_MAP[tab];
     const path = (location.pathname || '').toLowerCase();
+    if (path.includes('harvest-cycles') || path.includes('cycles')) return 'harvest-cycles';
     if (path.includes('plantation') || path.includes('parcels') || path.includes('block')) return 'plantation-parcels';
     if (path.includes('machinery') || path.includes('fleet') || path.includes('harvester')) return 'machinery-fleet';
     if (path.includes('silage') || path.includes('bunker')) return 'silage-bunkers';
-    return 'harvest-cycles';
+    return 'dashboard';
   };
 
   const activeTab = getResolvedTab();
@@ -79,99 +100,45 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
   const [searchTerm, setSearchTerm] = useState('');
   const [cropFilter, setCropFilter] = useState('ALL');
   const [isGuideOpen, setIsGuideOpen] = useState(false);
+  const [plants, setPlants] = useState([]);
+  const plantScope = getUserPlantScope();
+
+  useEffect(() => {
+    fetchActivePlants().then(data => { if (Array.isArray(data)) setPlants(data); });
+    const handlePlantsUpdated = () => {
+      fetchActivePlants().then(data => { if (Array.isArray(data)) setPlants(data); });
+    };
+    window.addEventListener('plantsUpdated', handlePlantsUpdated);
+    return () => window.removeEventListener('plantsUpdated', handlePlantsUpdated);
+  }, []);
 
   // Plant scope
-  const plantName = selectedPlant ? selectedPlant.name : 'Kurnool 20 TPD CBG Plant';
+  const plantName = selectedPlant ? selectedPlant.name : (plantScope.userPltNm || plants[0]?.pltNm || plants[0]?.plantName || '');
 
-  // Initial Seed Batches
-  const INITIAL_BATCHES = [
-    {
-      id: 'HARV-2026-088',
-      parcelId: 'PLT-KRN-SEC-04',
-      farmName: 'Atirath Energy Plantation Sector 4',
-      crop: 'Super Napier (CO-5 High Sugar)',
-      acreage: '45 Acres',
-      cutNumber: 'Cut #4 of 7',
-      plannedHarvestDate: '2026-11-12',
-      estimatedYieldMT: 360,
-      actualHarvestedMT: 352,
-      moisturePercent: 68.4,
-      targetMoisture: '65 - 70%',
-      assignedFleet: 'Claas Jaguar 850 + 4 Tippers',
-      silageBunker: 'Bunker #02 (Lactic Ensiling)',
-      status: 'Harvest In-Progress',
-      supervisor: 'K. Somanna (Agronomist)'
-    },
-    {
-      id: 'HARV-2026-089',
-      parcelId: 'PLT-KRN-SEC-02',
-      farmName: 'Raju & Sons Contract Farm Block B',
-      crop: 'Super Napier (Pakchong-1)',
-      acreage: '30 Acres',
-      cutNumber: 'Cut #3 of 7',
-      plannedHarvestDate: '2026-11-15',
-      estimatedYieldMT: 240,
-      actualHarvestedMT: 0,
-      moisturePercent: 66.8,
-      targetMoisture: '65 - 70%',
-      assignedFleet: 'New Holland FR650 Harvester',
-      silageBunker: 'Bunker #01 (Direct Feed)',
-      status: 'Scheduled',
-      supervisor: 'M. Venkat (Field Officer)'
-    },
-    {
-      id: 'HARV-2026-086',
-      parcelId: 'PLT-KRN-SEC-01',
-      farmName: 'Kurnool Agritech Cooperative Block A',
-      crop: 'Energy Cane (High Fiber Biomass)',
-      acreage: '60 Acres',
-      cutNumber: 'Cut #2 of 3',
-      plannedHarvestDate: '2026-11-06',
-      estimatedYieldMT: 480,
-      actualHarvestedMT: 494,
-      moisturePercent: 64.2,
-      targetMoisture: '62 - 68%',
-      assignedFleet: 'John Deere Forage 8400',
-      silageBunker: 'Bunker #03 (Silage Stack)',
-      status: 'Completed',
-      supervisor: 'K. Somanna (Agronomist)'
-    },
-    {
-      id: 'HARV-2026-085',
-      parcelId: 'PLT-KRN-SEC-06',
-      farmName: 'Paddy Straw Baling Cluster Nandyal',
-      crop: 'Paddy / Rice Straw (Dry Baled)',
-      acreage: '120 Acres',
-      cutNumber: 'Post-Harvest Baling',
-      plannedHarvestDate: '2026-11-02',
-      estimatedYieldMT: 280,
-      actualHarvestedMT: 275,
-      moisturePercent: 14.5,
-      targetMoisture: '< 18% (Dry Storage)',
-      assignedFleet: '3x Square Balers + 6 Tractors',
-      silageBunker: 'Dry Straw Covered Shed #1',
-      status: 'Completed',
-      supervisor: 'S. Ramakrishna (Logistics Lead)'
-    }
-  ];
-
-  // 1. Harvesting Cycles & Schedules Data with LocalStorage Persistence
-  const [harvestBatches, setHarvestBatches] = useState(() => {
-    try {
-      const saved = localStorage.getItem('bioNovaHarvestBatches');
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.warn('Failed to parse harvest batches from localStorage', e);
-    }
-    return INITIAL_BATCHES;
-  });
+  // 1. Harvesting Cycles & Schedules Data (Live DB Only)
+  const [harvestBatches, setHarvestBatches] = useState([]);
 
   useEffect(() => {
     getHarvestBatches().then(batches => {
-      if (batches && Array.isArray(batches) && batches.length > 0) {
+      if (Array.isArray(batches)) {
         setHarvestBatches(batches);
       }
-    }).catch(() => {});
+    }).catch(() => setHarvestBatches([]));
+    getPlantationParcels().then(parcels => {
+      if (Array.isArray(parcels)) {
+        setPlantationParcels(parcels);
+      }
+    }).catch(() => setPlantationParcels([]));
+    getHarvestFleet().then(fleet => {
+      if (Array.isArray(fleet)) {
+        setMachineryFleet(fleet);
+      }
+    }).catch(() => setMachineryFleet([]));
+    getSilageBunkers().then(bunkers => {
+      if (Array.isArray(bunkers)) {
+        setSilageBunkers(bunkers);
+      }
+    }).catch(() => setSilageBunkers([]));
   }, []);
 
   // Modal and Form States
@@ -181,20 +148,20 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
 
   const defaultCutFormData = {
     id: '',
-    parcelId: 'PLT-KRN-SEC-04',
-    farmName: 'Atirath Energy Plantation Sector 4',
-    crop: 'Super Napier (CO-5 High Sugar)',
-    acreage: '40',
-    cutNumber: 'Cut #1 of 7',
+    parcelId: '',
+    farmName: '',
+    crop: '',
+    acreage: '',
+    cutNumber: '',
     plannedHarvestDate: new Date().toISOString().split('T')[0],
-    estimatedYieldMT: '320',
-    actualHarvestedMT: '0',
-    moisturePercent: '67.5',
-    targetMoisture: '65 - 70%',
-    assignedFleet: 'Claas Jaguar 850 + 4 Tippers',
-    silageBunker: 'Bunker #01 (Direct Feed)',
+    estimatedYieldMT: '',
+    actualHarvestedMT: '',
+    moisturePercent: '',
+    targetMoisture: '',
+    assignedFleet: '',
+    silageBunker: '',
     status: 'Scheduled',
-    supervisor: 'K. Somanna (Agronomist)',
+    supervisor: '',
     notes: ''
   };
 
@@ -302,7 +269,8 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
         acreage: cleanAcreage,
         estimatedYieldMT: cleanEstimatedMT,
         actualHarvestedMT: cleanActualMT,
-        moisturePercent: cleanMoisture
+        moisturePercent: cleanMoisture,
+        plantLocation: formData.plantLocation || plantName
       };
       updatedList = harvestBatches.map(b => (b.id === editingCutId ? { ...b, ...targetBatch } : b));
       setFeedbackMsg(`Harvest cut ${editingCutId} updated successfully.`);
@@ -313,7 +281,8 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
         acreage: cleanAcreage,
         estimatedYieldMT: cleanEstimatedMT,
         actualHarvestedMT: cleanActualMT,
-        moisturePercent: cleanMoisture
+        moisturePercent: cleanMoisture,
+        plantLocation: formData.plantLocation || plantName
       };
       targetBatch = newCut;
       updatedList = [newCut, ...harvestBatches];
@@ -342,130 +311,180 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     }
   };
 
-  // 2. Plantation Parcels & Cultivation Acreage Data
-  const plantationParcels = [
-    {
-      id: 'PARCEL-01',
-      name: 'Kurnool Captive Napier Plantation',
-      areaAcres: 450,
-      variety: 'Super Napier CO-5',
-      sowingDate: '2024-03-15',
-      cuttingIntervalDays: 60,
-      annualYieldMT: '36,000 MT/yr',
-      fertigationSource: 'Plant LFOM (Liquid Digestate 100%)',
-      soilHealthPH: 7.2,
-      farmerContract: 'Captive Company Owned'
-    },
-    {
-      id: 'PARCEL-02',
-      name: 'Dhone Farmer Producer Org (FPO) Cluster',
-      areaAcres: 380,
-      variety: 'Super Napier Pakchong-1',
-      sowingDate: '2024-06-10',
-      cuttingIntervalDays: 65,
-      annualYieldMT: '28,500 MT/yr',
-      fertigationSource: 'LFOM Fertigation + Solar Drip',
-      soilHealthPH: 7.4,
-      farmerContract: '10-Year SATAT Supply Agreement'
-    },
-    {
-      id: 'PARCEL-03',
-      name: 'Nandyal Canal Agro Block',
-      areaAcres: 370,
-      variety: 'High-Sugar Napier + Forage Sorghum',
-      sowingDate: '2024-08-01',
-      cuttingIntervalDays: 70,
-      annualYieldMT: '26,000 MT/yr',
-      fertigationSource: 'Canal Water + LFOM',
-      soilHealthPH: 7.1,
-      farmerContract: 'Contract Farming FPO #04'
-    }
-  ];
+  // 2. Plantation Parcels & Cultivation Acreage Data (Live DB Only)
+  const [plantationParcels, setPlantationParcels] = useState([]);
 
-  // 3. Harvesting & Machinery Fleet
-  const machineryFleet = [
-    {
-      id: 'EQ-FLT-01',
-      machine: 'Claas Jaguar 850 Forage Harvester',
-      type: 'Self-Propelled Forage Harvester',
-      capacity: '40 MT/Hour',
-      cuttingLength: '8 - 12 mm (Optimum Hydrolysis)',
-      fuelConsumption: '22 L/Hour High Speed Diesel',
-      activeLocation: 'Sector 4 Plantation Block',
-      operator: 'Ramesh Naidu (Certified)',
-      maintenanceStatus: 'Operating Normal (Serviced 40 hrs ago)'
-    },
-    {
-      id: 'EQ-FLT-02',
-      machine: 'New Holland FR650 Biomass Harvester',
-      type: 'Heavy Forage Harvester',
-      capacity: '45 MT/Hour',
-      cuttingLength: '6 - 10 mm Shred Size',
-      fuelConsumption: '24 L/Hour',
-      activeLocation: 'Plant Workshop Staging Yard',
-      operator: 'V. Krishna',
-      maintenanceStatus: 'Standby Ready'
-    },
-    {
-      id: 'EQ-FLT-03',
-      machine: 'Kuhn LSB 1290 High-Density Square Baler',
-      type: 'Paddy Straw Baling Machine',
-      capacity: '25 Bales/Hour (450 kg/bale)',
-      cuttingLength: 'N/A (Bale density 180 kg/m³)',
-      fuelConsumption: '14 L/Hour',
-      activeLocation: 'Nandyal Paddy Cluster',
-      operator: 'Anand Kumar',
+  // 3. Harvesting & Machinery Fleet (Live DB Only)
+  const [machineryFleet, setMachineryFleet] = useState([]);
+
+  // 4. Silage Bunkers & Storage Reserve (Live DB Only)
+  const [silageBunkers, setSilageBunkers] = useState([]);
+
+  // Individual Submodule Modals & Forms
+  const [isParcelModalOpen, setIsParcelModalOpen] = useState(false);
+  const [parcelForm, setParcelForm] = useState({
+    id: '',
+    name: '',
+    areaAcres: 100,
+    variety: 'Super Napier CO-5',
+    sowingDate: new Date().toISOString().split('T')[0],
+    cuttingIntervalDays: 60,
+    annualYieldMT: '8,000 MT/yr',
+    fertigationSource: 'Plant LFOM (Liquid Digestate 100%)',
+    soilHealthPH: 7.2,
+    farmerContract: 'Contract Farming FPO'
+  });
+
+  const [isFleetModalOpen, setIsFleetModalOpen] = useState(false);
+  const [fleetForm, setFleetForm] = useState({
+    id: '',
+    machine: '',
+    type: 'Self-Propelled Forage Harvester',
+    capacity: '40 MT/Hour',
+    cuttingLength: '8 - 12 mm',
+    fuelConsumption: '20 L/Hour',
+    activeLocation: 'Plant Staging Yard',
+    operator: '',
+    maintenanceStatus: 'Operating Normal'
+  });
+
+  const [isBunkerModalOpen, setIsBunkerModalOpen] = useState(false);
+  const [bunkerForm, setBunkerForm] = useState({
+    id: '',
+    name: '',
+    capacityMT: 2500,
+    currentStockMT: 0,
+    ensilingType: 'Lactic Acid Fermentation (pH 4.0)',
+    temperatureC: 28.0,
+    retentionDays: '30 - 60 days buffer',
+    feedstockType: 'Super Napier Chipped (<10mm)'
+  });
+
+  const handleOpenParcelModal = () => {
+    const nextNum = plantationParcels.length + 1;
+    setParcelForm({
+      id: `PARCEL-${String(nextNum).padStart(2, '0')}`,
+      name: '',
+      areaAcres: '',
+      variety: '',
+      sowingDate: new Date().toISOString().split('T')[0],
+      cuttingIntervalDays: '',
+      annualYieldMT: '',
+      fertigationSource: '',
+      soilHealthPH: '',
+      farmerContract: ''
+    });
+    setIsParcelModalOpen(true);
+  };
+
+  const handleSaveParcel = (e) => {
+    e.preventDefault();
+    const newParcel = {
+      ...parcelForm,
+      areaAcres: Number(parcelForm.areaAcres) || 0,
+      cuttingIntervalDays: Number(parcelForm.cuttingIntervalDays) || 60,
+      soilHealthPH: Number(parcelForm.soilHealthPH) || 7.0,
+      plantLocation: parcelForm.plantLocation || plantName
+    };
+    const updated = [newParcel, ...plantationParcels.filter(p => p.id !== newParcel.id)];
+    setPlantationParcels(updated);
+    savePlantationParcel(newParcel).catch(() => {});
+    setIsParcelModalOpen(false);
+    setFeedbackMsg(`Plantation block ${newParcel.id} (${newParcel.name}) saved successfully.`);
+    setTimeout(() => setFeedbackMsg(null), 4000);
+  };
+
+  const handleDeleteParcel = (id) => {
+    if (window.confirm(`Delete plantation block "${id}"?`)) {
+      setPlantationParcels(prev => prev.filter(p => p.id !== id));
+      deletePlantationParcel(id).catch(() => {});
+      setFeedbackMsg(`Plantation block ${id} deleted.`);
+      setTimeout(() => setFeedbackMsg(null), 3000);
+    }
+  };
+
+  const handleOpenFleetModal = () => {
+    const nextNum = machineryFleet.length + 1;
+    setFleetForm({
+      id: `EQ-FLT-${String(nextNum).padStart(2, '0')}`,
+      machine: '',
+      type: '',
+      capacity: '',
+      cuttingLength: '',
+      fuelConsumption: '',
+      activeLocation: '',
+      operator: '',
       maintenanceStatus: 'Operating Normal'
-    },
-    {
-      id: 'EQ-FLT-04',
-      machine: 'Swaraj 963 FE 4WD Tractor + Silage Tipper',
-      type: 'Biomass Transport Trailer (18 MT)',
-      capacity: '18 MT Payload',
-      cuttingLength: 'N/A',
-      fuelConsumption: '8 L/Hour',
-      activeLocation: 'Plant Weighbridge Transit',
-      operator: 'B. Srinivas',
-      maintenanceStatus: 'Active Hauling'
-    }
-  ];
+    });
+    setIsFleetModalOpen(true);
+  };
 
-  // 4. Silage Bunkers & Storage Reserve
-  const silageBunkers = [
-    {
-      id: 'BNK-01',
-      name: 'Primary Infeed Silage Bunker #01',
-      capacityMT: 2500,
-      currentStockMT: 2180,
-      fillingPercent: 87,
-      ensilingType: 'Lactic Acid Fermentation (pH 4.0)',
-      temperatureC: 28.5,
-      retentionDays: 'Fresh Feed (3 - 5 days)',
-      feedstockType: 'Super Napier Chipped (<10mm)'
-    },
-    {
-      id: 'BNK-02',
-      name: 'Strategic Reserve Silage Bunker #02',
-      capacityMT: 3500,
-      currentStockMT: 3120,
-      fillingPercent: 89,
-      ensilingType: 'Vacuum Sealed EPDM Sheeting',
-      temperatureC: 27.2,
-      retentionDays: 'Monsoon Buffer Stock (30 - 60 days)',
-      feedstockType: 'High-Density Fermented Silage'
-    },
-    {
-      id: 'BNK-03',
-      name: 'Dry Crop Residue Storage Shed #01',
-      capacityMT: 1800,
-      currentStockMT: 1420,
-      fillingPercent: 78,
-      ensilingType: 'Covered Fire-Protected Baled Stack',
-      temperatureC: 31.0,
-      retentionDays: 'Year-Round Carbon Buffer',
-      feedstockType: 'Baled Paddy Straw (Moisture 14%)'
+  const handleSaveFleet = (e) => {
+    e.preventDefault();
+    const newUnit = {
+      ...fleetForm,
+      plantLocation: fleetForm.plantLocation || plantName
+    };
+    const updated = [newUnit, ...machineryFleet.filter(f => f.id !== newUnit.id)];
+    setMachineryFleet(updated);
+    saveHarvestFleet(newUnit).catch(() => {});
+    setIsFleetModalOpen(false);
+    setFeedbackMsg(`Machinery unit ${newUnit.id} (${newUnit.machine}) registered.`);
+    setTimeout(() => setFeedbackMsg(null), 4000);
+  };
+
+  const handleDeleteFleet = (id) => {
+    if (window.confirm(`Delete machinery unit "${id}"?`)) {
+      setMachineryFleet(prev => prev.filter(f => f.id !== id));
+      deleteHarvestFleet(id).catch(() => {});
+      setFeedbackMsg(`Machinery unit ${id} deleted.`);
+      setTimeout(() => setFeedbackMsg(null), 3000);
     }
-  ];
+  };
+
+  const handleOpenBunkerModal = () => {
+    const nextNum = silageBunkers.length + 1;
+    setBunkerForm({
+      id: `BNK-${String(nextNum).padStart(2, '0')}`,
+      name: '',
+      capacityMT: '',
+      currentStockMT: '',
+      ensilingType: '',
+      temperatureC: '',
+      retentionDays: '',
+      feedstockType: ''
+    });
+    setIsBunkerModalOpen(true);
+  };
+
+  const handleSaveBunker = (e) => {
+    e.preventDefault();
+    const cap = Math.max(1, Number(bunkerForm.capacityMT) || 1);
+    const stock = Math.max(0, Number(bunkerForm.currentStockMT) || 0);
+    const newBunker = {
+      ...bunkerForm,
+      capacityMT: cap,
+      currentStockMT: stock,
+      fillingPercent: Math.min(100, Math.round((stock / cap) * 100)),
+      temperatureC: Number(bunkerForm.temperatureC) || 28.0,
+      plantLocation: bunkerForm.plantLocation || plantName
+    };
+    const updated = [newBunker, ...silageBunkers.filter(b => b.id !== newBunker.id)];
+    setSilageBunkers(updated);
+    saveSilageBunker(newBunker).catch(() => {});
+    setIsBunkerModalOpen(false);
+    setFeedbackMsg(`Silage bunker ${newBunker.id} (${newBunker.name}) saved.`);
+    setTimeout(() => setFeedbackMsg(null), 4000);
+  };
+
+  const handleDeleteBunker = (id) => {
+    if (window.confirm(`Delete silage bunker "${id}"?`)) {
+      setSilageBunkers(prev => prev.filter(b => b.id !== id));
+      deleteSilageBunker(id).catch(() => {});
+      setFeedbackMsg(`Silage bunker ${id} deleted.`);
+      setTimeout(() => setFeedbackMsg(null), 3000);
+    }
+  };
 
   const handleExportCSV = () => {
     const columns = [
@@ -485,18 +504,42 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     exportToCSV('BioNova_Biomass_Harvesting_Ledger', harvestBatches, columns);
   };
 
-  const filteredBatches = harvestBatches.filter((b) => {
+  const scopedBatches = plantScope.isPlantRestricted && plantName
+    ? harvestBatches.filter(b => !b.plantLocation || isPlantMatch(b.plantLocation, plantName))
+    : harvestBatches;
+
+  const scopedParcels = plantScope.isPlantRestricted && plantName
+    ? plantationParcels.filter(p => !p.plantLocation || isPlantMatch(p.plantLocation, plantName))
+    : plantationParcels;
+
+  const scopedFleet = plantScope.isPlantRestricted && plantName
+    ? machineryFleet.filter(f => !f.plantLocation || isPlantMatch(f.plantLocation, plantName))
+    : machineryFleet;
+
+  const scopedBunkers = plantScope.isPlantRestricted && plantName
+    ? silageBunkers.filter(b => !b.plantLocation || isPlantMatch(b.plantLocation, plantName))
+    : silageBunkers;
+
+  const filteredBatches = scopedBatches.filter((b) => {
     const matchesSearch =
-      b.farmName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      b.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      b.crop.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCrop = cropFilter === 'ALL' || b.crop.includes(cropFilter);
+      (b.farmName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (b.id || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (b.crop || '').toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesCrop = cropFilter === 'ALL' || (b.crop || '').includes(cropFilter);
     return matchesSearch && matchesCrop;
   });
 
+  const totalActualHarvestMT = scopedBatches.reduce((sum, b) => sum + (Number(b.actualHarvestedMT) || 0), 0);
+  const totalEstHarvestMT = scopedBatches.reduce((sum, b) => sum + (Number(b.estimatedYieldMT) || 0), 0);
+  const avgMoisturePct = scopedBatches.length > 0
+    ? (scopedBatches.reduce((sum, b) => sum + (Number(b.moisturePercent) || 0), 0) / scopedBatches.length).toFixed(1)
+    : '0.0';
+  const totalBunkerReserveMT = scopedBunkers.reduce((sum, b) => sum + (Number(b.currentStockMT) || 0), 0);
+
   const content = (
     <div className="harvest-container">
-      {/* Top Banner */}
+      {/* Top Banner (Displayed on Harvesting Dashboard only) */}
+      {activeTab === 'dashboard' && (
       <div className="harvest-hero">
         <div className="harvest-hero-header">
           <div className="harvest-hero-title-group">
@@ -542,14 +585,16 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
               <span>Export Harvest CSV</span>
             </button>
 
-            <button
-              type="button"
-              onClick={() => handleOpenScheduleModal()}
-              className="harvest-btn-add"
-            >
-              <Plus size={15} />
-              <span>Schedule Harvest Cut</span>
-            </button>
+            {screenPerm.canCreate && (
+              <button
+                type="button"
+                onClick={() => handleOpenScheduleModal()}
+                className="harvest-btn-add"
+              >
+                <Plus size={15} />
+                <span>Schedule Harvest Cut</span>
+              </button>
+            )}
           </div>
         </div>
 
@@ -616,6 +661,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
           </div>
         )}
       </div>
+      )}
 
       {/* Toast Feedback Notification */}
       {feedbackMsg && (
@@ -635,15 +681,16 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
         </div>
       )}
 
-      {/* KPI Cards Row */}
+      {/* KPI Cards Row (shown on Dashboard only; removed from individual pages) */}
+      {activeTab === 'dashboard' && (
       <div className="harvest-kpi-grid">
         <div className="harvest-kpi-card">
           <div className="harvest-kpi-title">
-            <span>Daily Biomass Harvest</span>
+            <span>Cumulative Harvested</span>
             <Wheat size={16} className="harvest-icon-green" />
           </div>
-          <div className="harvest-kpi-value">185 MT/Day</div>
-          <span className="harvest-kpi-badge harvest-kpi-badge-green">100% meets 180 MT demand</span>
+          <div className="harvest-kpi-value">{(totalActualHarvestMT || totalEstHarvestMT).toLocaleString()} MT</div>
+          <span className="harvest-kpi-badge harvest-kpi-badge-green">{scopedBatches.length} active harvest batches</span>
         </div>
 
         <div className="harvest-kpi-card">
@@ -651,7 +698,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
             <span>Avg Moisture at Cut</span>
             <Droplets size={16} className="harvest-icon-blue" />
           </div>
-          <div className="harvest-kpi-value">67.2%</div>
+          <div className="harvest-kpi-value">{avgMoisturePct}%</div>
           <span className="harvest-kpi-badge harvest-kpi-badge-blue">Ideal for wet digestion</span>
         </div>
 
@@ -660,8 +707,8 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
             <span>Ensiled Silage Buffer</span>
             <Layers size={16} className="harvest-icon-purple" />
           </div>
-          <div className="harvest-kpi-value">6,720 MT</div>
-          <span className="harvest-kpi-badge harvest-kpi-badge-purple">37 days continuous operation</span>
+          <div className="harvest-kpi-value">{totalBunkerReserveMT.toLocaleString()} MT</div>
+          <span className="harvest-kpi-badge harvest-kpi-badge-purple">{scopedBunkers.length} storage bunkers tracked</span>
         </div>
 
         <div className="harvest-kpi-card">
@@ -669,15 +716,48 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
             <span>Harvester Machinery Fleet</span>
             <Tractor size={16} className="harvest-icon-amber" />
           </div>
-          <div className="harvest-kpi-value">4 Active Units</div>
+          <div className="harvest-kpi-value">{scopedFleet.length} Active Units</div>
           <span className="harvest-kpi-badge harvest-kpi-badge-amber">100% mechanical cutting</span>
         </div>
       </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* SUBMODULE 0: HARVESTING DASHBOARD                                         */}
+      {/* ========================================================================= */}
+      {activeTab === 'dashboard' && (
+        <HarvestingDashboard
+          harvestBatches={scopedBatches}
+          plantationParcels={scopedParcels}
+          machineryFleet={scopedFleet}
+          silageBunkers={scopedBunkers}
+          onNavigateTab={handleTabChange}
+          onOpenScheduleModal={handleOpenScheduleModal}
+          canCreate={screenPerm.canCreate}
+        />
+      )}
 
       {/* ========================================================================= */}
       {/* TAB 1: HARVESTING CYCLES                                                  */}
       {/* ========================================================================= */}
       {activeTab === 'harvest-cycles' && (
+        <>
+          <div className="sco-header-row" style={{ marginBottom: 0 }}>
+            <p className="sco-tagline">
+              Track scheduled field cuttings, moisture QC logs, and cumulative tonnage harvested across plantation blocks.
+            </p>
+            <div className="d-flex align-items-center gap-2" style={{ flexShrink: 0, marginLeft: "auto" }}>
+              <button type="button" onClick={handleExportCSV} className="sco-btn-secondary">
+                <Download size={15} /> Export Harvest CSV
+              </button>
+              {screenPerm.canCreate && (
+                <button type="button" onClick={() => handleOpenScheduleModal()} className="sco-btn-primary">
+                  <Plus size={15} /> Schedule Harvest Cut
+                </button>
+              )}
+            </div>
+          </div>
+
         <div className="harvest-table-wrapper">
           <div className="harvest-table-toolbar">
             <div className="harvest-toolbar-title-group">
@@ -761,24 +841,26 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                     <td className="harvest-cell-bunker">
                       {b.silageBunker}
                     </td>
-                    <td className="harvest-actions-cell" data-label="Actions">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenEditModal(b)}
-                        className="harvest-action-btn-edit"
-                        title="Edit Harvest Cut"
-                      >
-                        <Edit3 size={13} />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCut(b.id)}
-                        className="harvest-action-btn-delete"
-                        title="Delete Harvest Cut"
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                    <td className="harvest-actions-cell" data-label="Actions" style={{ textAlign: 'center' }}>
+                      {(screenPerm.canEdit || screenPerm.canDelete) && (
+                        <TableActionMenu
+                          actions={[
+                            {
+                              label: 'Edit Harvest Cut',
+                              icon: Edit3,
+                              hidden: !screenPerm.canEdit,
+                              onClick: () => handleOpenEditModal(b)
+                            },
+                            {
+                              label: 'Delete Harvest Cut',
+                              icon: Trash2,
+                              danger: true,
+                              hidden: !screenPerm.canDelete,
+                              onClick: () => handleDeleteCut(b.id)
+                            }
+                          ]}
+                        />
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -786,20 +868,45 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
             </table>
           </div>
         </div>
+        </>
       )}
 
       {/* ========================================================================= */}
       {/* TAB 2: PLANTATION BLOCKS                                                  */}
       {/* ========================================================================= */}
       {activeTab === 'plantation-parcels' && (
+        <>
+          <div className="sco-header-row" style={{ marginBottom: 0 }}>
+            <p className="sco-tagline">
+              Manage captive energy crop estates, contracted FPO clusters, soil health, and closed-loop LFOM fertigation blocks.
+            </p>
+            <div className="d-flex align-items-center gap-2" style={{ flexShrink: 0, marginLeft: "auto" }}>
+              {screenPerm.canCreate && (
+                <button type="button" onClick={handleOpenParcelModal} className="sco-btn-primary">
+                  <Plus size={15} /> Add Plantation Block
+                </button>
+              )}
+            </div>
+          </div>
+
         <div className="harvest-parcels-grid">
-          {plantationParcels.map((p) => (
+          {scopedParcels.map((p) => (
             <div key={p.id} className="parcel-card">
               <div className="harvest-card-top-row">
                 <span className="parcel-id-chip">
                   {p.id}
                 </span>
-                <span className="parcel-area-badge">{p.areaAcres} Acres</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span className="parcel-area-badge">{p.areaAcres} Acres</span>
+                  {(screenPerm.canCreate || screenPerm.canDelete) && (
+                    <TableActionMenu
+                      actions={[
+                        { label: 'Schedule Cut', icon: Plus, hidden: !screenPerm.canCreate, onClick: () => handleOpenScheduleModal(p) },
+                        { label: 'Delete Block', icon: Trash2, danger: true, hidden: !screenPerm.canDelete, onClick: () => handleDeleteParcel(p.id) }
+                      ]}
+                    />
+                  )}
+                </div>
               </div>
 
               <div>
@@ -830,47 +937,73 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                 <strong>Contract:</strong> {p.farmerContract}
               </div>
 
-              <button
-                type="button"
-                onClick={() => handleOpenScheduleModal(p)}
-                style={{
-                  marginTop: '12px',
-                  width: '100%',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  padding: '8px 12px',
-                  borderRadius: '8px',
-                  border: '1px solid #bfdbfe',
-                  background: '#eff6ff',
-                  color: '#1d4ed8',
-                  fontSize: '12px',
-                  fontWeight: '600',
-                  cursor: 'pointer',
-                  transition: 'all 0.2s ease'
-                }}
-              >
-                <Plus size={14} />
-                <span>Schedule Harvest for this Block</span>
-              </button>
+              {screenPerm.canCreate && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenScheduleModal(p)}
+                  style={{
+                    marginTop: '12px',
+                    width: '100%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    padding: '8px 12px',
+                    borderRadius: '8px',
+                    border: '1px solid #bfdbfe',
+                    background: '#eff6ff',
+                    color: '#1d4ed8',
+                    fontSize: '12px',
+                    fontWeight: '600',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  <Plus size={14} />
+                  <span>Schedule Harvest for this Block</span>
+                </button>
+              )}
             </div>
           ))}
         </div>
+        </>
       )}
 
       {/* ========================================================================= */}
       {/* TAB 3: MACHINERY FLEET                                                    */}
       {/* ========================================================================= */}
       {activeTab === 'machinery-fleet' && (
+        <>
+          <div className="sco-header-row" style={{ marginBottom: 0 }}>
+            <p className="sco-tagline">
+              Monitor self-propelled forage harvesters, square balers, silage tippers, operators, and cutting specifications.
+            </p>
+            <div className="d-flex align-items-center gap-2" style={{ flexShrink: 0, marginLeft: "auto" }}>
+              {screenPerm.canCreate && (
+                <button type="button" onClick={handleOpenFleetModal} className="sco-btn-primary">
+                  <Plus size={15} /> Register Machinery Unit
+                </button>
+              )}
+            </div>
+          </div>
+
         <div className="harvest-fleet-grid">
-          {machineryFleet.map((m) => (
+          {scopedFleet.map((m) => (
             <div key={m.id} className="fleet-card">
               <div className="harvest-card-top-row">
                 <span className="fleet-id-text">{m.id}</span>
-                <span className="fleet-status-pill">
-                  {m.maintenanceStatus}
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span className="fleet-status-pill">
+                    {m.maintenanceStatus}
+                  </span>
+                  {screenPerm.canDelete && (
+                    <TableActionMenu
+                      actions={[
+                        { label: 'Delete Unit', icon: Trash2, danger: true, onClick: () => handleDeleteFleet(m.id) }
+                      ]}
+                    />
+                  )}
+                </div>
               </div>
 
               <div>
@@ -899,20 +1032,44 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
             </div>
           ))}
         </div>
+        </>
       )}
 
       {/* ========================================================================= */}
       {/* TAB 4: SILAGE BUNKERS & ENSILING                                          */}
       {/* ========================================================================= */}
       {activeTab === 'silage-bunkers' && (
+        <>
+          <div className="sco-header-row" style={{ marginBottom: 0 }}>
+            <p className="sco-tagline">
+              Monitor anaerobic lactic ensiling silos, dry residue sheds, stock utilization, and core fermentation temperatures.
+            </p>
+            <div className="d-flex align-items-center gap-2" style={{ flexShrink: 0, marginLeft: "auto" }}>
+              {screenPerm.canCreate && (
+                <button type="button" onClick={handleOpenBunkerModal} className="sco-btn-primary">
+                  <Plus size={15} /> Add Silage Bunker
+                </button>
+              )}
+            </div>
+          </div>
+
         <div className="harvest-bunkers-grid">
-          {silageBunkers.map((b) => (
+          {scopedBunkers.map((b) => (
             <div key={b.id} className="bunker-card">
               <div className="harvest-card-top-row">
                 <span className="bunker-id-badge">
                   {b.id}
                 </span>
-                <span className="bunker-capacity-text">{b.fillingPercent}% Capacity</span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span className="bunker-capacity-text">{b.fillingPercent}% Capacity</span>
+                  {screenPerm.canDelete && (
+                    <TableActionMenu
+                      actions={[
+                        { label: 'Delete Bunker', icon: Trash2, danger: true, onClick: () => handleDeleteBunker(b.id) }
+                      ]}
+                    />
+                  )}
+                </div>
               </div>
 
               <div>
@@ -949,6 +1106,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
             </div>
           ))}
         </div>
+        </>
       )}
 
       {/* ========================================================================= */}
@@ -1011,7 +1169,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                       <select
                         value={formData.parcelId}
                         onChange={(e) => {
-                          const parcel = plantationParcels.find(p => p.id === e.target.value);
+                          const parcel = scopedParcels.find(p => p.id === e.target.value);
                           if (parcel) {
                             handleFormChange('parcelId', parcel.id);
                             handleFormChange('farmName', parcel.name);
@@ -1022,7 +1180,8 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                         className="harvest-form-select"
                         required
                       >
-                        {plantationParcels.map(p => (
+                        <option value="">-- Choose Plantation Parcel --</option>
+                        {scopedParcels.map(p => (
                           <option key={p.id} value={p.id}>
                             {p.id} — {p.name} ({p.areaAcres} Ac)
                           </option>
@@ -1038,6 +1197,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                         className="harvest-form-select"
                         required
                       >
+                        <option value="">-- Choose Biomass Crop --</option>
                         <option value="Super Napier (CO-5 High Sugar)">Super Napier (CO-5 High Sugar)</option>
                         <option value="Super Napier (Pakchong-1)">Super Napier (Pakchong-1)</option>
                         <option value="Energy Cane (High Fiber Biomass)">Energy Cane (High Fiber)</option>
@@ -1182,7 +1342,8 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                         className="harvest-form-select"
                         required
                       >
-                        {machineryFleet.map(m => (
+                        <option value="">-- Choose Machinery Fleet --</option>
+                        {scopedFleet.map(m => (
                           <option key={m.id} value={`${m.machine} (${m.type})`}>
                             {m.id} — {m.machine} ({m.capacity})
                           </option>
@@ -1198,7 +1359,8 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                         className="harvest-form-select"
                         required
                       >
-                        {silageBunkers.map(b => (
+                        <option value="">-- Choose Silage Bunker --</option>
+                        {scopedBunkers.map(b => (
                           <option key={b.id} value={`${b.name} (${b.ensilingType})`}>
                             {b.id} — {b.name} ({b.fillingPercent}% Full)
                           </option>
@@ -1251,8 +1413,248 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
           </div>
         </div>
       )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: ADD PLANTATION BLOCK                                               */}
+      {/* ========================================================================= */}
+      {isParcelModalOpen && (
+        <div className="harvest-modal-overlay" onClick={() => setIsParcelModalOpen(false)}>
+          <div className="harvest-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <div className="harvest-modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <MapPin size={20} color="#60a5fa" />
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '700', color: '#ffffff' }}>
+                    Add Contracted Plantation Block
+                  </h3>
+                  <div style={{ fontSize: '11px', color: '#93c5fd', marginTop: '2px' }}>
+                    Register captive or FPO cultivation acreage, crop variety, and LFOM fertigation loop
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsParcelModalOpen(false)}
+                className="harvest-flowchart-close"
+                style={{ color: '#ffffff', background: 'rgba(255,255,255,0.1)' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleSaveParcel} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+              <div className="harvest-modal-body">
+                <div className="harvest-form-grid harvest-form-grid-3">
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Block ID</label>
+                    <input type="text" className="harvest-form-input" value={parcelForm.id} onChange={(e) => setParcelForm({ ...parcelForm, id: e.target.value })} required />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Plantation Block Name <span style={{ color: '#ef4444' }}>*</span></label>
+                    <input type="text" className="harvest-form-input" placeholder="e.g. Kurnool East FPO Cluster" value={parcelForm.name} onChange={(e) => setParcelForm({ ...parcelForm, name: e.target.value })} required />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Area (Acres) <span style={{ color: '#ef4444' }}>*</span></label>
+                    <input type="number" min="1" className="harvest-form-input" value={parcelForm.areaAcres} onChange={(e) => setParcelForm({ ...parcelForm, areaAcres: e.target.value })} required />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Crop Variety</label>
+                    <input type="text" className="harvest-form-input" value={parcelForm.variety} onChange={(e) => setParcelForm({ ...parcelForm, variety: e.target.value })} required />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Cutting Interval (Days)</label>
+                    <input type="number" min="15" className="harvest-form-input" value={parcelForm.cuttingIntervalDays} onChange={(e) => setParcelForm({ ...parcelForm, cuttingIntervalDays: e.target.value })} />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Annual Biomass Yield</label>
+                    <input type="text" className="harvest-form-input" value={parcelForm.annualYieldMT} onChange={(e) => setParcelForm({ ...parcelForm, annualYieldMT: e.target.value })} />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Soil Health pH</label>
+                    <input type="number" step="0.1" min="4" max="9.5" className="harvest-form-input" value={parcelForm.soilHealthPH} onChange={(e) => setParcelForm({ ...parcelForm, soilHealthPH: e.target.value })} />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Fertigation Source</label>
+                    <input type="text" className="harvest-form-input" value={parcelForm.fertigationSource} onChange={(e) => setParcelForm({ ...parcelForm, fertigationSource: e.target.value })} />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Farmer / FPO Contract</label>
+                    <input type="text" className="harvest-form-input" value={parcelForm.farmerContract} onChange={(e) => setParcelForm({ ...parcelForm, farmerContract: e.target.value })} />
+                  </div>
+                </div>
+              </div>
+              <div className="harvest-modal-footer">
+                <button type="button" onClick={() => setIsParcelModalOpen(false)} className="harvest-btn-cancel">Cancel</button>
+                <button type="submit" className="harvest-btn-submit"><Save size={15} /><span>Save Plantation Block</span></button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: REGISTER MACHINERY UNIT                                            */}
+      {/* ========================================================================= */}
+      {isFleetModalOpen && (
+        <div className="harvest-modal-overlay" onClick={() => setIsFleetModalOpen(false)}>
+          <div className="harvest-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <div className="harvest-modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Tractor size={20} color="#60a5fa" />
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '700', color: '#ffffff' }}>
+                    Register Harvester / Machinery Unit
+                  </h3>
+                  <div style={{ fontSize: '11px', color: '#93c5fd', marginTop: '2px' }}>
+                    Add forage harvesters, square balers, or silage transport tippers to the active fleet
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsFleetModalOpen(false)}
+                className="harvest-flowchart-close"
+                style={{ color: '#ffffff', background: 'rgba(255,255,255,0.1)' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleSaveFleet} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+              <div className="harvest-modal-body">
+                <div className="harvest-form-grid harvest-form-grid-3">
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Unit ID</label>
+                    <input type="text" className="harvest-form-input" value={fleetForm.id} onChange={(e) => setFleetForm({ ...fleetForm, id: e.target.value })} required />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Machine Name &amp; Model <span style={{ color: '#ef4444' }}>*</span></label>
+                    <input type="text" className="harvest-form-input" placeholder="e.g. John Deere 8500i Harvester" value={fleetForm.machine} onChange={(e) => setFleetForm({ ...fleetForm, machine: e.target.value })} required />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Machine Type</label>
+                    <input type="text" className="harvest-form-input" value={fleetForm.type} onChange={(e) => setFleetForm({ ...fleetForm, type: e.target.value })} required />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Harvesting Capacity</label>
+                    <input type="text" className="harvest-form-input" value={fleetForm.capacity} onChange={(e) => setFleetForm({ ...fleetForm, capacity: e.target.value })} />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Chop / Cutting Length</label>
+                    <input type="text" className="harvest-form-input" value={fleetForm.cuttingLength} onChange={(e) => setFleetForm({ ...fleetForm, cuttingLength: e.target.value })} />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Assigned Operator <span style={{ color: '#ef4444' }}>*</span></label>
+                    <input type="text" className="harvest-form-input" placeholder="Operator Name" value={fleetForm.operator} onChange={(e) => setFleetForm({ ...fleetForm, operator: e.target.value })} required />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Current Location</label>
+                    <input type="text" className="harvest-form-input" value={fleetForm.activeLocation} onChange={(e) => setFleetForm({ ...fleetForm, activeLocation: e.target.value })} />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Maintenance Status</label>
+                    <select className="harvest-form-select" value={fleetForm.maintenanceStatus} onChange={(e) => setFleetForm({ ...fleetForm, maintenanceStatus: e.target.value })}>
+                      <option value="Operating Normal">Operating Normal</option>
+                      <option value="Standby Ready">Standby Ready</option>
+                      <option value="Active Hauling">Active Hauling</option>
+                      <option value="Scheduled Service">Scheduled Service</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div className="harvest-modal-footer">
+                <button type="button" onClick={() => setIsFleetModalOpen(false)} className="harvest-btn-cancel">Cancel</button>
+                <button type="submit" className="harvest-btn-submit"><Save size={15} /><span>Register Machinery</span></button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ========================================================================= */}
+      {/* MODAL: ADD SILAGE BUNKER                                                  */}
+      {/* ========================================================================= */}
+      {isBunkerModalOpen && (
+        <div className="harvest-modal-overlay" onClick={() => setIsBunkerModalOpen(false)}>
+          <div className="harvest-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            <div className="harvest-modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <Layers size={20} color="#60a5fa" />
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '700', color: '#ffffff' }}>
+                    Add Silage Bunker / Storage Reserve
+                  </h3>
+                  <div style={{ fontSize: '11px', color: '#93c5fd', marginTop: '2px' }}>
+                    Configure anaerobic ensiling capacity, feedstock type, and storage parameters
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsBunkerModalOpen(false)}
+                className="harvest-flowchart-close"
+                style={{ color: '#ffffff', background: 'rgba(255,255,255,0.1)' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleSaveBunker} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
+              <div className="harvest-modal-body">
+                <div className="harvest-form-grid harvest-form-grid-3">
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Bunker ID</label>
+                    <input type="text" className="harvest-form-input" value={bunkerForm.id} onChange={(e) => setBunkerForm({ ...bunkerForm, id: e.target.value })} required />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Bunker / Shed Name <span style={{ color: '#ef4444' }}>*</span></label>
+                    <input type="text" className="harvest-form-input" placeholder="e.g. Reserve Silage Bunker #04" value={bunkerForm.name} onChange={(e) => setBunkerForm({ ...bunkerForm, name: e.target.value })} required />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Feedstock Type</label>
+                    <input type="text" className="harvest-form-input" value={bunkerForm.feedstockType} onChange={(e) => setBunkerForm({ ...bunkerForm, feedstockType: e.target.value })} required />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Total Capacity (MT) <span style={{ color: '#ef4444' }}>*</span></label>
+                    <input type="number" min="1" className="harvest-form-input" value={bunkerForm.capacityMT} onChange={(e) => setBunkerForm({ ...bunkerForm, capacityMT: e.target.value })} required />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Current Stock (MT)</label>
+                    <input type="number" min="0" className="harvest-form-input" value={bunkerForm.currentStockMT} onChange={(e) => setBunkerForm({ ...bunkerForm, currentStockMT: e.target.value })} />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Core Temp (°C)</label>
+                    <input type="number" step="0.1" className="harvest-form-input" value={bunkerForm.temperatureC} onChange={(e) => setBunkerForm({ ...bunkerForm, temperatureC: e.target.value })} />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Ensiling Preservation Method</label>
+                    <input type="text" className="harvest-form-input" value={bunkerForm.ensilingType} onChange={(e) => setBunkerForm({ ...bunkerForm, ensilingType: e.target.value })} />
+                  </div>
+                  <div className="harvest-form-group">
+                    <label className="harvest-form-label">Retention / Security Window</label>
+                    <input type="text" className="harvest-form-input" value={bunkerForm.retentionDays} onChange={(e) => setBunkerForm({ ...bunkerForm, retentionDays: e.target.value })} />
+                  </div>
+                </div>
+              </div>
+              <div className="harvest-modal-footer">
+                <button type="button" onClick={() => setIsBunkerModalOpen(false)} className="harvest-btn-cancel">Cancel</button>
+                <button type="submit" className="harvest-btn-submit"><Save size={15} /><span>Save Silage Bunker</span></button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
+
+  if (!screenPerm.canView) {
+    if (standalone === false) return null;
+    return (
+      <AccessDenied
+        title="Biomass Harvesting Operations"
+        message="You do not have permission to view Harvesting & Feedstock Batches. Please contact your administrator."
+        userRole={userRole}
+        onLogout={onLogout}
+      />
+    );
+  }
 
   if (standalone === false) {
     return content;
@@ -1262,7 +1664,16 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     <div className="sco-container" style={{ display: "flex", minHeight: "100vh", background: "#f8fafc" }}>
       <Sidebar userRole={userRole} onLogout={onLogout} />
       <div className="sco-main" style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0, minHeight: "100vh" }}>
-        <Header title="Biomass Harvesting Operations" onLogout={onLogout} />
+        <Header
+          title={{
+            dashboard: 'Harvesting Dashboard',
+            'harvest-cycles': 'Active Harvesting Cycles',
+            'plantation-parcels': 'Contracted Plantation Blocks',
+            'machinery-fleet': 'Forage Harvesters & Machinery Fleet',
+            'silage-bunkers': 'Silage Bunkers & Ensiling Reserve'
+          }[activeTab] || 'Biomass Harvesting Operations'}
+          onLogout={onLogout}
+        />
         <div style={{ flex: 1, width: "100%", overflowY: "auto" }}>
           {content}
         </div>

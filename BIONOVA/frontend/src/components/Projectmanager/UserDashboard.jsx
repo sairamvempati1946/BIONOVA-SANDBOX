@@ -61,6 +61,8 @@ import {
 import Sidebar from "../Sidebar.jsx";
 import Header from "../Header.jsx";
 import AlertModal from "../AlertModal";
+import AccessDenied from "../Common/AccessDenied.jsx";
+import { getScreenPermission } from "../../utils/permissions";
 import "../../styles/userDashboard.css";
 
 // ============================================================
@@ -865,6 +867,18 @@ const UserDashboard = ({ userRole, onLogout }) => {
   // ============================================================
   // 7.4: Loading & Error States
   // ============================================================
+
+  const screenPerm = getScreenPermission("USER_DASHBOARD");
+  if (!screenPerm.canView) {
+    return (
+      <AccessDenied
+        title="User Dashboard"
+        message="You do not have permission to view the User Dashboard. Please contact your administrator."
+        userRole={userRoleState}
+        onLogout={onLogout}
+      />
+    );
+  }
 
   if (loading) {
     return (

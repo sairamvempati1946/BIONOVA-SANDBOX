@@ -22,6 +22,7 @@ import {
   Save
 } from "lucide-react";
 import { getPipelineProjects, savePipelineProject, deletePipelineProject } from "./executiveApi";
+import TableActionMenu from "../../TableActionMenu.jsx";
 
 const INITIAL_PROJECTS = [];
 
@@ -703,29 +704,13 @@ const ExpansionPipeline = () => {
                           </span>
                         </td>
                         <td style={{ textAlign: "right" }}>
-                          <div style={{ display: "flex", justifyContent: "flex-end", gap: "6px" }}>
-                            <button
-                              onClick={() => setViewProject(p)}
-                              title="View Details"
-                              style={{ border: "none", background: "#f1f5f9", borderRadius: "6px", padding: "6px", cursor: "pointer", color: "#1677ff" }}
-                            >
-                              <Eye size={15} />
-                            </button>
-                            <button
-                              onClick={() => handleOpenModal(p)}
-                              title="Edit Project"
-                              style={{ border: "none", background: "#f1f5f9", borderRadius: "6px", padding: "6px", cursor: "pointer", color: "#059669" }}
-                            >
-                              <Edit2 size={15} />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(p.id)}
-                              title="Delete Project"
-                              style={{ border: "none", background: "#f1f5f9", borderRadius: "6px", padding: "6px", cursor: "pointer", color: "#dc2626" }}
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </div>
+                          <TableActionMenu
+                            actions={[
+                              { label: "View Details", icon: Eye, color: "#1677ff", onClick: () => setViewProject(p) },
+                              { label: "Edit Project", icon: Edit2, color: "#059669", onClick: () => handleOpenModal(p) },
+                              { label: "Delete Project", icon: Trash2, danger: true, onClick: () => handleDelete(p.id) }
+                            ]}
+                          />
                         </td>
                       </tr>
                     ))

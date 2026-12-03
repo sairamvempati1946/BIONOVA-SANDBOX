@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { getPipingSpares, savePipingSpare, deletePipingSpare } from "./inventoryApi";
 import SkuPreviewCard from "./SkuPreviewCard";
+import TableActionMenu from "../../TableActionMenu.jsx";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 import {
   DEFAULT_MASTER_DATA,
   getSkuMasterDataSync,
@@ -36,76 +38,8 @@ import {
 
 const STORAGE_KEY = "bionova_piping_instrumentation_v1";
 
-const INITIAL_PID_SPARES = [
-  {
-    id: 1,
-    tagNo: "PID-FA-01",
-    name: "Deflagration Flame Arrestor & Thermal Sensor",
-    category: "Flame Arrestors & PRVs",
-    material: "SS 316L Flame Element / WCB Body",
-    sizeRating: "DN100 (4-Inch) ANSI 150# RF",
-    endConnection: "Flanged ANSI 150#",
-    operatingTemp: "-20°C to +150°C",
-    currentStock: 4,
-    reorderThreshold: 2,
-    uom: "Units",
-    location: "Safety Instrumentation Bay",
-    unitCost: 145000,
-    supplier: "Elmac Technologies Ltd",
-    pidLineRef: "P&ID-BG-L01-100",
-    notes: "Explosion-proof safety critical barrier on main biogas digester outlet line."
-  },
-  {
-    id: 2,
-    tagNo: "PID-PV-02",
-    name: "Pneumatic Emergency Shutdown (ESD) Ball Valve",
-    category: "Pneumatic Valves",
-    material: "Forged Steel A105 / SS316 Ball",
-    sizeRating: "DN80 (3-Inch) ANSI 300# RF",
-    endConnection: "Flanged ANSI 300#",
-    operatingTemp: "-29°C to +180°C",
-    currentStock: 6,
-    reorderThreshold: 2,
-    uom: "Units",
-    location: "Valves & Actuators Store",
-    unitCost: 68000,
-    supplier: "L&T Valves Limited",
-    pidLineRef: "P&ID-BG-L03-080",
-    notes: "Spring return fail-close ESD valve integrated into SCADA safety trip."
-  },
-  {
-    id: 3,
-    tagNo: "PID-FM-03",
-    name: "Coriolis Mass Flow Meter (High Accuracy)",
-    category: "Flow & Pressure Instruments",
-    material: "Hastelloy C-22 Measuring Tubes",
-    sizeRating: "DN50 (2-Inch) Class 300",
-    endConnection: "Flanged ANSI 300#",
-    operatingTemp: "-50°C to +200°C",
-    currentStock: 3,
-    reorderThreshold: 1,
-    uom: "Units",
-    location: "Instrument Calibration Room",
-    unitCost: 320000,
-    supplier: "Endress+Hauser India Pvt Ltd",
-    pidLineRef: "P&ID-CBG-DISP-050",
-    notes: "Fiscal custody transfer certified mass flow meter for CBG dispenser."
-  }
-];
-
 const PipingInstrumentation = ({ screenPerm }) => {
-  const [spares, setSpares] = useState(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-      return INITIAL_PID_SPARES;
-    } catch (e) {
-      return INITIAL_PID_SPARES;
-    }
-  });
+  const [spares, setSpares] = useState([]);
 
   useEffect(() => {
     getPipingSpares().then(res => {
@@ -136,12 +70,12 @@ const PipingInstrumentation = ({ screenPerm }) => {
     connection: "THD",
     name: "",
     category: "Pipes & Tubing",
-    material: "Carbon Steel ASTM A106 Gr. B",
-    sizeRating: "DN50 (2-Inch) ANSI 150# RF",
-    endConnection: "Flanged ANSI 150# RF",
-    operatingTemp: "-20°C to +120°C",
-    currentStock: 0,
-    reorderThreshold: 0,
+    material: "",
+    sizeRating: "",
+    endConnection: "",
+    operatingTemp: "",
+    currentStock: "",
+    reorderThreshold: "",
     uom: "Units",
     location: "",
     unitCost: 0,
@@ -198,13 +132,19 @@ const PipingInstrumentation = ({ screenPerm }) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(spares));
   }, [spares]);
 
-  // KPIs
-  const totalValuation = spares.reduce((acc, it) => acc + ((Number(it.currentStock || it.stockQty || 0)) * (Number(it.unitCost || 0))), 0);
-  const lowStockCount = spares.filter(it => (Number(it.currentStock || it.stockQty || 0)) <= (Number(it.reorderThreshold || it.reorderPoint || 0))).length;
-  const safetyCriticalCount = spares.filter(it => (it.category || it.valveType) === "Flame Arrestors & PRVs" || (it.category || it.valveType) === "Pneumatic Valves").length;
+  const plantScope = getUserPlantScope();
+
+  // Scoped Spares & KPIs
+  const scopedSpares = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(spares, (s) => s.plantLocation || s.plant_location)
+    : spares;
+
+  const totalValuation = scopedSpares.reduce((acc, it) => acc + ((Number(it.currentStock || it.stockQty || 0)) * (Number(it.unitCost || 0))), 0);
+  const lowStockCount = scopedSpares.filter(it => (Number(it.currentStock || it.stockQty || 0)) <= (Number(it.reorderThreshold || it.reorderPoint || 0))).length;
+  const safetyCriticalCount = scopedSpares.filter(it => (it.category || it.valveType) === "Flame Arrestors & PRVs" || (it.category || it.valveType) === "Pneumatic Valves").length;
 
   // Filter
-  const filteredSpares = spares.filter(item => {
+  const filteredSpares = scopedSpares.filter(item => {
     const s = (searchTerm || "").toLowerCase();
     const tag = item.tagNo || item.sku || "";
     const name = item.name || item.componentName || "";
@@ -232,25 +172,25 @@ const PipingInstrumentation = ({ screenPerm }) => {
     setNextSerial(freshSerial);
     setModalMode("add");
     const initialSpecs = {
-      pipingType: "ELB",
-      pipingMaterial: "CS",
-      pipingSize: "050",
-      pressureClass: "150"
+      pipingType: "",
+      pipingMaterial: "",
+      pipingSize: "",
+      pressureClass: ""
     };
     const preview = generateLiveSkuPreview("PIPING", initialSpecs, freshSerial);
     setFormData({
       tagNo: preview.sku,
       sku: preview.sku,
       itemCategory: "PIPING",
-      pipingType: "ELB",
-      pipingMaterial: "CS",
-      pipingSize: "050",
-      pressureClass: "150",
-      instrumentType: "PRS",
-      range: "010BAR",
-      connection: "THD",
+      pipingType: "",
+      pipingMaterial: "",
+      pipingSize: "",
+      pressureClass: "",
+      instrumentType: "",
+      range: "",
+      connection: "",
       name: "",
-      category: "Pipes & Tubing",
+      category: "",
       material: "",
       sizeRating: "",
       endConnection: "",
@@ -259,6 +199,7 @@ const PipingInstrumentation = ({ screenPerm }) => {
       reorderThreshold: "",
       uom: "Units",
       location: "",
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       unitCost: "",
       supplier: "",
       pidLineRef: "",
@@ -613,10 +554,12 @@ const PipingInstrumentation = ({ screenPerm }) => {
                         Piping Type [TYPE] *
                       </label>
                       <select
-                        value={formData.pipingType || "ELB"}
+                        required
+                        value={formData.pipingType || ""}
                         onChange={(e) => updateSpecAndSku("pipingType", e.target.value)}
                         style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                       >
+                        <option value="">-- Select Piping Type --</option>
                         {(masterData.PIPING?.TYPE || DEFAULT_MASTER_DATA.PIPING.TYPE).map(t => (
                           <option key={t.code} value={t.code}>{t.label}</option>
                         ))}
@@ -628,10 +571,12 @@ const PipingInstrumentation = ({ screenPerm }) => {
                         Material Grade [MATERIAL] *
                       </label>
                       <select
-                        value={formData.pipingMaterial || "CS"}
+                        required
+                        value={formData.pipingMaterial || ""}
                         onChange={(e) => updateSpecAndSku("pipingMaterial", e.target.value)}
                         style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                       >
+                        <option value="">-- Select Material Grade --</option>
                         {(masterData.PIPING?.MATERIAL || DEFAULT_MASTER_DATA.PIPING.MATERIAL).map(m => (
                           <option key={m.code} value={m.code}>{m.label}</option>
                         ))}
@@ -643,10 +588,12 @@ const PipingInstrumentation = ({ screenPerm }) => {
                         Nominal Pipe Size (NPS) [SIZE] *
                       </label>
                       <select
-                        value={formData.pipingSize || "050"}
+                        required
+                        value={formData.pipingSize || ""}
                         onChange={(e) => updateSpecAndSku("pipingSize", e.target.value)}
                         style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                       >
+                        <option value="">-- Select Pipe Size --</option>
                         {(masterData.PIPING?.SIZE || DEFAULT_MASTER_DATA.PIPING.SIZE).map(s => (
                           <option key={s.code} value={s.code}>{s.label}</option>
                         ))}
@@ -658,10 +605,12 @@ const PipingInstrumentation = ({ screenPerm }) => {
                         Pressure Rating Class [PRESSURE_CLASS] *
                       </label>
                       <select
-                        value={formData.pressureClass || "150"}
+                        required
+                        value={formData.pressureClass || ""}
                         onChange={(e) => updateSpecAndSku("pressureClass", e.target.value)}
                         style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                       >
+                        <option value="">-- Select Pressure Class --</option>
                         {(masterData.PIPING?.PRESSURE_CLASS || DEFAULT_MASTER_DATA.PIPING.PRESSURE_CLASS).map(p => (
                           <option key={p.code} value={p.code}>{p.label}</option>
                         ))}
@@ -675,10 +624,12 @@ const PipingInstrumentation = ({ screenPerm }) => {
                         Instrument Sensor Type [TYPE] *
                       </label>
                       <select
-                        value={formData.instrumentType || "PRS"}
+                        required
+                        value={formData.instrumentType || ""}
                         onChange={(e) => updateSpecAndSku("instrumentType", e.target.value)}
                         style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                       >
+                        <option value="">-- Select Sensor Type --</option>
                         {(masterData.INSTRUMENTATION?.TYPE || DEFAULT_MASTER_DATA.INSTRUMENTATION.TYPE).map(t => (
                           <option key={t.code} value={t.code}>{t.label}</option>
                         ))}
@@ -690,10 +641,12 @@ const PipingInstrumentation = ({ screenPerm }) => {
                         Measurement Range [RANGE] *
                       </label>
                       <select
-                        value={formData.range || "010BAR"}
+                        required
+                        value={formData.range || ""}
                         onChange={(e) => updateSpecAndSku("range", e.target.value)}
                         style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                       >
+                        <option value="">-- Select Measurement Range --</option>
                         {(masterData.INSTRUMENTATION?.RANGE || DEFAULT_MASTER_DATA.INSTRUMENTATION.RANGE).map(r => (
                           <option key={r.code} value={r.code}>{r.label}</option>
                         ))}
@@ -705,10 +658,12 @@ const PipingInstrumentation = ({ screenPerm }) => {
                         Process Connection [CONNECTION] *
                       </label>
                       <select
-                        value={formData.connection || "THD"}
+                        required
+                        value={formData.connection || ""}
                         onChange={(e) => updateSpecAndSku("connection", e.target.value)}
                         style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                       >
+                        <option value="">-- Select Connection --</option>
                         {(masterData.INSTRUMENTATION?.CONNECTION || DEFAULT_MASTER_DATA.INSTRUMENTATION.CONNECTION).map(c => (
                           <option key={c.code} value={c.code}>{c.label}</option>
                         ))}
@@ -722,10 +677,12 @@ const PipingInstrumentation = ({ screenPerm }) => {
                     Category *
                   </label>
                   <select
-                    value={formData.category}
+                    required
+                    value={formData.category || ""}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Category --</option>
                     <option value="Pipes & Tubing">Pipes & Tubing</option>
                     <option value="Manual Valves">Manual Valves (Ball / Butterfly)</option>
                     <option value="Pneumatic Valves">Pneumatic Actuated Valves</option>
@@ -1124,34 +1081,29 @@ const PipingInstrumentation = ({ screenPerm }) => {
                         <div style={{ fontSize: "12px", fontWeight: "600", color: "#1e293b" }}>{item.pidLineRef}</div>
                         <div style={{ fontSize: "11px", color: "#64748b" }}>Loc: {item.location}</div>
                       </td>
-                      <td>
-                        <div className="inv-table-actions">
-                          <button
-                            className="inv-icon-btn"
-                            title="View Engineering Datasheet"
-                            onClick={() => handleOpenDetail(item)}
-                          >
-                            <Eye size={15} />
-                          </button>
-                          {screenPerm.canEdit && (
-                            <button
-                              className="inv-icon-btn"
-                              title="Edit Item"
-                              onClick={() => handleOpenEdit(item)}
-                            >
-                              <Edit2 size={15} />
-                            </button>
-                          )}
-                          {screenPerm.canDelete && (
-                            <button
-                              className="inv-icon-btn danger"
-                              title="Delete Item"
-                              onClick={() => handleDelete(item.id)}
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          )}
-                        </div>
+                      <td style={{ textAlign: "center" }}>
+                        <TableActionMenu
+                          actions={[
+                            {
+                              label: "View Datasheet",
+                              icon: Eye,
+                              onClick: () => handleOpenDetail(item)
+                            },
+                            {
+                              label: "Edit Spare",
+                              icon: Edit2,
+                              hidden: !screenPerm.canEdit,
+                              onClick: () => handleOpenEdit(item)
+                            },
+                            {
+                              label: "Delete Spare",
+                              icon: Trash2,
+                              danger: true,
+                              hidden: !screenPerm.canDelete,
+                              onClick: () => handleDelete(item.id)
+                            }
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

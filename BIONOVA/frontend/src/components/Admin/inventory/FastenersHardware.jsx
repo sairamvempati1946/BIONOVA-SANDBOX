@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import { getFasteners, saveFastener, deleteFastener } from "./inventoryApi";
 import SkuPreviewCard from "./SkuPreviewCard";
+import TableActionMenu from "../../TableActionMenu.jsx";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 import {
   DEFAULT_MASTER_DATA,
   getSkuMasterDataSync,
@@ -36,91 +38,8 @@ import {
 
 const STORAGE_KEY = "bionova_fasteners_hardware_v1";
 
-const INITIAL_FASTENERS = [
-  {
-    id: 1,
-    sku: "FST-BOLT-109-01",
-    name: "M20 x 80mm High-Tensile Flange Hex Bolts",
-    category: "High-Tensile Bolts",
-    grade: "Grade 10.9",
-    threadSpec: "M20 x 2.5mm Pitch",
-    coating: "PTFE / Teflon Coated",
-    batchNo: "BAT-2026-FST09",
-    heatNo: "HT-77210",
-    mtcCertNo: "MTC-EN10204-8841",
-    mtcFileName: "MTC_M20_Grade10.9_Cert.pdf",
-    tensileStrength: "1040 MPa",
-    yieldStrength: "940 MPa",
-    application: "Digester Gas Dome High-Pressure Flanges",
-    location: "Rack B-04 / Bin 12",
-    currentStock: 1250,
-    reorderThreshold: 300,
-    uom: "Nos",
-    unitCost: 85,
-    supplier: "Sundram Fasteners Ltd",
-    notes: "Corrosion resistant PTFE coating for aggressive H2S environments."
-  },
-  {
-    id: 2,
-    sku: "FST-STUD-B7-02",
-    name: "ASTM A193 Grade B7 Continuous Thread Stud Bolts",
-    category: "Stud Bolts",
-    grade: "ASTM A193 B7",
-    threadSpec: "M24 x 3.0mm Pitch (Length 180mm)",
-    coating: "Hot-Dip Galvanized",
-    batchNo: "BAT-2026-STB12",
-    heatNo: "HT-91045",
-    mtcCertNo: "MTC-EN10204-9122",
-    mtcFileName: "MTC_A193_B7_Studs.pdf",
-    tensileStrength: "860 MPa",
-    yieldStrength: "720 MPa",
-    application: "Biogas Compressor Skid Anchor Tie-Downs",
-    location: "Rack A-02 / Bin 05",
-    currentStock: 480,
-    reorderThreshold: 150,
-    uom: "Nos",
-    unitCost: 210,
-    supplier: "Unbrako Fasteners India",
-    notes: "High strength alloy steel for elevated temperature & pressure service."
-  },
-  {
-    id: 3,
-    sku: "FST-WSH-316-03",
-    name: "SS 316 Acid-Resistant Heavy Plain Washers",
-    category: "Industrial Washers",
-    grade: "SS 316",
-    threadSpec: "M20 ID / 37mm OD (3mm Thick)",
-    coating: "Passivated / Pickled",
-    batchNo: "BAT-2026-WSH03",
-    heatNo: "HT-33918",
-    mtcCertNo: "MTC-EN10204-3319",
-    mtcFileName: "MTC_SS316_Washers.pdf",
-    tensileStrength: "620 MPa",
-    yieldStrength: "290 MPa",
-    application: "Slurry Pipeline & Acid Dosing Pump Assemblies",
-    location: "Rack C-01 / Bin 22",
-    currentStock: 3500,
-    reorderThreshold: 800,
-    uom: "Nos",
-    unitCost: 18,
-    supplier: "Viraj Profiles Ltd",
-    notes: "Austenitic stainless steel with molybdenum for high corrosion resistance."
-  }
-];
-
 const FastenersHardware = ({ screenPerm }) => {
-  const [fasteners, setFasteners] = useState(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-      return INITIAL_FASTENERS;
-    } catch (e) {
-      return INITIAL_FASTENERS;
-    }
-  });
+  const [fasteners, setFasteners] = useState([]);
 
   useEffect(() => {
     getFasteners().then(res => {
@@ -148,9 +67,9 @@ const FastenersHardware = ({ screenPerm }) => {
     fastenerGrade: "G8",
     name: "",
     category: "High-Tensile Bolts",
-    grade: "Grade 10.9",
+    grade: "",
     threadSpec: "",
-    coating: "Hot-Dip Galvanized",
+    coating: "",
     batchNo: "",
     heatNo: "",
     mtcCertNo: "",
@@ -200,14 +119,20 @@ const FastenersHardware = ({ screenPerm }) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(fasteners));
   }, [fasteners]);
 
-  // KPIs
-  const totalStockCount = fasteners.reduce((acc, it) => acc + (Number(it.currentStock || it.inStock || 0)), 0);
-  const totalValuation = fasteners.reduce((acc, it) => acc + ((Number(it.currentStock || it.inStock || 0)) * (Number(it.unitCost || 0))), 0);
-  const lowStockCount = fasteners.filter(it => (Number(it.currentStock || it.inStock || 0)) <= (Number(it.reorderThreshold || it.reorderLevel || 0))).length;
-  const mtcVerifiedCount = fasteners.filter(it => it.mtcCertNo || it.standardCert).length;
+  const plantScope = getUserPlantScope();
+
+  // Scoped Fasteners & KPIs
+  const scopedFasteners = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(fasteners, (f) => f.plantLocation || f.plant_location)
+    : fasteners;
+
+  const totalStockCount = scopedFasteners.reduce((acc, it) => acc + (Number(it.currentStock || it.inStock || 0)), 0);
+  const totalValuation = scopedFasteners.reduce((acc, it) => acc + ((Number(it.currentStock || it.inStock || 0)) * (Number(it.unitCost || 0))), 0);
+  const lowStockCount = scopedFasteners.filter(it => (Number(it.currentStock || it.inStock || 0)) <= (Number(it.reorderThreshold || it.reorderLevel || 0))).length;
+  const mtcVerifiedCount = scopedFasteners.filter(it => it.mtcCertNo || it.standardCert).length;
 
   // Filter
-  const filteredFasteners = fasteners.filter(item => {
+  const filteredFasteners = scopedFasteners.filter(item => {
     const s = (searchTerm || "").toLowerCase();
     const sku = item.sku || item.itemCode || "";
     const name = item.name || item.description || "";
@@ -235,22 +160,22 @@ const FastenersHardware = ({ screenPerm }) => {
     setNextSerial(freshSerial);
     setModalMode("add");
     const initialSpecs = {
-      fastenerType: "BLT",
-      material: "SS304",
-      diameter: "M12",
-      length: "050",
-      fastenerGrade: "G8"
+      fastenerType: "",
+      material: "",
+      diameter: "",
+      length: "",
+      fastenerGrade: ""
     };
     const preview = generateLiveSkuPreview("FASTENERS", initialSpecs, freshSerial);
     setFormData({
       sku: preview.sku,
-      fastenerType: "BLT",
-      material: "SS304",
-      diameter: "M12",
-      length: "050",
-      fastenerGrade: "G8",
+      fastenerType: "",
+      material: "",
+      diameter: "",
+      length: "",
+      fastenerGrade: "",
       name: "",
-      category: "High-Tensile Bolts",
+      category: "",
       grade: "",
       threadSpec: "",
       coating: "Passivated / Natural Finish",
@@ -264,6 +189,7 @@ const FastenersHardware = ({ screenPerm }) => {
       reorderThreshold: "",
       uom: "Nos",
       location: "",
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       unitCost: "",
       supplier: "",
       application: ""
@@ -554,10 +480,12 @@ const FastenersHardware = ({ screenPerm }) => {
                     Fastener Type [TYPE] *
                   </label>
                   <select
-                    value={formData.fastenerType || "BLT"}
+                    required
+                    value={formData.fastenerType || ""}
                     onChange={(e) => updateSpecAndSku("fastenerType", e.target.value)}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Fastener Type --</option>
                     {(masterData.FASTENERS?.TYPE || DEFAULT_MASTER_DATA.FASTENERS.TYPE).map(t => (
                       <option key={t.code} value={t.code}>{t.label}</option>
                     ))}
@@ -569,10 +497,12 @@ const FastenersHardware = ({ screenPerm }) => {
                     Material Metallurgy [MATERIAL] *
                   </label>
                   <select
-                    value={formData.material || "SS304"}
+                    required
+                    value={formData.material || ""}
                     onChange={(e) => updateSpecAndSku("material", e.target.value)}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Material --</option>
                     {(masterData.FASTENERS?.MATERIAL || DEFAULT_MASTER_DATA.FASTENERS.MATERIAL).map(m => (
                       <option key={m.code} value={m.code}>{m.label}</option>
                     ))}
@@ -584,10 +514,12 @@ const FastenersHardware = ({ screenPerm }) => {
                     Thread Diameter [DIAMETER] *
                   </label>
                   <select
-                    value={formData.diameter || "M12"}
+                    required
+                    value={formData.diameter || ""}
                     onChange={(e) => updateSpecAndSku("diameter", e.target.value)}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Diameter --</option>
                     {(masterData.FASTENERS?.DIAMETER || DEFAULT_MASTER_DATA.FASTENERS.DIAMETER).map(d => (
                       <option key={d.code} value={d.code}>{d.label}</option>
                     ))}
@@ -600,7 +532,7 @@ const FastenersHardware = ({ screenPerm }) => {
                   </label>
                   <select
                     disabled={formData.fastenerType === "NUT" || formData.fastenerType === "WSH"}
-                    value={formData.fastenerType === "NUT" || formData.fastenerType === "WSH" ? "000" : (formData.length || "050")}
+                    value={formData.fastenerType === "NUT" || formData.fastenerType === "WSH" ? "000" : (formData.length || "")}
                     onChange={(e) => updateSpecAndSku("length", e.target.value)}
                     style={{
                       width: "100%",
@@ -612,6 +544,7 @@ const FastenersHardware = ({ screenPerm }) => {
                       boxSizing: "border-box"
                     }}
                   >
+                    <option value="">-- Select Length --</option>
                     {(masterData.FASTENERS?.LENGTH || DEFAULT_MASTER_DATA.FASTENERS.LENGTH).map(l => (
                       <option key={l.code} value={l.code}>{l.label}</option>
                     ))}
@@ -623,10 +556,12 @@ const FastenersHardware = ({ screenPerm }) => {
                     Property Class / Grade [GRADE] *
                   </label>
                   <select
-                    value={formData.fastenerGrade || "G8"}
+                    required
+                    value={formData.fastenerGrade || ""}
                     onChange={(e) => updateSpecAndSku("fastenerGrade", e.target.value)}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Grade --</option>
                     {(masterData.FASTENERS?.GRADE || DEFAULT_MASTER_DATA.FASTENERS.GRADE).map(g => (
                       <option key={g.code} value={g.code}>{g.label}</option>
                     ))}
@@ -638,10 +573,12 @@ const FastenersHardware = ({ screenPerm }) => {
                     Category *
                   </label>
                   <select
-                    value={formData.category}
+                    required
+                    value={formData.category || ""}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Category --</option>
                     <option value="High-Tensile Bolts">High-Tensile Bolts (8.8, 10.9, 12.9)</option>
                     <option value="Stainless Steel Fasteners">Stainless Steel Fasteners (SS 304 / 316)</option>
                     <option value="Anchors & Hardware">Anchors & Foundation Bolts</option>
@@ -1055,34 +992,30 @@ const FastenersHardware = ({ screenPerm }) => {
                       <td>
                         <span style={{ fontSize: "12px", color: "#475569" }}>{item.location}</span>
                       </td>
-                      <td>
-                        <div className="inv-table-actions">
-                          <button
-                            className="inv-icon-btn"
-                            title="View MTC Certificate"
-                            onClick={() => handleOpenMtc(item)}
-                          >
-                            <FileCheck size={15} color="#2563eb" />
-                          </button>
-                          {screenPerm.canEdit && (
-                            <button
-                              className="inv-icon-btn"
-                              title="Edit Fastener"
-                              onClick={() => handleOpenEdit(item)}
-                            >
-                              <Edit2 size={15} />
-                            </button>
-                          )}
-                          {screenPerm.canDelete && (
-                            <button
-                              className="inv-icon-btn danger"
-                              title="Delete Fastener"
-                              onClick={() => handleDelete(item.id)}
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          )}
-                        </div>
+                      <td style={{ textAlign: "center" }}>
+                        <TableActionMenu
+                          actions={[
+                            {
+                              label: "View MTC Certificate",
+                              icon: FileCheck,
+                              color: "#2563eb",
+                              onClick: () => handleOpenMtc(item)
+                            },
+                            {
+                              label: "Edit Fastener",
+                              icon: Edit2,
+                              hidden: !screenPerm.canEdit,
+                              onClick: () => handleOpenEdit(item)
+                            },
+                            {
+                              label: "Delete Fastener",
+                              icon: Trash2,
+                              danger: true,
+                              hidden: !screenPerm.canDelete,
+                              onClick: () => handleDelete(item.id)
+                            }
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

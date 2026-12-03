@@ -1,5 +1,6 @@
 package com.bionova.entity.inventory;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
@@ -17,6 +18,7 @@ public class InventoryFastener {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @JsonAlias("item_code")
     @Column(name = "item_code", length = 100)
     private String itemCode;
 
@@ -47,6 +49,7 @@ public class InventoryFastener {
     @Column(name = "size", length = 50)
     private String size;
 
+    @JsonAlias("in_stock")
     @Column(name = "in_stock")
     private Integer inStock;
 
@@ -59,6 +62,7 @@ public class InventoryFastener {
         return this.inStock;
     }
 
+    @JsonAlias("reorder_level")
     @Column(name = "reorder_level")
     private Integer reorderLevel;
 
@@ -74,12 +78,14 @@ public class InventoryFastener {
     @Column(name = "uom", length = 20)
     private String uom;
 
+    @JsonAlias("bin_location")
     @Column(name = "bin_location", length = 50)
     private String binLocation;
 
     @Column(name = "supplier", length = 100)
     private String supplier;
 
+    @JsonAlias("standard_cert")
     @Column(name = "standard_cert", length = 100)
     private String standardCert;
 
@@ -150,5 +156,19 @@ public class InventoryFastener {
     @JsonProperty("application")
     public String getApplication() {
         return this.application != null ? this.application : "";
+    }
+
+    @JsonAlias("plant_location")
+    @Column(name = "plant_location", length = 100)
+    private String plantLocation;
+
+    @JsonProperty("plantLocation")
+    public void setPlantLocation(String plantLocation) {
+        this.plantLocation = plantLocation;
+    }
+
+    @JsonProperty("plantLocation")
+    public String getPlantLocation() {
+        return this.plantLocation;
     }
 }

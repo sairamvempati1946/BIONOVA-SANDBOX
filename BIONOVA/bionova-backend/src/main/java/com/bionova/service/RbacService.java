@@ -9,6 +9,8 @@ import com.bionova.entity.*;
 import com.bionova.repository.*;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.CacheEvict;
@@ -36,6 +38,11 @@ public class RbacService {
     private DesignationRepository designationRepository;
 
 
+    @EventListener(ApplicationReadyEvent.class)
+    public void ensureScreensOnStartup() {
+        ensureOperationalScreens();
+    }
+
     public List<ScreenMaster> getAllScreens() {
         ensureOperationalScreens();
         return screenMasterRepository.findAll();
@@ -43,17 +50,60 @@ public class RbacService {
 
     private void ensureOperationalScreens() {
         try {
+            // Company Master
+            ensureScreen("ADMIN_DASHBOARD", "Admin Dashboard", "Company Master");
+            ensureScreen("COMPANY_CREATION", "Company Creation", "Company Master");
+            ensureScreen("PLANT_CREATION", "Plant Creation", "Company Master");
+            ensureScreen("LAND_CREATION", "Land Creation", "Company Master");
+            ensureScreenWithAliases(Arrays.asList("DEPARTMENT_CREATION", "DEPT_CREATION"), "DEPARTMENT_CREATION", "Department Creation", "Company Master");
+            ensureScreenWithAliases(Arrays.asList("DEPARTMENT_MAPPING", "DEPT_MAPPING"), "DEPARTMENT_MAPPING", "Department Mapping", "Company Master");
+            ensureScreen("DESIGNATION_CREATION", "Designation Creation", "Company Master");
+            ensureScreen("EMPLOYEE_CREATION", "Employee Creation", "Company Master");
+
+            // Project
+            ensureScreen("PROJECT_DASHBOARD", "Project Dashboard", "Project");
+            ensureScreen("PROJECT_CREATION", "Project Creation", "Project");
+            ensureScreen("MILESTONE_CREATION", "Milestone & Task Creation", "Project");
+            ensureScreen("TASK_BOARD", "Task Board", "Project");
+            ensureScreenWithAliases(Arrays.asList("ALL_PROJECT_GANTT_CHART", "GANTT_CHART", "ALL_PROJECT_GANTT"), "ALL_PROJECT_GANTT_CHART", "All Project Gantt Chart", "Project");
+            ensureScreenWithAliases(Arrays.asList("LIVE_PROJECT_LIST", "PROJECT_LIST"), "LIVE_PROJECT_LIST", "Project List", "Project");
+            ensureScreen("INDIVIDUAL_TASK", "Individual Task", "Project");
+
+            // User
+            ensureScreen("USER_DASHBOARD", "User Dashboard", "User");
+            ensureScreen("MY_TASK", "My Task", "User");
+            ensureScreenWithAliases(Arrays.asList("MY_PROJECTS", "MY_PROJECT"), "MY_PROJECTS", "My Projects", "User");
+            ensureScreen("CALENDAR", "Calendar", "User");
+            ensureScreen("USER_TASK_BOARD", "User Task Board", "User");
+
+            // Access Control & Other Settings
+            ensureScreen("PUBLIC_HOLIDAYS", "Public Holidays", "Other Settings");
+            ensureScreen("ASSIGN_ACCESS", "Assign Access", "Access Control");
+            ensureScreen("PROJECT_ACCESS", "Project Access", "Access Control");
+            ensureScreen("PROFILE", "Profile", "Other Settings");
+
+            // Operations, Supply Chain, Inventory, Vendors & Executive
             ensureScreen("PROCUREMENT_MANAGEMENT", "Procurement & PO Management", "Supply Chain & Operations");
             ensureScreen("ASSET_MAINTENANCE", "Equipment & Asset Maintenance (CMMS)", "Supply Chain & Operations");
             ensureScreen("FLEET_DISPATCH", "Fleet & Dispatch Logistics", "Supply Chain & Operations");
             ensureScreen("INVENTORY_MANAGEMENT", "Inventory Management", "Operations");
+            ensureScreen("VENDOR_MANAGEMENT", "Vendor Management", "Operations");
             ensureScreen("VISITOR_MANAGEMENT", "Visitor Management", "Operations");
             ensureScreen("EXECUTIVE_MODULE", "Executive Overview", "Executive");
-            ensureScreen("HARVESTING_MODULE", "Harvesting & Feedstock Batches", "Operations");
-            ensureScreen("DPR_MANAGEMENT", "Daily Progress Report (DPR)", "Operations");
+            ensureScreenWithAliases(Arrays.asList("HARVESTING_MODULE", "HARVESTING_MANAGEMENT", "HARVESTING"), "HARVESTING_MODULE", "Harvesting & Feedstock Batches", "Operations");
+            ensureScreenWithAliases(Arrays.asList("DPR_MANAGEMENT", "DPR", "DAILY_PROGRESS_REPORT"), "DPR_MANAGEMENT", "Daily Progress Report (DPR)", "Operations");
         } catch (Exception e) {
             // Silently continue if DB temporarily read-only
         }
+    }
+
+    private void ensureScreenWithAliases(List<String> aliases, String canonicalCode, String name, String group) {
+        for (String alias : aliases) {
+            if (screenMasterRepository.findByScreenCode(alias).isPresent()) {
+                return;
+            }
+        }
+        ensureScreen(canonicalCode, name, group);
     }
 
     private void ensureScreen(String code, String name, String group) {
@@ -436,6 +486,9 @@ public class RbacService {
         if (lowerRole.contains("inventory") && allowed.stream().anyMatch(p -> "INVENTORY_MANAGEMENT".equalsIgnoreCase(p.getScreenCode()))) {
             return "/inventory";
         }
+        if (lowerRole.contains("vendor") && allowed.stream().anyMatch(p -> "VENDOR_MANAGEMENT".equalsIgnoreCase(p.getScreenCode()))) {
+            return "/vendor-management";
+        }
         if (lowerRole.contains("visitor") && allowed.stream().anyMatch(p -> "VISITOR_MANAGEMENT".equalsIgnoreCase(p.getScreenCode()))) {
             return "/visitor-management";
         }
@@ -466,6 +519,9 @@ public class RbacService {
         if (!hasUserDash && !hasPmDash) {
             if (allowed.stream().anyMatch(p -> "INVENTORY_MANAGEMENT".equalsIgnoreCase(p.getScreenCode()))) {
                 return "/inventory";
+            }
+            if (allowed.stream().anyMatch(p -> "VENDOR_MANAGEMENT".equalsIgnoreCase(p.getScreenCode()))) {
+                return "/vendor-management";
             }
             if (allowed.stream().anyMatch(p -> "VISITOR_MANAGEMENT".equalsIgnoreCase(p.getScreenCode()))) {
                 return "/visitor-management";
@@ -523,6 +579,7 @@ public class RbacService {
         if ("/pm-dashboard".equals(route)) return "PROJECT_DASHBOARD";
         if ("/user-dashboard".equals(route)) return "USER_DASHBOARD";
         if ("/inventory".equals(route)) return "INVENTORY_MANAGEMENT";
+        if ("/vendor-management".equals(route)) return "VENDOR_MANAGEMENT";
         if ("/visitor-management".equals(route)) return "VISITOR_MANAGEMENT";
         if ("/executive".equals(route)) return "EXECUTIVE_MODULE";
         if ("/procurement".equals(route)) return "PROCUREMENT_MANAGEMENT";
@@ -540,18 +597,24 @@ public class RbacService {
             case "COMPANY_CREATION": return "/company-creation";
             case "PLANT_CREATION": return "/plant-creation";
             case "LAND_CREATION": return "/agriland-allocation";
+            case "DEPT_CREATION":
             case "DEPARTMENT_CREATION": return "/department-creation";
+            case "DEPT_MAPPING":
             case "DEPARTMENT_MAPPING": return "/department-mapping";
             case "DESIGNATION_CREATION": return "/designation-creation";
             case "EMPLOYEE_CREATION": return "/employee-creation";
             case "PROJECT_CREATION": return "/project-creation";
             case "MILESTONE_CREATION": return "/milestone-creation";
             case "PROJECT_DASHBOARD": return "/pm-dashboard";
+            case "LIVE_PROJECT_LIST":
+            case "PROJECT_LIST": return "/project-list";
             case "TASK_BOARD": return "/task-board";
             case "GANTT_CHART":
+            case "ALL_PROJECT_GANTT":
             case "ALL_PROJECT_GANTT_CHART": return "/all-project-gantt-chart";
             case "USER_DASHBOARD": return "/user-dashboard";
             case "MY_TASK": return "/my-tasks";
+            case "MY_PROJECT":
             case "MY_PROJECTS": return "/projects";
             case "CALENDAR": return "/calendar";
             case "USER_TASK_BOARD": return "/user-task-board";
@@ -561,6 +624,7 @@ public class RbacService {
             case "ASSIGN_ACCESS": return "/assign-access";
             case "PROJECT_ACCESS": return "/project-access";
             case "INVENTORY_MANAGEMENT": return "/inventory";
+            case "VENDOR_MANAGEMENT": return "/vendor-management";
             case "VISITOR_MANAGEMENT": return "/visitor-management";
             case "EXECUTIVE_MODULE": return "/executive";
             case "PROCUREMENT_MANAGEMENT": return "/procurement";

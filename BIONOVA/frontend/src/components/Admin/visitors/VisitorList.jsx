@@ -25,8 +25,12 @@ import {
   saveStoredData,
   apiUpdateVisitorRecord
 } from "./visitorData";
+import TableActionMenu from "../../TableActionMenu.jsx";
+import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant, isPlantMatch } from "../../../utils/plantContext";
 
 const VisitorList = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
+  const [plants, setPlants] = useState([]);
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
   );
@@ -41,13 +45,19 @@ const VisitorList = ({ onNavigate }) => {
 
   useEffect(() => {
     setVisitors(getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS));
+    const loadPlants = () => fetchActivePlants().then(setPlants);
+    loadPlants();
+    window.addEventListener("plantsUpdated", loadPlants);
     const handleUpdate = (e) => {
       if (e.detail?.key === STORAGE_KEYS.VISITORS && Array.isArray(e.detail.data)) {
         setVisitors(e.detail.data);
       }
     };
     window.addEventListener("bionova_visitor_updated", handleUpdate);
-    return () => window.removeEventListener("bionova_visitor_updated", handleUpdate);
+    return () => {
+      window.removeEventListener("bionova_visitor_updated", handleUpdate);
+      window.removeEventListener("plantsUpdated", loadPlants);
+    };
   }, []);
 
   const handleStatusChange = (id, newStatus) => {
@@ -72,7 +82,11 @@ const VisitorList = ({ onNavigate }) => {
     }
   };
 
-  const filteredVisitors = visitors.filter((v) => {
+  const scopedVisitors = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(visitors, (v) => v.plantLocation)
+    : visitors;
+
+  const filteredVisitors = scopedVisitors.filter((v) => {
     const matchSearch =
       v.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       v.passNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -86,7 +100,7 @@ const VisitorList = ({ onNavigate }) => {
       (statusFilter === "Overdue" && (v.isOverdue || v.overdueMinutes > 0));
 
     const matchCategory = categoryFilter === "All" || v.visitorType === categoryFilter;
-    const matchPlant = plantFilter === "All" || v.plantLocation.includes(plantFilter);
+    const matchPlant = plantFilter === "All" || isPlantMatch(v.plantLocation, plantFilter);
 
     return matchSearch && matchStatus && matchCategory && matchPlant;
   });
@@ -331,13 +345,20 @@ const VisitorList = ({ onNavigate }) => {
             </select>
 
             <select
-              value={plantFilter}
+              value={plantScope.isPlantRestricted ? plantScope.userPltNm : plantFilter}
+              disabled={plantScope.isPlantRestricted}
               onChange={(e) => setPlantFilter(e.target.value)}
               className="vm-select-sm"
             >
-              <option value="All">All Plant Complexes</option>
-              <option value="Plant 1">Plant 1 (Hyderabad East)</option>
-              <option value="Plant 2">Plant 2 (Medak Hub)</option>
+              {!plantScope.isPlantRestricted && <option value="All">All Plant Complexes</option>}
+              {plants.map(p => {
+                const pName = p.pltNm || p.plantNm || p.name;
+                const pId = p.pltId || p.plantId || p.id || pName;
+                return <option key={pId} value={pName}>{pName}</option>;
+              })}
+              {plantScope.isPlantRestricted && plantScope.userPltNm && !plants.some(p => (p.pltNm || p.plantNm || p.name) === plantScope.userPltNm) && (
+                <option value={plantScope.userPltNm}>{plantScope.userPltNm}</option>
+              )}
             </select>
           </div>
         </div>
@@ -427,43 +448,39 @@ const VisitorList = ({ onNavigate }) => {
                       {v.isOverdue && <span className="vm-overdue-chip">Overdue</span>}
                     </td>
                     <td style={{ textAlign: "right" }}>
-                      <div className="d-flex justify-content-end gap-1">
-                        <button
-                          onClick={() => {
-                            setSelectedVisitor(v);
-                            setIsModalOpen(true);
-                          }}
-                          className="vm-action-btn"
-                          title="View Digital Pass Badge"
-                        >
-                          <Eye size={15} />
-                        </button>
-                        {v.status === "Checked-In" ? (
-                          <button
-                            onClick={() => handleStatusChange(v.id, "Checked-Out")}
-                            className="vm-action-btn text-amber-600"
-                            title="Check-Out Visitor"
-                          >
-                            <LogOut size={15} />
-                          </button>
-                        ) : v.status === "Checked-Out" ? (
-                          <button
-                            onClick={() => handleStatusChange(v.id, "Checked-In")}
-                            className="vm-action-btn text-emerald-600"
-                            title="Re-admit / Check-In"
-                          >
-                            <UserCheck size={15} />
-                          </button>
-                        ) : (
-                          <button
-                            onClick={() => handleStatusChange(v.id, "Checked-In")}
-                            className="vm-action-btn text-blue-600"
-                            title="Approve & Check-In"
-                          >
-                            <CheckCircle2 size={15} />
-                          </button>
-                        )}
-                      </div>
+                      <TableActionMenu
+                        actions={[
+                          {
+                            label: "View Pass Badge",
+                            icon: Eye,
+                            onClick: () => {
+                              setSelectedVisitor(v);
+                              setIsModalOpen(true);
+                            }
+                          },
+                          {
+                            label: "Check-Out Visitor",
+                            icon: LogOut,
+                            color: "#d97706",
+                            hidden: v.status !== "Checked-In",
+                            onClick: () => handleStatusChange(v.id, "Checked-Out")
+                          },
+                          {
+                            label: "Re-admit / Check-In",
+                            icon: UserCheck,
+                            color: "#059669",
+                            hidden: v.status !== "Checked-Out",
+                            onClick: () => handleStatusChange(v.id, "Checked-In")
+                          },
+                          {
+                            label: "Approve & Check-In",
+                            icon: CheckCircle2,
+                            color: "#2563eb",
+                            hidden: v.status === "Checked-In" || v.status === "Checked-Out",
+                            onClick: () => handleStatusChange(v.id, "Checked-In")
+                          }
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))

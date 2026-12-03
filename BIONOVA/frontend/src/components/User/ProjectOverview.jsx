@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Flag, FileText, CheckCircle, Clock, AlertCircle, AlertTriangle, Eye } from 'lucide-react';
 import '../../styles/project-overview.css';
+import TableActionMenu from '../TableActionMenu.jsx';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL) + "/api";
 const getAuthHeaders = () => ({
@@ -550,12 +551,15 @@ const ProjectOverview = ({ project }) => {
                     </div>
                   </td>
                   <td>
-                    <button
-                      className="pd-action-btn"
-                      onClick={() => window.open('/milestone-creation', '_self')}
-                    >
-                      <Eye size={14} />
-                    </button>
+                    <TableActionMenu
+                      actions={[
+                        {
+                          label: "View Milestones",
+                          icon: Eye,
+                          onClick: () => window.open('/milestone-creation', '_self')
+                        }
+                      ]}
+                    />
                   </td>
                 </tr>
               )) : (

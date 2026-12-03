@@ -1,5 +1,6 @@
 package com.bionova.entity.inventory;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
@@ -17,6 +18,7 @@ public class InventoryCivilBom {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @JsonAlias("spec_code")
     @Column(name = "spec_code", length = 100)
     private String specCode;
 
@@ -38,6 +40,7 @@ public class InventoryCivilBom {
         return this.specCode;
     }
 
+    @JsonAlias("material_name")
     @Column(name = "material_name", nullable = false, length = 150)
     private String materialName;
 
@@ -62,6 +65,7 @@ public class InventoryCivilBom {
         return this.stage;
     }
 
+    @JsonAlias("planned_qty")
     @Column(name = "planned_qty")
     private Double plannedQty;
 
@@ -74,6 +78,7 @@ public class InventoryCivilBom {
         return this.plannedQty;
     }
 
+    @JsonAlias("issued_qty")
     @Column(name = "issued_qty")
     private Double issuedQty;
 
@@ -92,6 +97,7 @@ public class InventoryCivilBom {
     @Column(name = "supplier", length = 150)
     private String supplier;
 
+    @JsonAlias("delivery_status")
     @Column(name = "delivery_status", length = 50)
     private String deliveryStatus;
 
@@ -104,6 +110,7 @@ public class InventoryCivilBom {
         return this.deliveryStatus;
     }
 
+    @JsonAlias("cost_per_unit")
     @Column(name = "cost_per_unit")
     private Double costPerUnit;
 
@@ -116,6 +123,7 @@ public class InventoryCivilBom {
         return this.costPerUnit;
     }
 
+    @JsonAlias("inspection_status")
     @Column(name = "inspection_status", length = 50)
     private String inspectionStatus;
 
@@ -172,5 +180,19 @@ public class InventoryCivilBom {
     @JsonProperty("allocatedStructure")
     public String getAllocatedStructure() {
         return this.allocatedStructure != null ? this.allocatedStructure : (this.stage != null ? this.stage : "");
+    }
+
+    @JsonAlias("plant_location")
+    @Column(name = "plant_location", length = 100)
+    private String plantLocation;
+
+    @JsonProperty("plantLocation")
+    public void setPlantLocation(String plantLocation) {
+        this.plantLocation = plantLocation;
+    }
+
+    @JsonProperty("plantLocation")
+    public String getPlantLocation() {
+        return this.plantLocation;
     }
 }

@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import Sidebar from '../Sidebar.jsx';
 import Header from '../Header.jsx';
+import AccessDenied from '../Common/AccessDenied.jsx';
 import { apiGet } from '../../utils/api';
 import { getScreenPermission } from '../../utils/permissions';
 import { calculateDynamicPriority } from '../../utils/priority';
@@ -559,6 +560,18 @@ const UserTaskBoard = ({ userRole, onLogout }) => {
   // Unique projects for dropdown
   const allTasksForDropdown = [...tasks.todo, ...tasks.overdue, ...tasks.inProgress, ...tasks.completed];
   const uniqueProjects = ["All", ...new Set(allTasksForDropdown.map(t => t.project).filter(Boolean))];
+
+  const screenPerm = getScreenPermission("USER_TASK_BOARD");
+  if (!screenPerm.canView) {
+    return (
+      <AccessDenied
+        title="User Task Board"
+        message="You do not have permission to view User Task Board. Please contact your administrator."
+        userRole={userRole}
+        onLogout={onLogout}
+      />
+    );
+  }
 
   return (
     <div className="utb-shell-container">

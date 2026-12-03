@@ -26,10 +26,14 @@ import {
 import Sidebar from "../Sidebar.jsx";
 import Header from "../Header.jsx";
 import AlertModal from "../AlertModal.jsx";
+import TableActionMenu from "../TableActionMenu.jsx";
+import AccessDenied from "../Common/AccessDenied.jsx";
 import { exportToCSV } from "../../utils/exportUtils";
 import { getScreenPermission } from "../../utils/permissions";
+import { getUserPlantScope, filterRecordsByPlant } from "../../utils/plantContext";
 import {
   getDPRProjectOptions,
+  getDPREquipmentOptions,
   getDPRRecords,
   saveDPRRecord,
   updateDPRApproval,
@@ -54,19 +58,20 @@ const calcPercent = (prevQty, todayQty, targetQty) => {
 };
 
 const calcDPROverallProgress = (activities = []) => {
-  if (!activities.length) return 0;
-  const sum = activities.reduce(
+  const list = Array.isArray(activities) ? activities : [];
+  if (!list.length) return 0;
+  const sum = list.reduce(
     (acc, a) => acc + calcPercent(a.prevQty, a.todayQty, a.targetQty),
     0
   );
-  return Math.round((sum / activities.length) * 10) / 10;
+  return Math.round((sum / list.length) * 10) / 10;
 };
 
 const sumManpowerPresent = (manpower = []) =>
-  manpower.reduce((acc, m) => acc + (Number(m.present) || 0), 0);
+  (Array.isArray(manpower) ? manpower : []).reduce((acc, m) => acc + (Number(m.present) || 0), 0);
 
 const sumMachineHours = (equipment = []) =>
-  equipment.reduce((acc, eq) => acc + (Number(eq.runHrs) || 0), 0);
+  (Array.isArray(equipment) ? equipment : []).reduce((acc, eq) => acc + (Number(eq.runHrs) || 0), 0);
 
 const getStatusBadgeClass = (status) => {
   switch (status) {
@@ -75,42 +80,42 @@ const getStatusBadgeClass = (status) => {
     case "Pending Approval":
       return "dpr-badge-pending";
     case "Returned":
+    case "Rejected":
       return "dpr-badge-returned";
     default:
       return "dpr-badge-draft";
   }
 };
 
-const createEmptyDPR = (defaultProject, actorName) => ({
+const createEmptyDPR = (defaultProject) => ({
   id: "",
   date: new Date().toISOString().slice(0, 10),
   shift: "Day Shift (08:00 - 18:00)",
-  projectName: defaultProject || "Kurnool 20 TPD CBG Plant",
+  projectName: defaultProject || "",
   contractor: "",
-  engineer: actorName,
-  weather: "Clear / Sunny (30°C)",
+  engineer: "",
+  weather: "",
   workableDay: true,
   status: "Draft",
   activities: [
-    { id: `act-${Date.now()}`, taskName: "", uom: "m³", targetQty: 100, prevQty: 0, todayQty: 0 }
+    { id: `act-${Date.now()}`, taskName: "", uom: "m³", targetQty: "", prevQty: "", todayQty: "" }
   ],
   manpower: [
-    { id: `mp-${Date.now()}-1`, trade: "Site Engineers & QA", planned: 2, present: 2 },
-    { id: `mp-${Date.now()}-2`, trade: "Skilled Technicians / Masons", planned: 15, present: 15 }
+    { id: `mp-${Date.now()}-1`, trade: "", planned: "", present: "" }
   ],
   equipment: [
-    { id: `eq-${Date.now()}-1`, name: "Excavator / Crane", runHrs: 8, idleHrs: 0, fuelLiters: 30 }
+    { id: `eq-${Date.now()}-1`, name: "", runHrs: "", idleHrs: "", fuelLiters: "" }
   ],
   materials: [
-    { id: `mat-${Date.now()}-1`, name: "OPC 53 Cement", unit: "Bags", consumedToday: 0, closingStock: 0 }
+    { id: `mat-${Date.now()}-1`, name: "", unit: "", consumedToday: "", closingStock: "" }
   ],
   hse: {
     toolboxTalk: true,
-    ppeCompliancePercent: 100,
-    incidentsCount: 0,
-    nearMissCount: 0,
+    ppeCompliancePercent: "",
+    incidentsCount: "",
+    nearMissCount: "",
     hindranceCategory: "None",
-    lostHours: 0,
+    lostHours: "",
     remarks: ""
   },
   tomorrowPlan: "",
@@ -122,20 +127,13 @@ export default function DPRManagement({ userRole, onLogout }) {
   const { id: routeId } = useParams();
   const navigate = useNavigate();
   const actorName = getLoggedInActor();
-  const rawPerm = getScreenPermission("DPR_MANAGEMENT");
-  const isAdminOrPM = ["admin", "super_admin", "full_access", "project_manager", "pm", "manager"].includes(
-    (userRole || sessionStorage.getItem("userRole") || "").toLowerCase()
-  );
-  // Site engineers & PMs can create and log daily progress reports
-  const screenPerm = {
-    canView: rawPerm.canView !== false,
-    canCreate: rawPerm.canCreate !== false,
-    canEdit: rawPerm.canEdit !== false,
-    canDelete: rawPerm.canDelete !== false || isAdminOrPM
-  };
+  const screenPerm = getScreenPermission("DPR_MANAGEMENT");
 
+  const plantScope = getUserPlantScope();
   const [records, setRecords] = useState([]);
   const [projectOptions, setProjectOptions] = useState([]);
+  const [equipmentOptions, setEquipmentOptions] = useState({ machinery: [], fleet: [], vehicles: [] });
+  const [customEquipmentRows, setCustomEquipmentRows] = useState({});
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState("list"); // 'list' | 'form' | 'detail'
   const [activeRecord, setActiveRecord] = useState(null);
@@ -169,10 +167,15 @@ export default function DPRManagement({ userRole, onLogout }) {
     let mounted = true;
     const load = async () => {
       setLoading(true);
-      const [listData, projList] = await Promise.all([getDPRRecords(), getDPRProjectOptions()]);
+      const [listData, projList, equipList] = await Promise.all([
+        getDPRRecords(),
+        getDPRProjectOptions(),
+        getDPREquipmentOptions()
+      ]);
       if (!mounted) return;
       setRecords(listData);
       setProjectOptions(projList);
+      setEquipmentOptions(equipList);
       if (routeId) {
         const matched = listData.find(r => r.id === routeId);
         if (matched) {
@@ -189,9 +192,15 @@ export default function DPRManagement({ userRole, onLogout }) {
     };
   }, [routeId]);
 
+  const scopedRecords = useMemo(() => (
+    plantScope.isPlantRestricted
+      ? filterRecordsByPlant(records, (r) => r.plantLocation || r.projectName)
+      : records
+  ), [records, plantScope.isPlantRestricted, plantScope.userPltNm]);
+
   const filteredRecords = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return records.filter(r => {
+    return scopedRecords.filter(r => {
       const matchesSearch =
         !q ||
         r.id.toLowerCase().includes(q) ||
@@ -204,21 +213,25 @@ export default function DPRManagement({ userRole, onLogout }) {
       const matchesStatus = statusFilter === "ALL" || r.status === statusFilter;
       return matchesSearch && matchesProject && matchesShift && matchesStatus;
     });
-  }, [records, searchTerm, projectFilter, shiftFilter, statusFilter]);
+  }, [scopedRecords, searchTerm, projectFilter, shiftFilter, statusFilter]);
 
   const kpiStats = useMemo(() => {
-    const total = records.length;
-    const approved = records.filter(r => r.status === "Approved").length;
-    const pending = records.filter(r => r.status === "Pending Approval").length;
-    const latestWorkers = records[0] ? sumManpowerPresent(records[0].manpower) : 0;
-    const totalHindrances = records.filter(
+    const total = scopedRecords.length;
+    const approved = scopedRecords.filter(r => r.status === "Approved").length;
+    const pending = scopedRecords.filter(r => r.status === "Pending Approval").length;
+    const latestWorkers = scopedRecords[0] ? sumManpowerPresent(scopedRecords[0].manpower) : 0;
+    const totalHindrances = scopedRecords.filter(
       r => r.hse && r.hse.hindranceCategory && r.hse.hindranceCategory !== "None"
     ).length;
     return { total, approved, pending, latestWorkers, totalHindrances };
-  }, [records]);
+  }, [scopedRecords]);
 
   const handleOpenCreate = () => {
-    setFormData(createEmptyDPR(projectOptions[0] || "Kurnool 20 TPD CBG Plant", actorName));
+    setCustomEquipmentRows({});
+    const initialPlant = plantScope.isPlantRestricted ? plantScope.userPltNm : "";
+    const fresh = createEmptyDPR(initialPlant, actorName);
+    fresh.plantLocation = initialPlant;
+    setFormData(fresh);
     setViewMode("form");
   };
 
@@ -227,6 +240,7 @@ export default function DPRManagement({ userRole, onLogout }) {
       showAlert("warning", "Locked Report", "Approved DPRs cannot be edited for audit integrity.");
       return;
     }
+    setCustomEquipmentRows({});
     setFormData(JSON.parse(JSON.stringify(rec)));
     setViewMode("form");
   };
@@ -301,7 +315,11 @@ export default function DPRManagement({ userRole, onLogout }) {
       return;
     }
 
-    const saved = await saveDPRRecord(formData, mode, actorName);
+    const payloadToSave = {
+      ...formData,
+      plantLocation: formData.plantLocation || formData.projectName || (plantScope.isPlantRestricted ? plantScope.userPltNm : "")
+    };
+    const saved = await saveDPRRecord(payloadToSave, mode, actorName);
     const refreshed = await getDPRRecords();
     setRecords(refreshed);
     setActiveRecord(saved);
@@ -318,8 +336,12 @@ export default function DPRManagement({ userRole, onLogout }) {
 
   const handleApprovalAction = async (decision) => {
     if (!activeRecord) return;
-    if (decision === "Returned" && !pmRemarksInput.trim()) {
-      showAlert("warning", "Remarks Required", "Please enter PM verification remarks before returning a DPR.");
+    if ((decision === "Returned" || decision === "Rejected") && !pmRemarksInput.trim()) {
+      showAlert(
+        "warning",
+        "Remarks Required",
+        `Please enter PM verification remarks before ${decision === "Rejected" ? "rejecting" : "returning"} a DPR.`
+      );
       return;
     }
     const updated = await updateDPRApproval(activeRecord.id, decision, pmRemarksInput.trim(), actorName);
@@ -328,10 +350,23 @@ export default function DPRManagement({ userRole, onLogout }) {
     setActiveRecord(updated);
     showAlert(
       decision === "Approved" ? "success" : "info",
-      decision === "Approved" ? "DPR Approved & Locked" : "DPR Returned",
+      decision === "Approved" ? "DPR Approved & Locked" : decision === "Rejected" ? "DPR Rejected" : "DPR Returned",
       decision === "Approved"
         ? `${activeRecord.id} is verified and locked for audit.`
+        : decision === "Rejected"
+        ? `${activeRecord.id} has been rejected with remarks.`
         : `${activeRecord.id} has been returned to the engineer with remarks.`
+    );
+  };
+
+  const handleSendForApproval = async (rec) => {
+    const saved = await saveDPRRecord(rec, "Submit", actorName);
+    const refreshed = await getDPRRecords();
+    setRecords(refreshed);
+    showAlert(
+      "success",
+      "DPR Submitted",
+      `${saved.id} has been sent for Project Manager approval.`
     );
   };
 
@@ -387,6 +422,17 @@ export default function DPRManagement({ userRole, onLogout }) {
     ]);
   };
 
+  if (!screenPerm.canView) {
+    return (
+      <AccessDenied
+        title="Daily Progress Report (DPR)"
+        message="You do not have permission to view Daily Progress Report (DPR). Please contact your administrator."
+        userRole={userRole}
+        onLogout={onLogout}
+      />
+    );
+  }
+
   return (
     <div className="sco-container dpr-shell" style={{ display: "flex", minHeight: "100vh", background: "#f8fafc" }}>
       <Sidebar userRole={userRole} onLogout={onLogout} />
@@ -427,10 +473,12 @@ export default function DPRManagement({ userRole, onLogout }) {
                     <span>Export CSV</span>
                   </button>
                   {viewMode === "list" ? (
-                    <button type="button" className="dpr-btn-primary" onClick={handleOpenCreate}>
-                      <Plus size={15} />
-                      <span>Create Today&apos;s DPR</span>
-                    </button>
+                    screenPerm.canCreate && (
+                      <button type="button" className="dpr-btn-primary" onClick={handleOpenCreate}>
+                        <Plus size={15} />
+                        <span>Create Today&apos;s DPR</span>
+                      </button>
+                    )
                   ) : (
                     <button type="button" className="dpr-btn-primary" onClick={handleBackToList}>
                       <ArrowLeft size={15} />
@@ -568,17 +616,20 @@ export default function DPRManagement({ userRole, onLogout }) {
                         <option value="Draft">Draft</option>
                         <option value="Pending Approval">Pending Approval</option>
                         <option value="Returned">Returned</option>
+                        <option value="Rejected">Rejected</option>
                         <option value="Approved">Approved</option>
                       </select>
 
-                      <button
-                        type="button"
-                        className="dpr-btn-primary dpr-btn-toolbar"
-                        onClick={handleOpenCreate}
-                      >
-                        <Plus size={14} />
-                        <span>Create DPR</span>
-                      </button>
+                      {screenPerm.canCreate && (
+                        <button
+                          type="button"
+                          className="dpr-btn-primary dpr-btn-toolbar"
+                          onClick={handleOpenCreate}
+                        >
+                          <Plus size={14} />
+                          <span>Create DPR</span>
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -605,17 +656,19 @@ export default function DPRManagement({ userRole, onLogout }) {
                         ) : filteredRecords.length === 0 ? (
                           <tr>
                             <td colSpan="7" className="dpr-empty-cell">
-                              <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px", padding: "14px 0" }}>
-                                <span>No DPR records match your filter.</span>
-                                <button
-                                  type="button"
-                                  className="dpr-btn-primary"
-                                  onClick={handleOpenCreate}
-                                >
-                                  <Plus size={14} />
-                                  <span>Create Today&apos;s DPR</span>
-                                </button>
-                              </div>
+                                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px", padding: "14px 0" }}>
+                                  <span>No DPR records match your filter.</span>
+                                  {screenPerm.canCreate && (
+                                    <button
+                                      type="button"
+                                      className="dpr-btn-primary"
+                                      onClick={handleOpenCreate}
+                                    >
+                                      <Plus size={14} />
+                                      <span>Create Today&apos;s DPR</span>
+                                    </button>
+                                  )}
+                                </div>
                             </td>
                           </tr>
                         ) : (
@@ -684,42 +737,44 @@ export default function DPRManagement({ userRole, onLogout }) {
                                   </div>
                                 </td>
                                 <td data-label="Status & Actions">
-                                  <div className="dpr-cell-stack">
+                                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
                                     <span className={`dpr-badge ${getStatusBadgeClass(rec.status)}`}>
                                       {rec.status}
                                     </span>
-                                    <div className="dpr-action-group">
-                                      <button
-                                        type="button"
-                                        className="dpr-icon-btn"
-                                        onClick={() => handleOpenDetail(rec)}
-                                        title="View / Approve"
-                                      >
-                                        <Eye size={12} />
-                                        <span>View</span>
-                                      </button>
-                                      {rec.status !== "Approved" && screenPerm.canEdit && (
-                                        <button
-                                          type="button"
-                                          className="dpr-icon-btn"
-                                          onClick={() => handleOpenEdit(rec)}
-                                          title="Edit DPR"
-                                        >
-                                          <Edit3 size={12} />
-                                          <span>Edit</span>
-                                        </button>
-                                      )}
-                                      {rec.status !== "Approved" && screenPerm.canDelete && (
-                                        <button
-                                          type="button"
-                                          className="dpr-icon-btn danger"
-                                          onClick={() => handleDeleteDPR(rec)}
-                                          title="Delete DPR"
-                                        >
-                                          <Trash2 size={12} />
-                                        </button>
-                                      )}
-                                    </div>
+                                    <TableActionMenu
+                                      actions={[
+                                        {
+                                          label: rec.status === "Pending Approval" ? "View / Approve" : "View",
+                                          icon: Eye,
+                                          onClick: () => handleOpenDetail(rec)
+                                        },
+                                        {
+                                          label: "Send for Approval",
+                                          icon: Send,
+                                          hidden: rec.status !== "Draft" || !screenPerm.canEdit,
+                                          onClick: () => handleSendForApproval(rec)
+                                        },
+                                        {
+                                          label: "Edit DPR",
+                                          icon: Edit3,
+                                          hidden:
+                                            rec.status === "Approved" ||
+                                            rec.status === "Rejected" ||
+                                            !screenPerm.canEdit,
+                                          onClick: () => handleOpenEdit(rec)
+                                        },
+                                        {
+                                          label: "Delete DPR",
+                                          icon: Trash2,
+                                          danger: true,
+                                          hidden:
+                                            rec.status === "Approved" ||
+                                            rec.status === "Rejected" ||
+                                            !screenPerm.canDelete,
+                                          onClick: () => handleDeleteDPR(rec)
+                                        }
+                                      ]}
+                                    />
                                   </div>
                                 </td>
                               </tr>
@@ -782,12 +837,19 @@ export default function DPRManagement({ userRole, onLogout }) {
                       <div className="dpr-field">
                         <label>Project / Plant *</label>
                         <select
+                          required
                           value={formData.projectName}
-                          onChange={e => setFormData(prev => ({ ...prev, projectName: e.target.value }))}
+                          disabled={plantScope.isPlantRestricted}
+                          onChange={e => setFormData(prev => ({ ...prev, projectName: e.target.value, plantLocation: e.target.value }))}
+                          style={plantScope.isPlantRestricted ? { backgroundColor: "#f8fafc", cursor: "not-allowed" } : {}}
                         >
+                          <option value="">-- Choose Project / Plant --</option>
                           {projectOptions.map(opt => (
                             <option key={opt} value={opt}>{opt}</option>
                           ))}
+                          {plantScope.isPlantRestricted && formData.projectName && !projectOptions.includes(formData.projectName) && (
+                            <option value={formData.projectName}>{formData.projectName}</option>
+                          )}
                         </select>
                       </div>
                       <div className="dpr-field">
@@ -882,6 +944,7 @@ export default function DPRManagement({ userRole, onLogout }) {
                                 <input
                                   type="text"
                                   value={act.uom}
+                                  placeholder="e.g. m³"
                                   onChange={e => updateListField("activities", idx, "uom", e.target.value)}
                                 />
                               </td>
@@ -890,6 +953,7 @@ export default function DPRManagement({ userRole, onLogout }) {
                                   type="number"
                                   min="0"
                                   value={act.targetQty}
+                                  placeholder="e.g. 120"
                                   onChange={e => updateListField("activities", idx, "targetQty", e.target.value)}
                                 />
                               </td>
@@ -898,6 +962,7 @@ export default function DPRManagement({ userRole, onLogout }) {
                                   type="number"
                                   min="0"
                                   value={act.prevQty}
+                                  placeholder="0"
                                   onChange={e => updateListField("activities", idx, "prevQty", e.target.value)}
                                 />
                               </td>
@@ -906,6 +971,7 @@ export default function DPRManagement({ userRole, onLogout }) {
                                   type="number"
                                   min="0"
                                   value={act.todayQty}
+                                  placeholder="0"
                                   onChange={e => updateListField("activities", idx, "todayQty", e.target.value)}
                                 />
                               </td>
@@ -1034,16 +1100,79 @@ export default function DPRManagement({ userRole, onLogout }) {
                           </tr>
                         </thead>
                         <tbody>
-                          {formData.equipment.map((eq, idx) => (
-                            <tr key={eq.id || idx}>
-                              <td data-label="Equipment">
-                                <input
-                                  type="text"
-                                  value={eq.name}
-                                  placeholder="e.g. Hydra Crane 14T"
-                                  onChange={e => updateListField("equipment", idx, "name", e.target.value)}
-                                />
-                              </td>
+                          {formData.equipment.map((eq, idx) => {
+                            const rowKey = eq.id || idx;
+                            const allRegistered = [
+                              ...(equipmentOptions.machinery || []),
+                              ...(equipmentOptions.fleet || []),
+                              ...(equipmentOptions.vehicles || [])
+                            ];
+                            const isCustom = Boolean(customEquipmentRows[rowKey]);
+                            return (
+                              <tr key={rowKey}>
+                                <td data-label="Equipment">
+                                  {isCustom ? (
+                                    <div style={{ display: "flex", gap: "4px", alignItems: "center", width: "100%" }}>
+                                      <input
+                                        type="text"
+                                        value={eq.name}
+                                        placeholder="Enter custom machine / vehicle"
+                                        onChange={e => updateListField("equipment", idx, "name", e.target.value)}
+                                      />
+                                      <button
+                                        type="button"
+                                        className="dpr-icon-btn"
+                                        title="Select from registered machinery & fleet"
+                                        onClick={() => {
+                                          setCustomEquipmentRows(prev => ({ ...prev, [rowKey]: false }));
+                                          updateListField("equipment", idx, "name", "");
+                                        }}
+                                        style={{ flexShrink: 0, padding: "5px 7px", fontSize: "11px" }}
+                                      >
+                                        List
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <select
+                                      value={eq.name}
+                                      onChange={e => {
+                                        if (e.target.value === "__CUSTOM__") {
+                                          setCustomEquipmentRows(prev => ({ ...prev, [rowKey]: true }));
+                                          updateListField("equipment", idx, "name", "");
+                                        } else {
+                                          updateListField("equipment", idx, "name", e.target.value);
+                                        }
+                                      }}
+                                    >
+                                      <option value="">-- Select Registered Machine / Vehicle --</option>
+                                      {eq.name && !allRegistered.includes(eq.name) && (
+                                        <option value={eq.name}>{eq.name}</option>
+                                      )}
+                                      {equipmentOptions.machinery?.length > 0 && (
+                                        <optgroup label="Machinery &amp; Assets (CMMS)">
+                                          {equipmentOptions.machinery.map(item => (
+                                            <option key={`m-${item}`} value={item}>{item}</option>
+                                          ))}
+                                        </optgroup>
+                                      )}
+                                      {equipmentOptions.fleet?.length > 0 && (
+                                        <optgroup label="Harvesting Fleet">
+                                          {equipmentOptions.fleet.map(item => (
+                                            <option key={`f-${item}`} value={item}>{item}</option>
+                                          ))}
+                                        </optgroup>
+                                      )}
+                                      {equipmentOptions.vehicles?.length > 0 && (
+                                        <optgroup label="Dispatch Vehicles">
+                                          {equipmentOptions.vehicles.map(item => (
+                                            <option key={`v-${item}`} value={item}>{item}</option>
+                                          ))}
+                                        </optgroup>
+                                      )}
+                                      <option value="__CUSTOM__">+ Enter Custom Equipment...</option>
+                                    </select>
+                                  )}
+                                </td>
                               <td data-label="Run Hr">
                                 <input
                                   type="number"
@@ -1082,7 +1211,8 @@ export default function DPRManagement({ userRole, onLogout }) {
                                 </button>
                               </td>
                             </tr>
-                          ))}
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
@@ -1199,6 +1329,7 @@ export default function DPRManagement({ userRole, onLogout }) {
                             min="0"
                             max="100"
                             value={formData.hse.ppeCompliancePercent}
+                            placeholder="e.g. 100"
                             onChange={e =>
                               setFormData(prev => ({
                                 ...prev,
@@ -1233,6 +1364,7 @@ export default function DPRManagement({ userRole, onLogout }) {
                             min="0"
                             step="0.5"
                             value={formData.hse.lostHours}
+                            placeholder="0"
                             onChange={e =>
                               setFormData(prev => ({
                                 ...prev,
@@ -1517,19 +1649,19 @@ export default function DPRManagement({ userRole, onLogout }) {
                   )}
 
                   {/* PM Approval Controls */}
-                  {isAdminOrPM && activeRecord.status === "Pending Approval" && (
+                  {activeRecord.status === "Pending Approval" && screenPerm.canEdit && (
                     <div className="dpr-section" style={{ background: "#f8fafc" }}>
                       <h4 className="dpr-section-title" style={{ marginBottom: "8px" }}>
                         <ShieldCheck size={15} />
                         <span>PM Verification &amp; Sign-Off</span>
                       </h4>
                       <div className="dpr-field">
-                        <label>PM Verification Remarks (Required if returning)</label>
+                        <label>PM Verification Remarks (Required if rejecting)</label>
                         <textarea
                           rows={2}
                           value={pmRemarksInput}
                           onChange={e => setPmRemarksInput(e.target.value)}
-                          placeholder="Enter approval note or correction instructions..."
+                          placeholder="Enter approval note or rejection reason..."
                         />
                       </div>
                       <div className="dpr-action-group" style={{ marginTop: "12px" }}>
@@ -1539,15 +1671,15 @@ export default function DPRManagement({ userRole, onLogout }) {
                           onClick={() => handleApprovalAction("Approved")}
                         >
                           <CheckCircle2 size={14} />
-                          <span>Approve &amp; Lock DPR</span>
+                          <span>Approve</span>
                         </button>
                         <button
                           type="button"
                           className="dpr-btn-return"
-                          onClick={() => handleApprovalAction("Returned")}
+                          onClick={() => handleApprovalAction("Rejected")}
                         >
                           <RotateCcw size={14} />
-                          <span>Return for Correction</span>
+                          <span>Reject</span>
                         </button>
                       </div>
                     </div>

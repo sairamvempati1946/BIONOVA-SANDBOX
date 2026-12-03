@@ -679,7 +679,8 @@
   vertical-align: middle;
 }
 
-.dpr-line-table input {
+.dpr-line-table input,
+.dpr-line-table select {
   width: 100%;
   padding: 6px 8px;
   border: 1px solid #cbd5e1;
@@ -1063,7 +1064,8 @@
     gap: 5px;
   }
 
-  .dpr-line-table tbody td input {
+  .dpr-line-table tbody td input,
+  .dpr-line-table tbody td select {
     flex: 1;
     max-width: 58%;
     min-width: 100px;
@@ -1072,7 +1074,8 @@
     background: #ffffff;
   }
 
-  .dpr-line-table tbody td:first-child input {
+  .dpr-line-table tbody td:first-child input,
+  .dpr-line-table tbody td:first-child select {
     max-width: 100%;
     width: 100%;
   }

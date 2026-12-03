@@ -28,15 +28,22 @@ import {
   ArrowRight
 } from "lucide-react";
 import { getCockpitKpis } from "./executiveApi";
+import ModuleDashboardsSummary from "../../Common/ModuleDashboardsSummary.jsx";
+import { fetchActivePlants } from "../../../utils/plantContext";
 
 const ExecutiveCockpitOverview = () => {
   const navigate = useNavigate();
   const [kpis, setKpis] = useState(null);
+  const [plants, setPlants] = useState([]);
 
   useEffect(() => {
     getCockpitKpis().then(data => {
       if (data && Object.keys(data).length > 0) setKpis(data);
     }).catch(err => console.warn("Failed to load cockpit KPIs:", err));
+    const loadPlants = () => fetchActivePlants().then(list => { if (Array.isArray(list)) setPlants(list); });
+    loadPlants();
+    window.addEventListener("plantsUpdated", loadPlants);
+    return () => window.removeEventListener("plantsUpdated", loadPlants);
   }, []);
   const [selectedPeriod, setSelectedPeriod] = useState("FY 2026-27 (YTD)");
   const [selectedUnit, setSelectedUnit] = useState("All Operations");
@@ -145,9 +152,11 @@ const ExecutiveCockpitOverview = () => {
             onChange={(e) => setSelectedUnit(e.target.value)}
           >
             <option value="All Operations">All Operations & Sites</option>
-            <option value="Plant 1 - Hyderabad East CBG">Plant 1 - Hyderabad East CBG</option>
-            <option value="Plant 2 - Medak Agri Hub">Plant 2 - Medak Agri Hub</option>
-            <option value="Plant 3 - Nalgonda Biomass Facility">Plant 3 - Nalgonda Facility</option>
+            {plants.map(p => {
+              const name = p.pltNm || p.plantNm || p.name;
+              const id = p.pltId || p.plantId || p.id || name;
+              return <option key={id} value={name}>{name}</option>;
+            })}
           </select>
 
           <select
@@ -299,6 +308,13 @@ const ExecutiveCockpitOverview = () => {
           })}
         </div>
       </div>
+
+      {/* Consolidated All-Plants Operational Modules Cockpit */}
+      <ModuleDashboardsSummary
+        scope={selectedUnit === "All Operations" ? "ALL" : "PLANT"}
+        plantLocation={selectedUnit === "All Operations" ? "" : selectedUnit}
+        title="Enterprise Operational & Supply Chain Cockpit"
+      />
 
       {/* 4 Core Pillars Grid */}
       <div className="exec-sections-grid">

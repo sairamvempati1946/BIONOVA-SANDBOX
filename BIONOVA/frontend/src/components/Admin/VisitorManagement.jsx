@@ -14,8 +14,7 @@ import {
   Radio,
   QrCode,
   Settings,
-  AlertTriangle,
-  ChevronRight
+  AlertTriangle
 } from "lucide-react";
 import "../../styles/VisitorManagement.css";
 import { getScreenPermission } from "../../utils/permissions";
@@ -235,45 +234,9 @@ const VisitorManagement = ({ onLogout }) => {
     <div className="vm-container">
       <Sidebar onLogout={onLogout} />
       <div className="vm-main">
-        <Header title="Visitor Management & Plant Perimeter Security" onLogout={onLogout} />
+        <Header title={activeConfig?.title || "Visitor Management & Plant Perimeter Security"} onLogout={onLogout} />
 
         <div className="vm-content">
-          {/* Clean, Elegant Header Breadcrumb Bar */}
-          <div className="vm-nav-bar mb-4">
-            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-              <div className="vm-breadcrumb m-0 border-0 p-0">
-                <span
-                  className="cursor-pointer hover:underline text-slate-500 font-medium"
-                  onClick={() => handleSubmoduleChange("dashboard")}
-                >
-                  Visitor Management
-                </span>
-                {activeConfig?.category ? (
-                  <>
-                    <ChevronRight size={14} className="text-slate-400" />
-                    <span className="text-slate-500 font-medium">{activeConfig.category}</span>
-                    <ChevronRight size={14} className="text-slate-400" />
-                    <span className="font-bold text-blue-700">{activeConfig.title}</span>
-                  </>
-                ) : (
-                  <>
-                    <ChevronRight size={14} className="text-slate-400" />
-                    <span className="font-bold text-blue-700">{activeConfig?.title}</span>
-                  </>
-                )}
-              </div>
-
-              <div className="d-flex align-items-center gap-2">
-                {Boolean(activeConfig?.category) && (
-                  <span className="vm-category-badge">{activeConfig.category}</span>
-                )}
-                {activeConfig?.isComingSoon && (
-                  <span className="badge-soon">Coming Soon</span>
-                )}
-              </div>
-            </div>
-          </div>
-
           {/* Active Submodule Component */}
           <ActiveComponent onNavigate={handleSubmoduleChange} />
         </div>

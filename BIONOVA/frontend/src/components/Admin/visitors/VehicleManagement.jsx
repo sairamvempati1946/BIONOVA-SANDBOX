@@ -20,8 +20,11 @@ import {
   getStoredData,
   saveStoredData
 } from "./visitorData";
+import TableActionMenu from "../../TableActionMenu.jsx";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const VehicleManagement = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
   const [vehicles, setVehicles] = useState(() =>
     getStoredData(STORAGE_KEYS.VEHICLES, INITIAL_VEHICLES)
   );
@@ -59,6 +62,7 @@ const VehicleManagement = ({ onNavigate }) => {
     const newRec = {
       id: Date.now(),
       ...formData,
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       status: "Inside Plant",
       gateOutTime: null
     };
@@ -76,7 +80,11 @@ const VehicleManagement = ({ onNavigate }) => {
     saveStoredData(STORAGE_KEYS.VEHICLES, updated);
   };
 
-  const filtered = vehicles.filter((v) => {
+  const scopedVehicles = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(vehicles, (v) => v.plantLocation)
+    : vehicles;
+
+  const filtered = scopedVehicles.filter((v) => {
     const matchSearch =
       v.vehicleNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
       v.driverName.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -464,16 +472,17 @@ const VehicleManagement = ({ onNavigate }) => {
                     </span>
                   </td>
                   <td style={{ textAlign: "right" }}>
-                    {v.status === "Inside Plant" && (
-                      <button
-                        onClick={() => handleMarkExit(v.id)}
-                        className="vm-btn-secondary text-xs"
-                        style={{ padding: "4px 8px", color: "#d97706" }}
-                        title="Mark Gate Out"
-                      >
-                        <LogOut size={13} /> Exit
-                      </button>
-                    )}
+                    <TableActionMenu
+                      actions={[
+                        {
+                          label: "Mark Gate Out",
+                          icon: LogOut,
+                          color: "#d97706",
+                          hidden: v.status !== "Inside Plant",
+                          onClick: () => handleMarkExit(v.id)
+                        }
+                      ]}
+                    />
                   </td>
                 </tr>
               )))}

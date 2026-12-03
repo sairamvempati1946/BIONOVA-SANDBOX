@@ -7,6 +7,9 @@ import {
 } from "lucide-react";
 import Sidebar from "../Sidebar.jsx"; 
 import Header from "../Header.jsx";
+import ModuleDashboardsSummary from "../Common/ModuleDashboardsSummary.jsx";
+import AccessDenied from "../Common/AccessDenied.jsx";
+import { getScreenPermission } from "../../utils/permissions";
 import "../../styles/admin.css";
 import { calculateDynamicPriority } from "../../utils/priority";
 
@@ -770,6 +773,18 @@ const AdminDashboard = ({ userRole, onLogout }) => {
     return list.sort((a, b) => b.overdue - a.overdue);
   }, [tasksList, empMapById, extMapById, externalEmployeesList, employeesList, personFilter, now]);
 
+  const screenPerm = getScreenPermission("ADMIN_DASHBOARD");
+  if (!screenPerm.canView) {
+    return (
+      <AccessDenied
+        title="Admin Dashboard"
+        message="You do not have permission to view the Admin Dashboard. Please contact your administrator."
+        userRole={userRole}
+        onLogout={onLogout}
+      />
+    );
+  }
+
   return (
     <div className="db-shell-container">
       <Sidebar userRole={userRole} onLogout={onLogout} />
@@ -1077,6 +1092,12 @@ const AdminDashboard = ({ userRole, onLogout }) => {
               </div>
             </div>
           </div>
+
+          {/* ===== ENTERPRISE ALL-PLANTS MODULES OVERVIEW ===== */}
+          <ModuleDashboardsSummary
+            scope="ALL"
+            title="Enterprise Operations & Module Dashboards (All Plants)"
+          />
         </main>
       </div>
 

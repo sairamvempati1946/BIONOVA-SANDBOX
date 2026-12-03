@@ -21,8 +21,10 @@ import {
   getStoredData,
   saveStoredData
 } from "./visitorData";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const SafetyClearance = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
   const [safetyLogs, setSafetyLogs] = useState(() =>
     getStoredData(STORAGE_KEYS.SAFETY_CLEARANCE, INITIAL_SAFETY)
   );
@@ -41,7 +43,7 @@ const SafetyClearance = ({ onNavigate }) => {
   const [formData, setFormData] = useState({
     visitorName: "",
     organization: "",
-    inductedBy: "Srinivas Rao (HSE Officer)",
+    inductedBy: "",
     hazardBriefingCompleted: true,
     ppeChecklist: {
       hardHat: true,
@@ -62,6 +64,7 @@ const SafetyClearance = ({ onNavigate }) => {
       inductionDate: new Date().toISOString().slice(0, 10),
       inductionTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       ...formData,
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       status: "Cleared"
     };
 
@@ -71,7 +74,11 @@ const SafetyClearance = ({ onNavigate }) => {
     setIsModalOpen(false);
   };
 
-  const filtered = safetyLogs.filter(
+  const scopedSafetyLogs = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(safetyLogs, (item) => item.plantLocation)
+    : safetyLogs;
+
+  const filtered = scopedSafetyLogs.filter(
     (item) =>
       item.visitorName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       item.organization.toLowerCase().includes(searchTerm.toLowerCase()) ||

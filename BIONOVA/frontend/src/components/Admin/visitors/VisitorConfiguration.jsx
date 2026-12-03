@@ -17,6 +17,7 @@ import {
   getStoredData,
   saveStoredData
 } from "./visitorData";
+import TableActionMenu from "../../TableActionMenu.jsx";
 
 const VisitorConfiguration = ({ onNavigate }) => {
   const [config, setConfig] = useState(() =>
@@ -256,13 +257,16 @@ const VisitorConfiguration = ({ onNavigate }) => {
                     <span className="text-xs text-slate-500">{b.date}</span>
                   </td>
                   <td style={{ textAlign: "right" }}>
-                    <button
-                      onClick={() => handleRemoveBlacklist(i)}
-                      className="vm-action-btn text-red-600"
-                      title="Remove from Blacklist"
-                    >
-                      <Trash2 size={14} />
-                    </button>
+                    <TableActionMenu
+                      actions={[
+                        {
+                          label: "Remove from Blacklist",
+                          icon: Trash2,
+                          danger: true,
+                          onClick: () => handleRemoveBlacklist(i)
+                        }
+                      ]}
+                    />
                   </td>
                 </tr>
               ))}

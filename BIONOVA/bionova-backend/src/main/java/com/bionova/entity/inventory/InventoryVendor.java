@@ -1,5 +1,6 @@
 package com.bionova.entity.inventory;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
@@ -17,6 +18,7 @@ public class InventoryVendor {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @JsonAlias("vendor_code")
     @Column(name = "vendor_code", length = 50)
     private String vendorCode;
 
@@ -29,6 +31,7 @@ public class InventoryVendor {
         return this.vendorCode;
     }
 
+    @JsonAlias("vendor_name")
     @Column(name = "vendor_name", nullable = false, length = 150)
     private String vendorName;
 
@@ -47,9 +50,11 @@ public class InventoryVendor {
     @Column(name = "category", length = 100)
     private String category;
 
+    @JsonAlias("plant_location")
     @Column(name = "plant_location", length = 100)
     private String plantLocation;
 
+    @JsonAlias("contact_person")
     @Column(name = "contact_person", length = 100)
     private String contactPerson;
 
@@ -65,6 +70,7 @@ public class InventoryVendor {
     @Column(name = "pan", length = 30)
     private String pan;
 
+    @JsonAlias("msme_status")
     @Column(name = "msme_status", length = 100)
     private String msmeStatus;
 

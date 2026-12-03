@@ -16,8 +16,11 @@ import {
   getStoredData,
   saveStoredData
 } from "./visitorData";
+import TableActionMenu from "../../TableActionMenu.jsx";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const OverdueTracking = ({ onNavigate }) => {
+  const plantScope = getUserPlantScope();
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
   );
@@ -32,7 +35,10 @@ const OverdueTracking = ({ onNavigate }) => {
 
   const [alertSuccess, setAlertSuccess] = useState("");
 
-  const overdueList = visitors.filter(
+  const scopedVisitors = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(visitors, (v) => v.plantLocation)
+    : visitors;
+  const overdueList = scopedVisitors.filter(
     (v) => (v.isOverdue || v.overdueMinutes > 0) && v.status === "Checked-In"
   );
 
@@ -162,24 +168,22 @@ const OverdueTracking = ({ onNavigate }) => {
                       </div>
                     </td>
                     <td style={{ textAlign: "right" }}>
-                      <div className="d-flex justify-content-end gap-1">
-                        <button
-                          onClick={() => handleTriggerHostAlert(v)}
-                          className="vm-btn-secondary text-xs"
-                          style={{ padding: "5px 10px", borderColor: "#f59e0b", color: "#b45309" }}
-                          title="Alert Host"
-                        >
-                          <Bell size={13} /> Alert Host
-                        </button>
-                        <button
-                          onClick={() => handleForceCheckout(v.id)}
-                          className="vm-btn-secondary text-xs"
-                          style={{ padding: "5px 10px", color: "#dc2626" }}
-                          title="Force Check-Out"
-                        >
-                          <LogOut size={13} /> Exit
-                        </button>
-                      </div>
+                      <TableActionMenu
+                        actions={[
+                          {
+                            label: "Alert Host",
+                            icon: Bell,
+                            color: "#b45309",
+                            onClick: () => handleTriggerHostAlert(v)
+                          },
+                          {
+                            label: "Force Check-Out",
+                            icon: LogOut,
+                            danger: true,
+                            onClick: () => handleForceCheckout(v.id)
+                          }
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))

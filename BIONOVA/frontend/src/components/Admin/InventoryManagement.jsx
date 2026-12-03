@@ -7,6 +7,7 @@ import "../../styles/InventoryManagement.css";
 import { getScreenPermission } from "../../utils/permissions";
 
 // Submodules
+import InventoryDashboard from "./inventory/InventoryDashboard.jsx";
 import AgriInventoryOverview from "./inventory/AgriInventoryOverview.jsx";
 import CivilMaterialsBOM from "./inventory/CivilMaterialsBOM.jsx";
 import FastenersHardware from "./inventory/FastenersHardware.jsx";
@@ -14,9 +15,16 @@ import PipingInstrumentation from "./inventory/PipingInstrumentation.jsx";
 import EquipmentWarranty from "./inventory/EquipmentWarranty.jsx";
 import StockExpiryAlerts from "./inventory/StockExpiryAlerts.jsx";
 import WarehouseWeightbridge from "./inventory/WarehouseWeightbridge.jsx";
-import MultiTierVendorDatabase from "./inventory/MultiTierVendorDatabase.jsx";
 
 const SUBMODULE_CONFIG = {
+  "dashboard": {
+    title: "Inventory Management Dashboard",
+    Component: InventoryDashboard
+  },
+  "agri-stock": {
+    title: "Agri-Feedstock & Core Material Management",
+    Component: AgriInventoryOverview
+  },
   "overview": {
     title: "Agri-Feedstock & Core Material Management",
     Component: AgriInventoryOverview
@@ -44,10 +52,6 @@ const SUBMODULE_CONFIG = {
   "weightbridge": {
     title: "Warehouse Operations & Weightbridge Live Portal",
     Component: WarehouseWeightbridge
-  },
-  "vendors": {
-    title: "Vendor Performance & Contract Ledger",
-    Component: MultiTierVendorDatabase
   }
 };
 
@@ -57,9 +61,13 @@ const InventoryManagement = ({ onLogout }) => {
   const location = useLocation();
 
   // Determine active submodule key based on URL path
-  let activeKey = "overview";
+  let activeKey = "dashboard";
   if (submodule && SUBMODULE_CONFIG[submodule]) {
     activeKey = submodule;
+  } else if (location.pathname === "/inventory/agri-stock") {
+    activeKey = "agri-stock";
+  } else if (location.pathname === "/inventory/overview") {
+    activeKey = "overview";
   } else if (location.pathname === "/inventory/civil-bom") {
     activeKey = "civil-bom";
   } else if (location.pathname === "/inventory/fasteners") {
@@ -72,11 +80,9 @@ const InventoryManagement = ({ onLogout }) => {
     activeKey = "alerts";
   } else if (location.pathname === "/inventory/weightbridge") {
     activeKey = "weightbridge";
-  } else if (location.pathname === "/inventory/vendors") {
-    activeKey = "vendors";
   }
 
-  const currentModule = SUBMODULE_CONFIG[activeKey] || SUBMODULE_CONFIG["overview"];
+  const currentModule = SUBMODULE_CONFIG[activeKey] || SUBMODULE_CONFIG["dashboard"];
   const ActiveComponent = currentModule.Component;
 
   if (!screenPerm.canView) {

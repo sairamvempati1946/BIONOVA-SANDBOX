@@ -32,8 +32,10 @@ import {
   ArrowLeft
 } from "lucide-react";
 import { getInventoryVendors, saveInventoryVendor, deleteInventoryVendor } from "./inventoryApi";
+import TableActionMenu from "../../TableActionMenu.jsx";
 import "../../../styles/InventoryManagement.css";
 import { getScreenPermission } from "../../../utils/permissions";
+import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const STORAGE_KEY = "bionova_vendor_management_v1";
 
@@ -71,16 +73,11 @@ const GRADES = [
 ];
 
 const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
-  const perm = propPerm || getScreenPermission("INVENTORY_MANAGEMENT");
+  const perm = propPerm || getScreenPermission("VENDOR_MANAGEMENT");
+  const plantScope = getUserPlantScope();
+  const [plants, setPlants] = useState([]);
 
-  const [vendors, setVendors] = useState(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch (e) {
-      return [];
-    }
-  });
+  const [vendors, setVendors] = useState([]);
 
   useEffect(() => {
     getInventoryVendors()
@@ -88,6 +85,10 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
         if (Array.isArray(data)) setVendors(data);
       })
       .catch((err) => console.warn("Failed to load inventory vendors:", err));
+    const loadPlants = () => fetchActivePlants().then(setPlants);
+    loadPlants();
+    window.addEventListener("plantsUpdated", loadPlants);
+    return () => window.removeEventListener("plantsUpdated", loadPlants);
   }, []);
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -116,18 +117,18 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
     phone: "",
     email: "",
     address: "",
-    plantLocation: "Plant 1 - Hyderabad East CBG",
-    ratingStars: 4.8,
-    onTimeDeliveryRate: 95.0,
-    qualityAcceptanceRate: 99.0,
+    plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
+    ratingStars: "",
+    onTimeDeliveryRate: "",
+    qualityAcceptanceRate: "",
     performanceGrade: "Grade A+ (Preferred Partner)",
     paymentTerms: "Net 30 Days",
-    creditLimit: 5.0,
+    creditLimit: "",
     activeContractRef: "",
-    contractStartDate: "2026-01-01",
-    contractEndDate: "2027-12-31",
-    slaResponseHours: 24,
-    slaStatus: "100% Compliant",
+    contractStartDate: "",
+    contractEndDate: "",
+    slaResponseHours: "",
+    slaStatus: "",
     notes: ""
   });
 
@@ -135,19 +136,23 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(vendors));
   }, [vendors]);
 
-  // KPIs
-  const totalCount = vendors.length;
-  const tier1Count = vendors.filter(v => (v.tier || "").includes("Tier 1")).length;
-  const tier2Count = vendors.filter(v => (v.tier || "").includes("Tier 2")).length;
-  const tier3Count = vendors.filter(v => (v.tier || "").includes("Tier 3")).length;
-  const msmeCount = vendors.filter(v => (v.msmeStatus || "") !== "Large / Non-MSME").length;
+  // Scoped Vendors & KPIs
+  const scopedVendors = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(vendors, (v) => v.plantLocation)
+    : vendors;
+
+  const totalCount = scopedVendors.length;
+  const tier1Count = scopedVendors.filter(v => (v.tier || "").includes("Tier 1")).length;
+  const tier2Count = scopedVendors.filter(v => (v.tier || "").includes("Tier 2")).length;
+  const tier3Count = scopedVendors.filter(v => (v.tier || "").includes("Tier 3")).length;
+  const msmeCount = scopedVendors.filter(v => (v.msmeStatus || "") !== "Large / Non-MSME").length;
   const msmePercent = totalCount > 0 ? Math.round((msmeCount / totalCount) * 100) : 0;
-  const totalCreditExposure = vendors.reduce((sum, v) => sum + Number(v.creditLimit || 0), 0);
-  const avgOnTime = totalCount > 0 ? (vendors.reduce((s, v) => s + Number(v.onTimeDeliveryRate || 0), 0) / totalCount).toFixed(1) : "0.0";
-  const avgQuality = totalCount > 0 ? (vendors.reduce((s, v) => s + Number(v.qualityAcceptanceRate || 0), 0) / totalCount).toFixed(1) : "0.0";
+  const totalCreditExposure = scopedVendors.reduce((sum, v) => sum + Number(v.creditLimit || 0), 0);
+  const avgOnTime = totalCount > 0 ? (scopedVendors.reduce((s, v) => s + Number(v.onTimeDeliveryRate || 0), 0) / totalCount).toFixed(1) : "0.0";
+  const avgQuality = totalCount > 0 ? (scopedVendors.reduce((s, v) => s + Number(v.qualityAcceptanceRate || 0), 0) / totalCount).toFixed(1) : "0.0";
 
   // Filter Logic
-  const filteredVendors = vendors.filter(item => {
+  const filteredVendors = scopedVendors.filter(item => {
     const term = (searchTerm || "").toLowerCase();
     const matchesSearch =
       (item.vendorCode || item.vendor_code || "").toLowerCase().includes(term) ||
@@ -180,7 +185,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
       phone: "+91 98490 ",
       email: "",
       address: "Industrial Growth Corridor, Telangana",
-      plantLocation: "Plant 1 - Hyderabad East CBG",
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       ratingStars: 4.8,
       onTimeDeliveryRate: 96.0,
       qualityAcceptanceRate: 98.8,
@@ -449,12 +454,32 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
                     Target Plant Facility
                   </label>
-                  <input
-                    type="text"
+                  <select
+                    required
+                    disabled={plantScope.isPlantRestricted}
                     value={formData.plantLocation}
                     onChange={(e) => setFormData({ ...formData, plantLocation: e.target.value })}
-                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
-                  />
+                    style={{
+                      width: "100%",
+                      padding: "9px 12px",
+                      borderRadius: "8px",
+                      border: "1px solid #cbd5e1",
+                      fontSize: "13.5px",
+                      backgroundColor: plantScope.isPlantRestricted ? "#f8fafc" : "#ffffff",
+                      cursor: plantScope.isPlantRestricted ? "not-allowed" : "pointer",
+                      boxSizing: "border-box"
+                    }}
+                  >
+                    <option value="">-- Choose Target Plant Facility --</option>
+                    {plants.map(p => {
+                      const pName = p.pltNm || p.plantNm || p.name;
+                      const pId = p.pltId || p.plantId || p.id || pName;
+                      return <option key={pId} value={pName}>{pName}</option>;
+                    })}
+                    {plantScope.isPlantRestricted && formData.plantLocation && !plants.some(p => (p.pltNm || p.plantNm || p.name) === formData.plantLocation) && (
+                      <option value={formData.plantLocation}>{formData.plantLocation}</option>
+                    )}
+                  </select>
                 </div>
 
                 <div>
@@ -1082,29 +1107,26 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
 
                       {/* Actions */}
                       <td style={{ textAlign: "right" }}>
-                        <div className="inv-action-btn-group" style={{ justifyContent: "flex-end" }}>
-                          <button
-                            className="inv-action-btn view"
-                            onClick={() => handleOpenDetail(vendor)}
-                            title="View Complete Vendor Dossier"
-                          >
-                            <Eye size={15} />
-                          </button>
-                          <button
-                            className="inv-action-btn edit"
-                            onClick={() => handleOpenEdit(vendor)}
-                            title="Edit Vendor Details"
-                          >
-                            <Edit2 size={15} />
-                          </button>
-                          <button
-                            className="inv-action-btn delete"
-                            onClick={() => handleDelete(vendor.id)}
-                            title="Delete Vendor Profile"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
+                        <TableActionMenu
+                          actions={[
+                            {
+                              label: "View Vendor Dossier",
+                              icon: Eye,
+                              onClick: () => handleOpenDetail(vendor)
+                            },
+                            {
+                              label: "Edit Vendor",
+                              icon: Edit2,
+                              onClick: () => handleOpenEdit(vendor)
+                            },
+                            {
+                              label: "Delete Vendor",
+                              icon: Trash2,
+                              danger: true,
+                              onClick: () => handleDelete(vendor.id)
+                            }
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

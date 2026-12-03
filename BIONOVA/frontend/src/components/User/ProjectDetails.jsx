@@ -5,6 +5,8 @@ import { safeFetch } from "../../utils/api";
 import { calculateDynamicPriority } from "../../utils/priority";
 import Sidebar from '../Sidebar.jsx';
 import Header from '../Header.jsx';
+import AccessDenied from '../Common/AccessDenied.jsx';
+import { getCombinedScreenPermission } from '../../utils/permissions';
 import ProjectOverview from './ProjectOverview.jsx';
 import ProjectMilestonesTab from './ProjectMilestonesTab.jsx';
 import ProjectGanttChart from './ProjectGanttChart.jsx';
@@ -426,6 +428,18 @@ const ProjectDetails = ({ userRole, onLogout }) => {
     }
     return <span style={{ display: 'block', marginTop: '4px', fontSize: '14px' }}>{text}</span>;
   };
+
+  const screenPerm = getCombinedScreenPermission("MY_PROJECTS", "LIVE_PROJECT_LIST", "PROJECT_DASHBOARD");
+  if (!screenPerm.canView) {
+    return (
+      <AccessDenied
+        title="Project Details"
+        message="You do not have permission to view Project Details. Please contact your administrator."
+        userRole={userRole}
+        onLogout={onLogout}
+      />
+    );
+  }
 
   return (
     <div className="proj-shell-container">

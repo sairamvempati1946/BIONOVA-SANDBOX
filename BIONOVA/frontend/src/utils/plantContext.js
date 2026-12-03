@@ -1,11 +1,5 @@
 // Central utility for real plant master data and user plant access scoping
-
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
-
-export const getAuthHeaders = () => ({
-  "Content-Type": "application/json",
-  "Authorization": `Bearer ${sessionStorage.getItem("authToken") || ""}`
-});
+import { apiGet } from "./api";
 
 /**
  * Returns the current logged-in user's plant context and restriction status.
@@ -86,15 +80,11 @@ export const isPlantMatch = (itemPlant, targetPlant) => {
 export const fetchActivePlants = async () => {
   let plants = [];
   try {
-    const res = await fetch(`${apiBaseUrl}/api/plants`, {
-      headers: getAuthHeaders()
-    });
-    if (res.ok) {
-      plants = await res.json();
-      if (Array.isArray(plants) && plants.length > 0) {
-        localStorage.setItem("bionova_real_plants", JSON.stringify(plants));
-        return plants;
-      }
+    const res = await apiGet("/api/plants");
+    if (Array.isArray(res) && res.length > 0) {
+      plants = res;
+      localStorage.setItem("bionova_real_plants", JSON.stringify(plants));
+      return plants;
     }
   } catch (e) {
     console.warn("Failed to fetch plants from API, trying cache", e);

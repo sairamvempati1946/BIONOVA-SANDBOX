@@ -1650,9 +1650,6 @@ const ProjectCreation = ({ userRole, onLogout }) => {
         <Header
           title="Project Creation"
           showSearch={false}
-          userName="Syed Mohammad Johny Basha"
-          userRole="Web Developer"
-          initials="SB"
         />
 
         <main className="proj-main" style={{ padding: '24px' }}>

@@ -62,7 +62,10 @@ public class TeamMemberController {
     }
 
     private boolean isAdmin(Employee emp) {
-        return emp != null && "vsv.vempati@gmail.com".equalsIgnoreCase(emp.getEmail());
+        if (emp == null) return false;
+        org.springframework.security.core.Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equalsIgnoreCase(a.getAuthority()));
     }
 
     // ─────────────────────────────────────────────────────────────────────────

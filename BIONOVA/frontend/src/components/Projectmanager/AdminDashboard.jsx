@@ -238,13 +238,9 @@ const AdminDashboard = ({ userRole, onLogout }) => {
     if (storedName && storedName.trim() !== "" && storedName !== "User" && !storedName.includes("@")) {
       setUserName(storedName);
     } else if (email) {
-      if (email === "admin@example.com" || email === "admin@atirath.com") {
-        setUserName("Syed Mohammad Johny Basha");
-      } else {
-        let namePart = email.split("@")[0].replace(/[0-9]/g, '');
-        namePart = namePart.split(/[._-]/).filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-        setUserName(namePart || "User");
-      }
+      let namePart = email.split("@")[0].replace(/[0-9]/g, '');
+      namePart = namePart.split(/[._-]/).filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+      setUserName(namePart || "User");
     }
     fetchMetrics();
     const handleRefresh = () => fetchMetrics();

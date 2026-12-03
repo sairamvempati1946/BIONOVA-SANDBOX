@@ -458,9 +458,6 @@ const DesignationCreation = ({ userRole, onLogout }) => {
         <Header
           title="Designation Creation"
           showSearch={false}
-          userName="Syed Mohammad Johny Basha"
-          userRole="Web Developer"
-          initials="SB"
         />
 
         <main className="desig-main" style={{ padding: '24px' }}>

@@ -587,9 +587,6 @@ const DepartmentCreation = ({ userRole, onLogout }) => {
         <Header
           title="Department Creation"
           showSearch={false}
-          userName="Syed Mohammad Johny Basha"
-          userRole="Web Developer"
-          initials="SB"
         />
 
         <main className="dept-main" style={{ padding: '24px' }}>

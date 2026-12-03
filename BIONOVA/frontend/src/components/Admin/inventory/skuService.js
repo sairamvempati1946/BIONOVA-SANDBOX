@@ -1,11 +1,8 @@
 // ==========================================================================
 // Centralized Dynamic SKU Code Generation Service
-// Connects to Spring Boot /api/inventory/sku and Supabase PostgreSQL
+// Connects to Spring Boot /api/inventory/sku
 // ==========================================================================
 import { apiGet, apiPost } from "../../../utils/api";
-
-const SUPABASE_URL = "https://daaoeapbouspxcuprsqx.supabase.co";
-const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRhYW9lYXBib3VzcHhjdXByc3F4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4MTI1NDI5MCwiZXhwIjoyMDk2ODMwMjkwfQ.h824ASj8U-DhJFY8tDUThMa9DuxSD3lUxdliV3fCDbE";
 
 const STORAGE_KEY_MASTER = "bionova_sku_master_cache_v1";
 
@@ -193,45 +190,20 @@ export function getSkuMasterDataSync() {
 }
 
 /**
- * Asynchronously fetch master data from Backend or Supabase
+ * Asynchronously fetch master data from Spring Boot Backend
  */
 export async function fetchSkuMasterData() {
-  // 1. Try Spring Boot Backend
   try {
     const res = await apiGet("/api/inventory/sku/master-data");
     if (res && typeof res === "object" && Object.keys(res).length > 0) {
       localStorage.setItem(STORAGE_KEY_MASTER, JSON.stringify(res));
       return res;
     }
-  } catch (e) {}
+  } catch (e) {
+    console.warn("Failed to fetch SKU master data from backend:", e);
+  }
 
-  // 2. Try Supabase REST
-  try {
-    const url = `${SUPABASE_URL}/rest/v1/inventory_sku_master?select=*&is_active=eq.true&order=category.asc,option_type.asc,sort_order.asc`;
-    const res = await fetch(url, {
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`
-      }
-    });
-    if (res.ok) {
-      const list = await res.json();
-      if (Array.isArray(list) && list.length > 0) {
-        const grouped = {};
-        list.forEach(item => {
-          const cat = item.category;
-          const opt = item.option_type;
-          if (!grouped[cat]) grouped[cat] = {};
-          if (!grouped[cat][opt]) grouped[cat][opt] = [];
-          grouped[cat][opt].push(item);
-        });
-        localStorage.setItem(STORAGE_KEY_MASTER, JSON.stringify(grouped));
-        return grouped;
-      }
-    }
-  } catch (e) {}
-
-  // 3. Fallback to bundled defaults
+  // Fallback to bundled defaults
   localStorage.setItem(STORAGE_KEY_MASTER, JSON.stringify(DEFAULT_MASTER_DATA));
   return DEFAULT_MASTER_DATA;
 }
@@ -242,22 +214,15 @@ export async function fetchSkuMasterData() {
 export async function fetchNextSerial(prefix = "AGR") {
   const normPrefix = prefix.toUpperCase();
   try {
-    const url = `${SUPABASE_URL}/rest/v1/sku_sequence_counter?category_prefix=eq.${normPrefix}&select=*`;
-    const res = await fetch(url, {
-      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data[0]) {
-        const next = Number(data[0].current_sequence || 0) + 1;
-        return String(next).padStart(4, "0");
-      }
+    const res = await apiGet(`/api/inventory/sku/next-serial?prefix=${encodeURIComponent(normPrefix)}`);
+    if (res && res.serial) {
+      return String(res.serial).padStart(4, "0");
     }
-  } catch (e) {}
+  } catch (e) {
+    console.warn("Failed to fetch next SKU serial from backend:", e);
+  }
 
-  // Default fallback serials
-  const defaults = { AGR: "0005", PCB: "0004", FST: "0004", PIP: "0003", INS: "0002" };
-  return defaults[normPrefix] || "0001";
+  return "0001";
 }
 
 /**
@@ -407,57 +372,20 @@ export function generateLiveSkuPreview(category, specs = {}, nextSerial = "0001"
 }
 
 /**
- * Atomically allocate the unique SKU on the backend or increment Supabase sequence counter
+ * Atomically allocate the unique SKU on the backend
  */
 export async function allocateBackendSku(category, specs = {}) {
-  // 1. Try Spring Boot Backend
   try {
     const res = await apiPost("/api/inventory/sku/allocate", {
       category,
       ...specs
     });
     if (res && res.sku) return res.sku;
-  } catch (e) {}
+  } catch (e) {
+    console.warn("Failed to allocate SKU on backend:", e);
+  }
 
-  // 2. Try Supabase Atomic Counter Update
-  try {
-    const prefix = category === "INSTRUMENTATION" || (category === "PIPING" && (specs.subType === "INSTRUMENTATION" || specs.instrumentType))
-      ? "INS"
-      : (category === "AGRI" ? "AGR" : (category === "CIVIL_BOM" ? "PCB" : (category === "FASTENERS" ? "FST" : "PIP")));
-
-    // Read current
-    const readUrl = `${SUPABASE_URL}/rest/v1/sku_sequence_counter?category_prefix=eq.${prefix}&select=*`;
-    const readRes = await fetch(readUrl, {
-      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
-    });
-    if (readRes.ok) {
-      const rows = await readRes.json();
-      if (Array.isArray(rows) && rows[0]) {
-        const nextSeq = Number(rows[0].current_sequence || 0) + 1;
-        const serialStr = String(nextSeq).padStart(4, "0");
-        const preview = generateLiveSkuPreview(category, specs, serialStr);
-
-        // Update counter in Supabase
-        await fetch(`${SUPABASE_URL}/rest/v1/sku_sequence_counter?category_prefix=eq.${prefix}`, {
-          method: "PATCH",
-          headers: {
-            apikey: SUPABASE_KEY,
-            Authorization: `Bearer ${SUPABASE_KEY}`,
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify({
-            current_sequence: nextSeq,
-            last_assigned_sku: preview.sku,
-            updated_at: new Date().toISOString()
-          })
-        });
-
-        return preview.sku;
-      }
-    }
-  } catch (e) {}
-
-  // 3. Fallback client preview
+  // Fallback client preview
   const serial = await fetchNextSerial(category.slice(0, 3));
   return generateLiveSkuPreview(category, specs, serial).sku;
 }

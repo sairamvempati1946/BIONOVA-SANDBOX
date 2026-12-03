@@ -244,7 +244,7 @@ const UserTaskBoard = ({ userRole, onLogout }) => {
       ]);
 
       const empId = profileRes?.empId;
-      const isAdmin = profileRes?.email === 'vsv.vempati@gmail.com';
+      const isAdmin = (userRole || '').toLowerCase() === 'admin';
 
       const hasSpData = Array.isArray(myTasksSpData) && myTasksSpData.length > 0;
       const spProjectTaskIds = new Set();

@@ -1,66 +1,60 @@
 // ==========================================================================
 // BioNova Inventory Module - Centralized Live API Service
-// Connected to Supabase PostgreSQL & Render/Local Spring Boot Backend
+// Connects exclusively to Spring Boot Backend (/api/inventory/**)
 // ==========================================================================
 import { apiGet, apiPost, apiPut, apiDelete } from "../../../utils/api";
 
-const SUPABASE_URL = "https://daaoeapbouspxcuprsqx.supabase.co";
-const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRhYW9lYXBib3VzcHhjdXByc3F4Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4MTI1NDI5MCwiZXhwIjoyMDk2ODMwMjkwfQ.h824ASj8U-DhJFY8tDUThMa9DuxSD3lUxdliV3fCDbE";
+function isPersistedId(id) {
+  return typeof id === "number" && id > 0 && id < 1000000000000;
+}
 
-const supabaseHeaders = {
-  apikey: SUPABASE_KEY,
-  Authorization: `Bearer ${SUPABASE_KEY}`,
-  "Content-Type": "application/json",
-  Prefer: "return=representation"
-};
+function createInventoryCrud(endpoint, mapper) {
+  return {
+    async getAll() {
+      try {
+        const res = await apiGet(`/api/inventory/${endpoint}`);
+        if (Array.isArray(res)) {
+          return res.map(mapper);
+        }
+      } catch (err) {
+        console.error(`Failed to fetch /api/inventory/${endpoint}:`, err);
+      }
+      return [];
+    },
 
-// Local storage helpers
-const getLocal = (key, defaultVal = []) => {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : defaultVal;
-  } catch (e) {
-    return defaultVal;
-  }
-};
+    async save(item, id = null) {
+      const candidateId = id ?? item.id;
+      const isUpdate = isPersistedId(candidateId);
+      const payload = { ...item, id: isUpdate ? candidateId : undefined };
+      try {
+        const apiRes = isUpdate
+          ? await apiPut(`/api/inventory/${endpoint}/${candidateId}`, payload)
+          : await apiPost(`/api/inventory/${endpoint}`, payload);
+        if (apiRes && apiRes.id) {
+          return mapper(apiRes);
+        }
+      } catch (err) {
+        console.error(`Failed to save /api/inventory/${endpoint}:`, err);
+      }
+      return { ...item, id: candidateId || Date.now() };
+    },
 
-const setLocal = (key, data) => {
-  try {
-    localStorage.setItem(key, JSON.stringify(data));
-  } catch (e) {}
-};
-
-// Generic Supabase REST caller
-async function supabaseFetch(table, method = "GET", query = "", body = null) {
-  try {
-    const url = `${SUPABASE_URL}/rest/v1/${table}${query ? (query.startsWith("?") ? query : `?${query}`) : ""}`;
-    const opts = {
-      method,
-      headers: supabaseHeaders
-    };
-    if (body) {
-      opts.body = JSON.stringify(body);
+    async remove(id) {
+      if (!isPersistedId(id)) return false;
+      try {
+        await apiDelete(`/api/inventory/${endpoint}/${id}`);
+        return true;
+      } catch (err) {
+        console.error(`Failed to delete /api/inventory/${endpoint}/${id}:`, err);
+        return false;
+      }
     }
-    const res = await fetch(url, opts);
-    if (!res.ok) {
-      const errText = await res.text();
-      console.warn(`Supabase ${method} ${table} error (${res.status}):`, errText);
-      return null;
-    }
-    if (method === "DELETE") return true;
-    const data = await res.json();
-    return data;
-  } catch (err) {
-    console.warn(`Supabase network error on ${table}:`, err);
-    return null;
-  }
+  };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 1. ITEMS (inventory_items)
 // ─────────────────────────────────────────────────────────────────────────────
-const STORAGE_KEY_ITEMS = "bionova_inventory_items_v1";
-
 function mapItemFromDb(r) {
   return {
     id: r.id,
@@ -81,107 +75,22 @@ function mapItemFromDb(r) {
   };
 }
 
-function mapItemToDb(item) {
-  return {
-    sku: item.sku || `INV-${Date.now().toString().slice(-6)}`,
-    name: item.name || "",
-    category: item.category || "Seeds",
-    batch_no: item.batchNo || item.batch_no || "",
-    current_stock: Number(item.currentStock ?? item.current_stock ?? 0),
-    reorder_threshold: Number(item.reorderThreshold ?? item.reorder_threshold ?? 0),
-    uom: item.uom || "Kg",
-    plant_location: item.plantLocation || item.plant_location || "",
-    unit_cost: Number(item.unitCost ?? item.unit_cost ?? 0),
-    expiry_date: item.expiryDate || item.expiry_date || "",
-    status: item.status || "In Stock",
-    remarks: item.notes || item.remarks || ""
-  };
-}
-
-export async function getInventoryItems() {
-  // 1. Try Supabase direct
-  const sbData = await supabaseFetch("inventory_items", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData)) {
-    const mapped = sbData.map(mapItemFromDb);
-    setLocal(STORAGE_KEY_ITEMS, mapped);
-    return mapped;
-  }
-  // 2. Try Backend
-  try {
-    const res = await apiGet("/api/inventory/items");
-    if (Array.isArray(res)) {
-      const mapped = res.map(mapItemFromDb);
-      setLocal(STORAGE_KEY_ITEMS, mapped);
-      return mapped;
-    }
-  } catch (e) {}
-  return [];
-}
-
-export async function saveInventoryItem(item, id = null) {
-  const isUpdate = Boolean(id || (item.id && typeof item.id === "number" && item.id < 1000000000000));
-  const recordId = id || (isUpdate ? item.id : null);
-  const dbPayload = mapItemToDb(item);
-
-  let savedRecord = null;
-
-  // Supabase save
-  if (isUpdate && recordId) {
-    const res = await supabaseFetch("inventory_items", "PATCH", `id=eq.${recordId}`, dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapItemFromDb(res[0]);
-  } else {
-    const res = await supabaseFetch("inventory_items", "POST", "", dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapItemFromDb(res[0]);
-  }
-
-  // Backend fallback sync ONLY if Supabase direct failed (using camelCase for Spring Boot)
-  if (!savedRecord) {
-    try {
-      const apiRes = isUpdate && recordId
-        ? await apiPut(`/api/inventory/items/${recordId}`, { ...item, id: recordId })
-        : await apiPost("/api/inventory/items", { ...item, id: undefined });
-      if (apiRes && apiRes.id) savedRecord = mapItemFromDb(apiRes);
-    } catch (e) {}
-  }
-
-  const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
-
-  // Update local cache
-  const current = getLocal(STORAGE_KEY_ITEMS, []);
-  let updated;
-  if (isUpdate && recordId) {
-    updated = current.map(it => (it.id === recordId ? { ...it, ...finalItem } : it));
-  } else {
-    updated = [finalItem, ...current.filter(it => it.id !== finalItem.id)];
-  }
-  setLocal(STORAGE_KEY_ITEMS, updated);
-
-  return finalItem;
-}
-
-export async function deleteInventoryItem(id) {
-  await supabaseFetch("inventory_items", "DELETE", `id=eq.${id}`);
-  try {
-    await apiDelete(`/api/inventory/items/${id}`);
-  } catch (e) {}
-  const current = getLocal(STORAGE_KEY_ITEMS, []);
-  setLocal(STORAGE_KEY_ITEMS, current.filter(it => it.id !== id));
-  return true;
-}
+const itemsCrud = createInventoryCrud("items", mapItemFromDb);
+export const getInventoryItems = itemsCrud.getAll;
+export const saveInventoryItem = itemsCrud.save;
+export const deleteInventoryItem = itemsCrud.remove;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 2. CIVIL MATERIALS BOM (inventory_civil_bom)
 // ─────────────────────────────────────────────────────────────────────────────
-const STORAGE_KEY_CIVIL = "bionova_civil_materials_bom_v1";
-
 function mapCivilFromDb(r) {
-  const p = r.planned_qty ?? r.bomRequiredQty ?? 0;
-  const i = r.issued_qty ?? r.allocatedQty ?? 0;
+  const p = r.planned_qty ?? r.bomRequiredQty ?? r.plannedQty ?? 0;
+  const i = r.issued_qty ?? r.allocatedQty ?? r.issuedQty ?? 0;
   return {
     id: r.id,
-    code: r.spec_code || r.code || "",
+    code: r.spec_code || r.code || r.specCode || "",
     specCode: r.spec_code || r.specCode || "",
-    name: r.material_name || r.name || "",
+    name: r.material_name || r.name || r.materialName || "",
     materialName: r.material_name || r.materialName || "",
     stage: r.stage || "",
     category: r.stage || "Structural Steel",
@@ -194,9 +103,9 @@ function mapCivilFromDb(r) {
     uom: r.uom || "MT",
     supplier: r.supplier || "",
     deliveryStatus: r.delivery_status || r.deliveryStatus || "Stock Available",
-    status: r.delivery_status || r.status || "Stock Available",
-    unitCost: Number(r.cost_per_unit ?? r.unitCost ?? 0),
-    costPerUnit: Number(r.cost_per_unit ?? r.costPerUnit ?? 0),
+    status: r.delivery_status || r.status || r.deliveryStatus || "Stock Available",
+    unitCost: Number(r.cost_per_unit ?? r.unitCost ?? r.costPerUnit ?? 0),
+    costPerUnit: Number(r.cost_per_unit ?? r.costPerUnit ?? r.unitCost ?? 0),
     inspectionStatus: r.inspection_status || r.inspectionStatus || "Passed 3rd-Party QC",
     gradeSpec: r.grade_spec || r.gradeSpec || "IS Standard Grade",
     targetStructure: r.target_structure || r.targetStructure || "Anaerobic Digester Complex",
@@ -204,94 +113,18 @@ function mapCivilFromDb(r) {
   };
 }
 
-function mapCivilToDb(item) {
-  return {
-    spec_code: item.code || item.specCode || item.spec_code || `CIV-${Date.now().toString().slice(-5)}`,
-    material_name: item.name || item.materialName || item.material_name || "",
-    stage: item.stage || item.category || "Structural Steel",
-    planned_qty: Number(item.bomRequiredQty ?? item.plannedQty ?? item.planned_qty ?? 0),
-    issued_qty: Number(item.allocatedQty ?? item.issuedQty ?? item.issued_qty ?? 0),
-    uom: item.uom || "MT",
-    supplier: item.supplier || "",
-    delivery_status: item.deliveryStatus || item.status || item.delivery_status || "Stock Available",
-    cost_per_unit: Number(item.unitCost ?? item.costPerUnit ?? item.cost_per_unit ?? 0),
-    inspection_status: item.inspectionStatus || item.inspection_status || "Passed 3rd-Party QC",
-    plant_location: (item.plantLocation || item.plant_location || "").slice(0, 100)
-  };
-}
-
-export async function getCivilMaterials() {
-  const sbData = await supabaseFetch("inventory_civil_bom", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData)) {
-    const mapped = sbData.map(mapCivilFromDb);
-    setLocal(STORAGE_KEY_CIVIL, mapped);
-    return mapped;
-  }
-  try {
-    const res = await apiGet("/api/inventory/civil-bom");
-    if (Array.isArray(res)) {
-      const mapped = res.map(mapCivilFromDb);
-      setLocal(STORAGE_KEY_CIVIL, mapped);
-      return mapped;
-    }
-  } catch (e) {}
-  return [];
-}
-
-export async function saveCivilMaterial(item, id = null) {
-  const isUpdate = Boolean(id || (item.id && typeof item.id === "number" && item.id < 1000000000000));
-  const recordId = id || (isUpdate ? item.id : null);
-  const dbPayload = mapCivilToDb(item);
-
-  let savedRecord = null;
-  if (isUpdate && recordId) {
-    const res = await supabaseFetch("inventory_civil_bom", "PATCH", `id=eq.${recordId}`, dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapCivilFromDb(res[0]);
-  } else {
-    const res = await supabaseFetch("inventory_civil_bom", "POST", "", dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapCivilFromDb(res[0]);
-  }
-
-  if (!savedRecord) {
-    try {
-      const apiRes = isUpdate && recordId
-        ? await apiPut(`/api/inventory/civil-bom/${recordId}`, { ...item, id: recordId })
-        : await apiPost("/api/inventory/civil-bom", { ...item, id: undefined });
-      if (apiRes && apiRes.id) savedRecord = mapCivilFromDb(apiRes);
-    } catch (e) {}
-  }
-
-  const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
-  const current = getLocal(STORAGE_KEY_CIVIL, []);
-  let updated;
-  if (isUpdate && recordId) {
-    updated = current.map(it => (it.id === recordId ? { ...it, ...finalItem } : it));
-  } else {
-    updated = [finalItem, ...current.filter(it => it.id !== finalItem.id)];
-  }
-  setLocal(STORAGE_KEY_CIVIL, updated);
-  return finalItem;
-}
-
-export async function deleteCivilMaterial(id) {
-  await supabaseFetch("inventory_civil_bom", "DELETE", `id=eq.${id}`);
-  try {
-    await apiDelete(`/api/inventory/civil-bom/${id}`);
-  } catch (e) {}
-  const current = getLocal(STORAGE_KEY_CIVIL, []);
-  setLocal(STORAGE_KEY_CIVIL, current.filter(it => it.id !== id));
-  return true;
-}
+const civilCrud = createInventoryCrud("civil-bom", mapCivilFromDb);
+export const getCivilMaterials = civilCrud.getAll;
+export const saveCivilMaterial = civilCrud.save;
+export const deleteCivilMaterial = civilCrud.remove;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. FASTENERS & HARDWARE (inventory_fasteners)
 // ─────────────────────────────────────────────────────────────────────────────
-const STORAGE_KEY_FASTENERS = "bionova_fasteners_inventory_v1";
-
 function mapFastenerFromDb(r) {
   return {
     id: r.id,
-    sku: r.item_code || r.sku || "",
+    sku: r.item_code || r.sku || r.itemCode || "",
     itemCode: r.item_code || r.itemCode || "",
     name: r.description || r.name || "",
     description: r.description || r.name || "",
@@ -302,14 +135,14 @@ function mapFastenerFromDb(r) {
     coating: r.coating || "Hot-Dip Galvanized",
     batchNo: r.batch_no || r.batchNo || "BAT-2026-FST01",
     heatNo: r.heat_no || r.heatNo || "HT-77210",
-    mtcCertNo: r.standard_cert || r.mtcCertNo || "",
+    mtcCertNo: r.standard_cert || r.mtcCertNo || r.standardCert || "",
     standardCert: r.standard_cert || r.standardCert || "",
-    location: r.bin_location || r.location || "Rack B-04 / Bin 12",
+    location: r.bin_location || r.location || r.binLocation || "Rack B-04 / Bin 12",
     binLocation: r.bin_location || r.binLocation || "Rack B-04 / Bin 12",
-    currentStock: Number(r.in_stock ?? r.currentStock ?? 0),
-    inStock: Number(r.in_stock ?? r.inStock ?? 0),
-    reorderThreshold: Number(r.reorder_level ?? r.reorderThreshold ?? 0),
-    reorderLevel: Number(r.reorder_level ?? r.reorderLevel ?? 0),
+    currentStock: Number(r.in_stock ?? r.currentStock ?? r.inStock ?? 0),
+    inStock: Number(r.in_stock ?? r.inStock ?? r.currentStock ?? 0),
+    reorderThreshold: Number(r.reorder_level ?? r.reorderThreshold ?? r.reorderLevel ?? 0),
+    reorderLevel: Number(r.reorder_level ?? r.reorderLevel ?? r.reorderThreshold ?? 0),
     uom: r.uom || "Nos",
     unitCost: Number(r.unit_cost ?? r.unitCost ?? 85),
     supplier: r.supplier || "Sundram Fasteners Ltd",
@@ -318,111 +151,35 @@ function mapFastenerFromDb(r) {
   };
 }
 
-function mapFastenerToDb(item) {
-  return {
-    item_code: item.sku || item.itemCode || item.item_code || `FST-${Date.now().toString().slice(-6)}`,
-    description: item.name || item.description || "",
-    grade: item.grade || "Grade 10.9",
-    size: item.threadSpec || item.size || "",
-    in_stock: Number(item.currentStock ?? item.inStock ?? item.in_stock ?? 0),
-    reorder_level: Number(item.reorderThreshold ?? item.reorderLevel ?? item.reorder_level ?? 0),
-    uom: item.uom || "Nos",
-    bin_location: item.location || item.binLocation || item.bin_location || "Rack B-04 / Bin 12",
-    supplier: item.supplier || "",
-    standard_cert: item.mtcCertNo || item.standardCert || item.standard_cert || "",
-    plant_location: (item.plantLocation || item.plant_location || "").slice(0, 100)
-  };
-}
-
-export async function getFasteners() {
-  const sbData = await supabaseFetch("inventory_fasteners", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData)) {
-    const mapped = sbData.map(mapFastenerFromDb);
-    setLocal(STORAGE_KEY_FASTENERS, mapped);
-    return mapped;
-  }
-  try {
-    const res = await apiGet("/api/inventory/fasteners");
-    if (Array.isArray(res)) {
-      const mapped = res.map(mapFastenerFromDb);
-      setLocal(STORAGE_KEY_FASTENERS, mapped);
-      return mapped;
-    }
-  } catch (e) {}
-  return [];
-}
-
-export async function saveFastener(item, id = null) {
-  const isUpdate = Boolean(id || (item.id && typeof item.id === "number" && item.id < 1000000000000));
-  const recordId = id || (isUpdate ? item.id : null);
-  const dbPayload = mapFastenerToDb(item);
-
-  let savedRecord = null;
-  if (isUpdate && recordId) {
-    const res = await supabaseFetch("inventory_fasteners", "PATCH", `id=eq.${recordId}`, dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapFastenerFromDb(res[0]);
-  } else {
-    const res = await supabaseFetch("inventory_fasteners", "POST", "", dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapFastenerFromDb(res[0]);
-  }
-
-  if (!savedRecord) {
-    try {
-      const apiRes = isUpdate && recordId
-        ? await apiPut(`/api/inventory/fasteners/${recordId}`, { ...item, id: recordId })
-        : await apiPost("/api/inventory/fasteners", { ...item, id: undefined });
-      if (apiRes && apiRes.id) savedRecord = mapFastenerFromDb(apiRes);
-    } catch (e) {}
-  }
-
-  const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
-  const current = getLocal(STORAGE_KEY_FASTENERS, []);
-  let updated;
-  if (isUpdate && recordId) {
-    updated = current.map(it => (it.id === recordId ? { ...it, ...finalItem } : it));
-  } else {
-    updated = [finalItem, ...current.filter(it => it.id !== finalItem.id)];
-  }
-  setLocal(STORAGE_KEY_FASTENERS, updated);
-  return finalItem;
-}
-
-export async function deleteFastener(id) {
-  await supabaseFetch("inventory_fasteners", "DELETE", `id=eq.${id}`);
-  try {
-    await apiDelete(`/api/inventory/fasteners/${id}`);
-  } catch (e) {}
-  const current = getLocal(STORAGE_KEY_FASTENERS, []);
-  setLocal(STORAGE_KEY_FASTENERS, current.filter(it => it.id !== id));
-  return true;
-}
+const fastenersCrud = createInventoryCrud("fasteners", mapFastenerFromDb);
+export const getFasteners = fastenersCrud.getAll;
+export const saveFastener = fastenersCrud.save;
+export const deleteFastener = fastenersCrud.remove;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 4. PIPING & INSTRUMENTATION (inventory_piping)
 // ─────────────────────────────────────────────────────────────────────────────
-const STORAGE_KEY_PIPING = "bionova_piping_spares_v1";
-
 function mapPipingFromDb(r) {
   return {
     id: r.id,
     tagNo: r.tag_no || r.tagNo || "",
     tag_no: r.tag_no || r.tagNo || "",
-    name: r.component_name || r.name || "",
+    name: r.component_name || r.name || r.componentName || "",
     componentName: r.component_name || r.componentName || "",
-    pidLineRef: r.pnd_ref || r.pidLineRef || "",
+    pidLineRef: r.pnd_ref || r.pidLineRef || r.pndRef || "",
     pndRef: r.pnd_ref || r.pndRef || "",
     sizeRating: r.pressure_rating || r.line_size || r.sizeRating || "DN80 ANSI 150# RF",
     pressureRating: r.pressure_rating || r.pressureRating || "ANSI 150# RF",
     lineSize: r.line_size || r.lineSize || "DN80",
-    material: r.material_moc || r.material || "SS 316L",
+    material: r.material_moc || r.material || r.materialMoc || "SS 316L",
     materialMoc: r.material_moc || r.materialMoc || "SS 316L",
-    currentStock: Number(r.stock_qty ?? r.currentStock ?? 0),
-    stockQty: Number(r.stock_qty ?? r.stockQty ?? 0),
-    reorderThreshold: Number(r.reorder_point ?? r.reorderThreshold ?? 0),
-    reorderPoint: Number(r.reorder_point ?? r.reorderPoint ?? 0),
-    category: r.valve_type || r.category || "Manual Valves",
+    currentStock: Number(r.stock_qty ?? r.currentStock ?? r.stockQty ?? 0),
+    stockQty: Number(r.stock_qty ?? r.stockQty ?? r.currentStock ?? 0),
+    reorderThreshold: Number(r.reorder_point ?? r.reorderThreshold ?? r.reorderPoint ?? 0),
+    reorderPoint: Number(r.reorder_point ?? r.reorderPoint ?? r.reorderThreshold ?? 0),
+    category: r.valve_type || r.category || r.valveType || "Manual Valves",
     valveType: r.valve_type || r.valveType || "Manual Valves",
-    location: r.plant_location || r.location || "",
+    location: r.plant_location || r.location || r.plantLocation || "",
     plantLocation: r.plant_location || r.plantLocation || "",
     uom: r.uom || "Units",
     unitCost: Number(r.unit_cost ?? r.unitCost ?? 45000),
@@ -431,201 +188,51 @@ function mapPipingFromDb(r) {
   };
 }
 
-function mapPipingToDb(item) {
-  return {
-    tag_no: item.tagNo || item.tag_no || `PID-${Date.now().toString().slice(-5)}`,
-    component_name: item.name || item.componentName || item.component_name || "",
-    pnd_ref: item.pidLineRef || item.pndRef || item.pnd_ref || "",
-    line_size: (item.lineSize || item.sizeRating || "DN80").slice(0, 50),
-    pressure_rating: (item.pressureRating || item.sizeRating || "ANSI 150#").slice(0, 50),
-    material_moc: (item.material || item.materialMoc || "SS 316L").slice(0, 50),
-    stock_qty: Number(item.currentStock ?? item.stockQty ?? item.stock_qty ?? 0),
-    reorder_point: Number(item.reorderThreshold ?? item.reorderPoint ?? item.reorder_point ?? 0),
-    valve_type: (item.category || item.valveType || "Manual Valves").slice(0, 50),
-    plant_location: (item.plantLocation || item.location || "").slice(0, 100)
-  };
-}
-
-export async function getPipingSpares() {
-  const sbData = await supabaseFetch("inventory_piping", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData)) {
-    const mapped = sbData.map(mapPipingFromDb);
-    setLocal(STORAGE_KEY_PIPING, mapped);
-    return mapped;
-  }
-  try {
-    const res = await apiGet("/api/inventory/piping");
-    if (Array.isArray(res)) {
-      const mapped = res.map(mapPipingFromDb);
-      setLocal(STORAGE_KEY_PIPING, mapped);
-      return mapped;
-    }
-  } catch (e) {}
-  return [];
-}
-
-export async function savePipingSpare(item, id = null) {
-  const isUpdate = Boolean(id || (item.id && typeof item.id === "number" && item.id < 1000000000000));
-  const recordId = id || (isUpdate ? item.id : null);
-  const dbPayload = mapPipingToDb(item);
-
-  let savedRecord = null;
-  if (isUpdate && recordId) {
-    const res = await supabaseFetch("inventory_piping", "PATCH", `id=eq.${recordId}`, dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapPipingFromDb(res[0]);
-  } else {
-    const res = await supabaseFetch("inventory_piping", "POST", "", dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapPipingFromDb(res[0]);
-  }
-
-  if (!savedRecord) {
-    try {
-      const apiRes = isUpdate && recordId
-        ? await apiPut(`/api/inventory/piping/${recordId}`, { ...item, id: recordId })
-        : await apiPost("/api/inventory/piping", { ...item, id: undefined });
-      if (apiRes && apiRes.id) savedRecord = mapPipingFromDb(apiRes);
-    } catch (e) {}
-  }
-
-  const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
-  const current = getLocal(STORAGE_KEY_PIPING, []);
-  let updated;
-  if (isUpdate && recordId) {
-    updated = current.map(it => (it.id === recordId ? { ...it, ...finalItem } : it));
-  } else {
-    updated = [finalItem, ...current.filter(it => it.id !== finalItem.id)];
-  }
-  setLocal(STORAGE_KEY_PIPING, updated);
-  return finalItem;
-}
-
-export async function deletePipingSpare(id) {
-  await supabaseFetch("inventory_piping", "DELETE", `id=eq.${id}`);
-  try {
-    await apiDelete(`/api/inventory/piping/${id}`);
-  } catch (e) {}
-  const current = getLocal(STORAGE_KEY_PIPING, []);
-  setLocal(STORAGE_KEY_PIPING, current.filter(it => it.id !== id));
-  return true;
-}
+const pipingCrud = createInventoryCrud("piping", mapPipingFromDb);
+export const getPipingSpares = pipingCrud.getAll;
+export const savePipingSpare = pipingCrud.save;
+export const deletePipingSpare = pipingCrud.remove;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 5. EQUIPMENT WARRANTY (inventory_warranty)
 // ─────────────────────────────────────────────────────────────────────────────
-const STORAGE_KEY_WARRANTY = "bionova_equipment_warranty_v1";
-
 function mapWarrantyFromDb(r) {
   return {
     id: r.id,
-    assetTag: r.tag_code || r.assetTag || r.machineTag || "",
+    assetTag: r.tag_code || r.assetTag || r.machineTag || r.tagCode || "",
     tagCode: r.tag_code || r.tagCode || "",
-    machineTag: r.tag_code || r.machineTag || "",
-    machineName: r.equipment_name || r.machineName || r.name || "",
+    machineTag: r.tag_code || r.machineTag || r.tagCode || "",
+    machineName: r.equipment_name || r.machineName || r.equipmentName || r.name || "",
     equipmentName: r.equipment_name || r.equipmentName || "",
-    name: r.equipment_name || r.name || "",
-    oem: r.oem_vendor || r.oem || "",
+    name: r.equipment_name || r.name || r.equipmentName || "",
+    oem: r.oem_vendor || r.oem || r.oemVendor || "",
     oemVendor: r.oem_vendor || r.oemVendor || "",
     plantLocation: r.plant_location || r.plantLocation || "",
     purchaseDate: r.purchase_date || r.purchaseDate || "2025-01-15",
-    commissionDate: r.commissioning_date || r.commissionDate || "",
+    commissionDate: r.commissioning_date || r.commissionDate || r.commissioningDate || "",
     commissioningDate: r.commissioning_date || r.commissioningDate || "",
-    warrantyStartDate: r.warranty_start_date || r.warrantyStartDate || r.commissioning_date || "",
-    warrantyEndDate: r.warranty_expires_on || r.warrantyEndDate || "",
+    warrantyStartDate: r.warranty_start_date || r.warrantyStartDate || r.commissioning_date || r.commissioningDate || "",
+    warrantyEndDate: r.warranty_expires_on || r.warrantyEndDate || r.warrantyExpiresOn || "",
     warrantyExpiresOn: r.warranty_expires_on || r.warrantyExpiresOn || "",
     contractType: r.contract_type || r.contractType || "Comprehensive OEM AMC",
     slaResponseHours: r.sla_response_hours || r.slaResponseHours || 24,
-    serviceContact: r.amc_vendor || r.serviceContact || "",
+    serviceContact: r.amc_vendor || r.serviceContact || r.amcVendor || "",
     amcVendor: r.amc_vendor || r.amcVendor || "",
-    amcActive: Boolean(r.amc_active),
+    amcActive: Boolean(r.amc_active ?? r.amcActive),
     claimHistory: r.claim_history || r.claimHistory || "None",
     status: r.status || "Active",
     serialNo: r.serial_no || r.serialNo || "SN-2026-001"
   };
 }
 
-function mapWarrantyToDb(item) {
-  return {
-    tag_code: item.assetTag || item.machineTag || item.tagCode || item.tag_code || `AST-${Date.now().toString().slice(-6)}`,
-    equipment_name: item.machineName || item.equipmentName || item.name || item.equipment_name || "",
-    oem_vendor: (item.oem || item.oemVendor || item.oem_vendor || "").slice(0, 100),
-    plant_location: (item.plantLocation || item.plant_location || "").slice(0, 100),
-    commissioning_date: item.commissionDate || item.commissioningDate || item.commissioning_date || "",
-    warranty_expires_on: item.warrantyEndDate || item.warrantyExpiresOn || item.warranty_expires_on || "",
-    amc_active: Boolean(item.amcActive !== undefined ? item.amcActive : true),
-    amc_vendor: (item.serviceContact || item.amcVendor || item.amc_vendor || "").slice(0, 100),
-    claim_history: (item.claimHistory || item.claim_history || "None").slice(0, 255),
-    status: (item.status || "Active").slice(0, 50)
-  };
-}
-
-export async function getEquipmentWarranties() {
-  const sbData = await supabaseFetch("inventory_warranty", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData)) {
-    const mapped = sbData.map(mapWarrantyFromDb);
-    setLocal(STORAGE_KEY_WARRANTY, mapped);
-    return mapped;
-  }
-  try {
-    const res = await apiGet("/api/inventory/warranties");
-    if (Array.isArray(res)) {
-      const mapped = res.map(mapWarrantyFromDb);
-      setLocal(STORAGE_KEY_WARRANTY, mapped);
-      return mapped;
-    }
-  } catch (e) {}
-  return [];
-}
-
-export async function saveEquipmentWarranty(item, id = null) {
-  const isUpdate = Boolean(id || (item.id && typeof item.id === "number" && item.id < 1000000000000));
-  const recordId = id || (isUpdate ? item.id : null);
-  const dbPayload = mapWarrantyToDb(item);
-
-  let savedRecord = null;
-  if (isUpdate && recordId) {
-    const res = await supabaseFetch("inventory_warranty", "PATCH", `id=eq.${recordId}`, dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapWarrantyFromDb(res[0]);
-  } else {
-    const res = await supabaseFetch("inventory_warranty", "POST", "", dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapWarrantyFromDb(res[0]);
-  }
-
-  if (!savedRecord) {
-    try {
-      const apiRes = isUpdate && recordId
-        ? await apiPut(`/api/inventory/warranties/${recordId}`, { ...item, id: recordId })
-        : await apiPost("/api/inventory/warranties", { ...item, id: undefined });
-      if (apiRes && apiRes.id) savedRecord = mapWarrantyFromDb(apiRes);
-    } catch (e) {}
-  }
-
-  const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
-  const current = getLocal(STORAGE_KEY_WARRANTY, []);
-  let updated;
-  if (isUpdate && recordId) {
-    updated = current.map(it => (it.id === recordId ? { ...it, ...finalItem } : it));
-  } else {
-    updated = [finalItem, ...current.filter(it => it.id !== finalItem.id)];
-  }
-  setLocal(STORAGE_KEY_WARRANTY, updated);
-  return finalItem;
-}
-
-export async function deleteEquipmentWarranty(id) {
-  await supabaseFetch("inventory_warranty", "DELETE", `id=eq.${id}`);
-  try {
-    await apiDelete(`/api/inventory/warranties/${id}`);
-  } catch (e) {}
-  const current = getLocal(STORAGE_KEY_WARRANTY, []);
-  setLocal(STORAGE_KEY_WARRANTY, current.filter(it => it.id !== id));
-  return true;
-}
+const warrantyCrud = createInventoryCrud("warranties", mapWarrantyFromDb);
+export const getEquipmentWarranties = warrantyCrud.getAll;
+export const saveEquipmentWarranty = warrantyCrud.save;
+export const deleteEquipmentWarranty = warrantyCrud.remove;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 6. STOCK EXPIRY & SYSTEM ALERTS (inventory_alerts)
 // ─────────────────────────────────────────────────────────────────────────────
-const STORAGE_KEY_ALERTS = "bionova_inventory_alerts_v1";
-
 /**
  * Calculates dynamic real-time expiry details across 6 tiers:
  * 1. Expired / Daily Overdue (daysLeft <= 0)
@@ -768,9 +375,9 @@ function mapAlertFromDb(r) {
     id: r.id,
     title: r.description || r.title || "Inventory Alert",
     description: r.description || r.title || "Inventory Alert",
-    type: r.alert_type || r.type || "Low Stock Alert",
-    alertType: r.alert_type || r.type || "Low Stock Alert",
-    materialName: r.item_ref || r.materialName || "",
+    type: r.alert_type || r.type || r.alertType || "Low Stock Alert",
+    alertType: r.alert_type || r.alertType || r.type || "Low Stock Alert",
+    materialName: r.item_ref || r.materialName || r.itemRef || "",
     itemRef: r.item_ref || r.itemRef || "",
     batchNo: r.batch_no || r.batchNo || "",
     plantLocation: r.plant_location || r.plantLocation || "",
@@ -778,115 +385,46 @@ function mapAlertFromDb(r) {
     currentVal: r.current_val || r.currentVal || 0,
     thresholdVal: r.threshold_val || r.thresholdVal || 0,
     expiryDaysRemaining: Number(r.expiry_days_remaining ?? r.expiryDaysRemaining ?? 0),
-    actionRequired: r.action_taken || r.actionRequired || "",
+    actionRequired: r.action_taken || r.actionRequired || r.actionTaken || "",
     actionTaken: r.action_taken || r.actionTaken || "",
     status: r.status || "Active",
     timestamp: r.timestamp || new Date().toISOString().replace("T", " ").slice(0, 16)
   };
 }
 
-function mapAlertToDb(item) {
-  return {
-    alert_type: (item.type || item.alertType || item.alert_type || "Low Stock Alert").slice(0, 50),
-    item_ref: (item.materialName || item.itemRef || item.item_ref || item.batchNo || "Material Ref").slice(0, 50),
-    description: (item.title || item.description || "Alert Details").slice(0, 255),
-    plant_location: (item.plantLocation || item.plant_location || "").slice(0, 100),
-    severity: (item.severity || "Medium").slice(0, 30),
-    expiry_days_remaining: Number(item.expiryDaysRemaining ?? item.expiry_days_remaining ?? 0),
-    action_taken: (item.actionRequired || item.actionTaken || item.action_taken || "Action pending").slice(0, 100),
-    timestamp: item.timestamp || new Date().toISOString().replace("T", " ").slice(0, 16)
-  };
-}
-
-export async function getStockAlerts() {
-  const sbData = await supabaseFetch("inventory_alerts", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData)) {
-    const mapped = sbData.map(mapAlertFromDb);
-    setLocal(STORAGE_KEY_ALERTS, mapped);
-    return mapped;
-  }
-  try {
-    const res = await apiGet("/api/inventory/alerts");
-    if (Array.isArray(res)) {
-      const mapped = res.map(mapAlertFromDb);
-      setLocal(STORAGE_KEY_ALERTS, mapped);
-      return mapped;
-    }
-  } catch (e) {}
-  return [];
-}
-
-export async function saveStockAlert(item, id = null) {
-  const isUpdate = Boolean(id || (item.id && typeof item.id === "number" && item.id < 1000000000000));
-  const recordId = id || (isUpdate ? item.id : null);
-  const dbPayload = mapAlertToDb(item);
-
-  let savedRecord = null;
-  if (isUpdate && recordId) {
-    const res = await supabaseFetch("inventory_alerts", "PATCH", `id=eq.${recordId}`, dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapAlertFromDb(res[0]);
-  } else {
-    const res = await supabaseFetch("inventory_alerts", "POST", "", dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapAlertFromDb(res[0]);
-  }
-
-  if (!savedRecord) {
-    try {
-      const apiRes = await apiPost("/api/inventory/alerts", { ...item, id: isUpdate ? recordId : undefined });
-      if (apiRes && apiRes.id) savedRecord = mapAlertFromDb(apiRes);
-    } catch (e) {}
-  }
-
-  const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
-  const current = getLocal(STORAGE_KEY_ALERTS, []);
-  let updated;
-  if (isUpdate && recordId) {
-    updated = current.map(it => (it.id === recordId ? { ...it, ...finalItem } : it));
-  } else {
-    updated = [finalItem, ...current.filter(it => it.id !== finalItem.id)];
-  }
-  setLocal(STORAGE_KEY_ALERTS, updated);
-  return finalItem;
-}
-
-export async function deleteStockAlert(id) {
-  await supabaseFetch("inventory_alerts", "DELETE", `id=eq.${id}`);
-  try {
-    await apiDelete(`/api/inventory/alerts/${id}`);
-  } catch (e) {}
-  const current = getLocal(STORAGE_KEY_ALERTS, []);
-  setLocal(STORAGE_KEY_ALERTS, current.filter(it => it.id !== id));
-  return true;
-}
+const alertsCrud = createInventoryCrud("alerts", mapAlertFromDb);
+export const getStockAlerts = alertsCrud.getAll;
+export const saveStockAlert = alertsCrud.save;
+export const deleteStockAlert = alertsCrud.remove;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 7. WAREHOUSE & WEIGHBRIDGE (inventory_weighbridge)
 // ─────────────────────────────────────────────────────────────────────────────
-const STORAGE_KEY_WEIGHBRIDGE = "bionova_weightbridge_portal_v1";
-
 function mapWeighbridgeFromDb(r) {
+  const tareRaw = r.tare_weight ?? r.tareWeightKg ?? r.tareWeight;
+  const netRaw = r.net_weight ?? r.netWeightKg ?? r.netWeight;
   return {
     id: r.id,
     slipNo: r.slip_no || r.slipNo || "",
     slip_no: r.slip_no || r.slipNo || "",
     vehicleNo: r.vehicle_no || r.vehicleNo || "",
     vehicle_no: r.vehicle_no || r.vehicleNo || "",
-    transporter: r.transporter_name || r.transporter || "",
+    transporter: r.transporter_name || r.transporter || r.transporterName || "",
     transporterName: r.transporter_name || r.transporterName || "",
     driverName: r.driver_name || r.driverName || "",
-    materialName: r.material_type || r.materialName || "",
+    materialName: r.material_type || r.materialName || r.materialType || "",
     materialType: r.material_type || r.materialType || "",
-    grossWeightKg: Number(r.gross_weight ?? r.grossWeightKg ?? 0),
-    grossWeight: Number(r.gross_weight ?? r.grossWeight ?? 0),
-    tareWeightKg: r.tare_weight !== null && r.tare_weight !== undefined ? Number(r.tare_weight) : (r.tareWeightKg !== undefined ? Number(r.tareWeightKg) : null),
-    tareWeight: r.tare_weight !== null && r.tare_weight !== undefined ? Number(r.tare_weight) : null,
-    netWeightKg: r.net_weight !== null && r.net_weight !== undefined ? Number(r.net_weight) : (r.netWeightKg !== undefined ? Number(r.netWeightKg) : null),
-    netWeight: r.net_weight !== null && r.net_weight !== undefined ? Number(r.net_weight) : null,
+    grossWeightKg: Number(r.gross_weight ?? r.grossWeightKg ?? r.grossWeight ?? 0),
+    grossWeight: Number(r.gross_weight ?? r.grossWeight ?? r.grossWeightKg ?? 0),
+    tareWeightKg: tareRaw !== null && tareRaw !== undefined ? Number(tareRaw) : null,
+    tareWeight: tareRaw !== null && tareRaw !== undefined ? Number(tareRaw) : null,
+    netWeightKg: netRaw !== null && netRaw !== undefined ? Number(netRaw) : null,
+    netWeight: netRaw !== null && netRaw !== undefined ? Number(netRaw) : null,
     uom: r.uom || "Kg",
     weighbridgeOperator: r.weighbridge_operator || r.weighbridgeOperator || "M. Ramesh (Gate Scale 1)",
-    inTime: r.time_in || r.inTime || "",
+    inTime: r.time_in || r.inTime || r.timeIn || "",
     timeIn: r.time_in || r.timeIn || "",
-    outTime: r.time_out || r.outTime || "",
+    outTime: r.time_out || r.outTime || r.timeOut || "",
     timeOut: r.time_out || r.timeOut || "",
     status: r.status || "Gross Weighed (Pending Tare)",
     warehouseZone: r.warehouse_zone || r.warehouseZone || "Zone 1 - Raw Biomass Yard",
@@ -896,104 +434,21 @@ function mapWeighbridgeFromDb(r) {
   };
 }
 
-function mapWeighbridgeToDb(item) {
-  const g = Number(item.grossWeightKg ?? item.grossWeight ?? item.gross_weight ?? 0);
-  const t = item.tareWeightKg !== null && item.tareWeightKg !== undefined ? Number(item.tareWeightKg) : (item.tare_weight !== null && item.tare_weight !== undefined ? Number(item.tare_weight) : null);
-  const n = t !== null ? Math.max(0, g - t) : (item.netWeightKg !== null && item.netWeightKg !== undefined ? Number(item.netWeightKg) : null);
-
-  return {
-    slip_no: item.slipNo || item.slip_no || `WB-${Date.now().toString().slice(-6)}`,
-    vehicle_no: (item.vehicleNo || item.vehicle_no || "").slice(0, 50),
-    transporter_name: (item.transporter || item.transporterName || item.transporter_name || "").slice(0, 100),
-    driver_name: (item.driverName || item.driver_name || "").slice(0, 100),
-    material_type: (item.materialName || item.materialType || item.material_type || "").slice(0, 100),
-    gross_weight: g,
-    tare_weight: t,
-    net_weight: n,
-    uom: (item.uom || "Kg").slice(0, 20),
-    weighbridge_operator: (item.weighbridgeOperator || item.weighbridge_operator || "Scale Operator").slice(0, 100),
-    time_in: (item.inTime || item.timeIn || item.time_in || "").slice(0, 30),
-    time_out: (item.outTime || item.timeOut || item.time_out || "").slice(0, 30) || null,
-    status: (item.status || (t !== null ? "Completed" : "Gross Weighed (Pending Tare)")).slice(0, 50),
-    plant_location: (item.plantLocation || item.plant_location || "").slice(0, 100)
-  };
-}
-
-export async function getWeighbridgeSlips() {
-  const sbData = await supabaseFetch("inventory_weighbridge", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData)) {
-    const mapped = sbData.map(mapWeighbridgeFromDb);
-    setLocal(STORAGE_KEY_WEIGHBRIDGE, mapped);
-    return mapped;
-  }
-  try {
-    const res = await apiGet("/api/inventory/weighbridge");
-    if (Array.isArray(res)) {
-      const mapped = res.map(mapWeighbridgeFromDb);
-      setLocal(STORAGE_KEY_WEIGHBRIDGE, mapped);
-      return mapped;
-    }
-  } catch (e) {}
-  return [];
-}
-
-export async function saveWeighbridgeSlip(item, id = null) {
-  const isUpdate = Boolean(id || (item.id && typeof item.id === "number" && item.id < 1000000000000));
-  const recordId = id || (isUpdate ? item.id : null);
-  const dbPayload = mapWeighbridgeToDb(item);
-
-  let savedRecord = null;
-  if (isUpdate && recordId) {
-    const res = await supabaseFetch("inventory_weighbridge", "PATCH", `id=eq.${recordId}`, dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapWeighbridgeFromDb(res[0]);
-  } else {
-    const res = await supabaseFetch("inventory_weighbridge", "POST", "", dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapWeighbridgeFromDb(res[0]);
-  }
-
-  if (!savedRecord) {
-    try {
-      const apiRes = isUpdate && recordId
-        ? await apiPut(`/api/inventory/weighbridge/${recordId}`, { ...item, id: recordId })
-        : await apiPost("/api/inventory/weighbridge", { ...item, id: undefined });
-      if (apiRes && apiRes.id) savedRecord = mapWeighbridgeFromDb(apiRes);
-    } catch (e) {}
-  }
-
-  const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
-  const current = getLocal(STORAGE_KEY_WEIGHBRIDGE, []);
-  let updated;
-  if (isUpdate && recordId) {
-    updated = current.map(it => (it.id === recordId ? { ...it, ...finalItem } : it));
-  } else {
-    updated = [finalItem, ...current.filter(it => it.id !== finalItem.id)];
-  }
-  setLocal(STORAGE_KEY_WEIGHBRIDGE, updated);
-  return finalItem;
-}
-
-export async function deleteWeighbridgeSlip(id) {
-  await supabaseFetch("inventory_weighbridge", "DELETE", `id=eq.${id}`);
-  try {
-    await apiDelete(`/api/inventory/weighbridge/${id}`);
-  } catch (e) {}
-  const current = getLocal(STORAGE_KEY_WEIGHBRIDGE, []);
-  setLocal(STORAGE_KEY_WEIGHBRIDGE, current.filter(it => it.id !== id));
-  return true;
-}
+const weighbridgeCrud = createInventoryCrud("weighbridge", mapWeighbridgeFromDb);
+export const getWeighbridgeSlips = weighbridgeCrud.getAll;
+export const saveWeighbridgeSlip = weighbridgeCrud.save;
+export const deleteWeighbridgeSlip = weighbridgeCrud.remove;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // 8. MULTI-TIER VENDORS (inventory_vendors)
 // ─────────────────────────────────────────────────────────────────────────────
-const STORAGE_KEY_VENDORS = "bionova_vendor_management_v1";
-
 function mapVendorFromDb(r) {
   return {
     id: r.id,
     vendorCode: r.vendor_code || r.vendorCode || "",
     vendor_code: r.vendor_code || r.vendorCode || "",
-    name: r.vendor_name || r.name || "",
-    vendorName: r.vendor_name || r.vendorName || "",
+    name: r.vendor_name || r.name || r.vendorName || "",
+    vendorName: r.vendor_name || r.vendorName || r.name || "",
     tier: r.tier || "Tier 1 - Strategic EPC / OEM",
     category: r.category || "Plant Construction & Civil",
     plantLocation: r.plant_location || r.plantLocation || "",
@@ -1005,11 +460,11 @@ function mapVendorFromDb(r) {
     pan: r.pan || r.panNo || "",
     msmeStatus: r.msme_status || r.msmeStatus || "Small Enterprise",
     ratingStars: Number(r.rating ?? r.ratingStars ?? 4.8),
-    rating: Number(r.rating ?? r.rating ?? 4.8),
+    rating: Number(r.rating ?? r.ratingStars ?? 4.8),
     paymentTerms: r.payment_terms || r.paymentTerms || "Net 30 Days",
-    creditLimit: Number(r.contract_value || 5.0),
-    contractValue: r.contract_value || "5000000",
-    slaStatus: r.sla_status || "100% Compliant",
+    creditLimit: Number(r.contract_value ?? r.contractValue ?? r.creditLimit ?? 5.0),
+    contractValue: r.contract_value || r.contractValue || "5000000",
+    slaStatus: r.sla_status || r.slaStatus || "100% Compliant",
     onTimeDeliveryRate: 96.0,
     qualityAcceptanceRate: 98.8,
     performanceGrade: "Grade A+ (Preferred Partner)",
@@ -1022,85 +477,7 @@ function mapVendorFromDb(r) {
   };
 }
 
-function mapVendorToDb(item) {
-  return {
-    vendor_code: (item.vendorCode || item.vendor_code || `VND-T1-0${Date.now().toString().slice(-3)}`).slice(0, 50),
-    vendor_name: (item.name || item.vendorName || item.vendor_name || "").slice(0, 150),
-    tier: (item.tier || "Tier 1 - Strategic EPC / OEM").slice(0, 30),
-    category: (item.category || "Plant Construction & Civil").slice(0, 100),
-    plant_location: (item.plantLocation || item.plant_location || "").slice(0, 100),
-    contact_person: (item.contactPerson || item.contact_person || "").slice(0, 100),
-    phone: (item.phone || "").slice(0, 50),
-    email: (item.email || "").slice(0, 100),
-    gstin: (item.gstin || "").slice(0, 30),
-    pan: (item.panNo || item.pan || "").slice(0, 30),
-    msme_status: (item.msmeStatus || item.msme_status || "Small Enterprise").slice(0, 100),
-    rating: Number(item.ratingStars ?? item.rating ?? 4.8),
-    contract_value: String(item.creditLimit || item.contractValue || "5000000").slice(0, 50),
-    payment_terms: (item.paymentTerms || item.payment_terms || "Net 30 Days").slice(0, 50),
-    sla_status: (item.slaStatus || item.sla_status || "100% Compliant").slice(0, 50)
-  };
-}
-
-export async function getInventoryVendors() {
-  const sbData = await supabaseFetch("inventory_vendors", "GET", "select=*&order=id.desc");
-  if (Array.isArray(sbData)) {
-    const mapped = sbData.map(mapVendorFromDb);
-    setLocal(STORAGE_KEY_VENDORS, mapped);
-    return mapped;
-  }
-  try {
-    const res = await apiGet("/api/inventory/vendors");
-    if (Array.isArray(res)) {
-      const mapped = res.map(mapVendorFromDb);
-      setLocal(STORAGE_KEY_VENDORS, mapped);
-      return mapped;
-    }
-  } catch (e) {}
-  return [];
-}
-
-export async function saveInventoryVendor(item, id = null) {
-  const isUpdate = Boolean(id || (item.id && typeof item.id === "number" && item.id < 1000000000000));
-  const recordId = id || (isUpdate ? item.id : null);
-  const dbPayload = mapVendorToDb(item);
-
-  let savedRecord = null;
-  if (isUpdate && recordId) {
-    const res = await supabaseFetch("inventory_vendors", "PATCH", `id=eq.${recordId}`, dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapVendorFromDb(res[0]);
-  } else {
-    const res = await supabaseFetch("inventory_vendors", "POST", "", dbPayload);
-    if (Array.isArray(res) && res[0]) savedRecord = mapVendorFromDb(res[0]);
-  }
-
-  if (!savedRecord) {
-    try {
-      const apiRes = isUpdate && recordId
-        ? await apiPut(`/api/inventory/vendors/${recordId}`, { ...item, id: recordId })
-        : await apiPost("/api/inventory/vendors", { ...item, id: undefined });
-      if (apiRes && apiRes.id) savedRecord = mapVendorFromDb(apiRes);
-    } catch (e) {}
-  }
-
-  const finalItem = savedRecord || { ...item, id: recordId || Date.now() };
-  const current = getLocal(STORAGE_KEY_VENDORS, []);
-  let updated;
-  if (isUpdate && recordId) {
-    updated = current.map(it => (it.id === recordId ? { ...it, ...finalItem } : it));
-  } else {
-    updated = [finalItem, ...current.filter(it => it.id !== finalItem.id)];
-  }
-  setLocal(STORAGE_KEY_VENDORS, updated);
-  return finalItem;
-}
-
-export async function deleteInventoryVendor(id) {
-  await supabaseFetch("inventory_vendors", "DELETE", `id=eq.${id}`);
-  try {
-    await apiDelete(`/api/inventory/vendors/${id}`);
-  } catch (e) {}
-  const current = getLocal(STORAGE_KEY_VENDORS, []);
-  setLocal(STORAGE_KEY_VENDORS, current.filter(it => it.id !== id));
-  return true;
-}
+const vendorsCrud = createInventoryCrud("vendors", mapVendorFromDb);
+export const getInventoryVendors = vendorsCrud.getAll;
+export const saveInventoryVendor = vendorsCrud.save;
+export const deleteInventoryVendor = vendorsCrud.remove;

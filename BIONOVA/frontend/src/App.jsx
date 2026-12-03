@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate, useLocation } from "react-router-dom";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "./styles/colors.css";
@@ -17,42 +17,49 @@ const ScrollToTop = () => {
 };
 
 import Login from "./components/Login";
-import ErrorBoundary from "./components/ErrorBoundary";
-import AdminDashboard from "./components/Projectmanager/AdminDashboard";
-import UserDashboard from "./components/Projectmanager/UserDashboard"; // New User Dashboard
-import ProjectManagerDashboard from "./components/Projectmanager/ProjectManagerDashboard";
-import CompanyCreation from "./components/Admin/CompanyMaster";
-import PlantCreation from "./components/Admin/PlantMaster";
-import AgriLandAllocation from "./components/Admin/LandMaster";
-import DepartmentMapping from "./components/Admin/DepartmentMapping";
-import DesignationCreation from "./components/Admin/DesignationMaster";
-import Projects from "./components/User/Projects";
-import Calendar from "./components/User/Calendar";
-import UserTaskBoard from "./components/User/UserTaskBoard";
-import ProjectCreation from "./components/Projectmanager/ProjectCreation";
-import MilestoneCreation from "./components/Projectmanager/MilestoneCreation";
-import EmployeeCreation from "./components/Projectmanager/EmployeeMaster";
-import DepartmentCreation from "./components/Projectmanager/DepartmentMaster";
-import TaskBoard from "./components/Projectmanager/TaskBoard";
-import MyTasks from "./components/User/My Tasks";
-import Profile from "./components/User/Profile";
-import PublicHoliday from "./components/User/PublicHoliday";
-import ProjectDetails from "./components/User/ProjectDetails";
-import ProjectList from "./components/Projectmanager/ProjectList";
-import AssignAccess from "./components/Projectmanager/AssignAccess";
-import ProjectAccess from "./components/Projectmanager/ProjectAccess";
-import Assignment from "./components/Assignment";
 import ResetPassword from "./components/ResetPassword";
-import AllProjectGanttChart from "./components/Projectmanager/AllProjectGanttChart";
-import InventoryManagement from "./components/Admin/InventoryManagement";
-import VendorManagement from "./components/Admin/VendorManagement";
-import ExecutiveModule from "./components/Executive/ExecutiveModule";
-import VisitorManagement from "./components/Admin/VisitorManagement";
-import ProcurementManagement from "./components/Admin/ProcurementManagement";
-import AssetMaintenance from "./components/Admin/AssetMaintenance";
-import DispatchLogistics from "./components/Admin/DispatchLogistics";
-import HarvestingModule from "./components/Admin/harvesting/HarvestingModule";
-import DPRManagement from "./components/Projectmanager/DPRManagement";
+import ErrorBoundary from "./components/ErrorBoundary";
+
+const AdminDashboard = lazy(() => import("./components/Projectmanager/AdminDashboard"));
+const UserDashboard = lazy(() => import("./components/Projectmanager/UserDashboard"));
+const ProjectManagerDashboard = lazy(() => import("./components/Projectmanager/ProjectManagerDashboard"));
+const CompanyCreation = lazy(() => import("./components/Admin/CompanyMaster"));
+const PlantCreation = lazy(() => import("./components/Admin/PlantMaster"));
+const AgriLandAllocation = lazy(() => import("./components/Admin/LandMaster"));
+const DepartmentMapping = lazy(() => import("./components/Admin/DepartmentMapping"));
+const DesignationCreation = lazy(() => import("./components/Admin/DesignationMaster"));
+const Projects = lazy(() => import("./components/User/Projects"));
+const Calendar = lazy(() => import("./components/User/Calendar"));
+const UserTaskBoard = lazy(() => import("./components/User/UserTaskBoard"));
+const ProjectCreation = lazy(() => import("./components/Projectmanager/ProjectCreation"));
+const MilestoneCreation = lazy(() => import("./components/Projectmanager/MilestoneCreation"));
+const EmployeeCreation = lazy(() => import("./components/Projectmanager/EmployeeMaster"));
+const DepartmentCreation = lazy(() => import("./components/Projectmanager/DepartmentMaster"));
+const TaskBoard = lazy(() => import("./components/Projectmanager/TaskBoard"));
+const MyTasks = lazy(() => import("./components/User/My Tasks"));
+const Profile = lazy(() => import("./components/User/Profile"));
+const PublicHoliday = lazy(() => import("./components/User/PublicHoliday"));
+const ProjectDetails = lazy(() => import("./components/User/ProjectDetails"));
+const ProjectList = lazy(() => import("./components/Projectmanager/ProjectList"));
+const AssignAccess = lazy(() => import("./components/Projectmanager/AssignAccess"));
+const ProjectAccess = lazy(() => import("./components/Projectmanager/ProjectAccess"));
+const Assignment = lazy(() => import("./components/Assignment"));
+const AllProjectGanttChart = lazy(() => import("./components/Projectmanager/AllProjectGanttChart"));
+const InventoryManagement = lazy(() => import("./components/Admin/InventoryManagement"));
+const VendorManagement = lazy(() => import("./components/Admin/VendorManagement"));
+const ExecutiveModule = lazy(() => import("./components/Executive/ExecutiveModule"));
+const VisitorManagement = lazy(() => import("./components/Admin/VisitorManagement"));
+const ProcurementManagement = lazy(() => import("./components/Admin/ProcurementManagement"));
+const AssetMaintenance = lazy(() => import("./components/Admin/AssetMaintenance"));
+const DispatchLogistics = lazy(() => import("./components/Admin/DispatchLogistics"));
+const HarvestingModule = lazy(() => import("./components/Admin/harvesting/HarvestingModule"));
+const DPRManagement = lazy(() => import("./components/Projectmanager/DPRManagement"));
+
+const RouteLoader = () => (
+  <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#f8fafc", color: "#64748b", fontSize: "14px", fontWeight: 600 }}>
+    Loading...
+  </div>
+);
 
 const AppContent = () => {
   const navigate = useNavigate();
@@ -223,11 +230,9 @@ const AppContent = () => {
   const handleLogout = () => {
     const hiddenNotifs = localStorage.getItem("hiddenNotifIds");
     const rememberedEmail = localStorage.getItem("rememberedEmail");
-    const rememberedPassword = localStorage.getItem("rememberedPassword");
     localStorage.clear();
     if (hiddenNotifs) localStorage.setItem("hiddenNotifIds", hiddenNotifs);
     if (rememberedEmail) localStorage.setItem("rememberedEmail", rememberedEmail);
-    if (rememberedPassword) localStorage.setItem("rememberedPassword", rememberedPassword);
     sessionStorage.clear();
     setIsLoggedIn(false);
     setUserRole("user");
@@ -239,7 +244,8 @@ const AppContent = () => {
 
   return (
     <ErrorBoundary resetKey={pathname}>
-      <Routes>
+      <Suspense fallback={<RouteLoader />}>
+        <Routes>
       <Route path="/" element={!isLoggedIn ? <Login onLogin={handleLogin} /> : <Navigate to={getDashboardRoute(userRole)} replace />} />
 
       {/* Dashboards */}
@@ -302,8 +308,9 @@ const AppContent = () => {
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/external-task/:token" element={<MyTasks />} />
 
-      <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+        <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </ErrorBoundary>
   );
 };

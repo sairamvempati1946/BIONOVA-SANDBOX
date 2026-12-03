@@ -1450,9 +1450,6 @@ const AgriLandAllocation = ({ userRole, onLogout }) => {
         <Header
           title="Land Creation"
           showSearch={false}
-          userName="Syed Mohammad Johny Basha"
-          userRole="Web Developer"
-          initials="SB"
         />
 
         <main className="al-main" style={{ padding: '24px' }}>

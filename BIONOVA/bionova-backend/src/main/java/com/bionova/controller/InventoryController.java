@@ -291,6 +291,14 @@ public class InventoryController {
         return ResponseEntity.ok(alertRepository.save(alert));
     }
 
+    @PutMapping("/alerts/{id}")
+    public ResponseEntity<InventoryAlert> updateAlert(@PathVariable Long id, @RequestBody InventoryAlert alert) {
+        return alertRepository.findById(id).map(existing -> {
+            alert.setId(id);
+            return ResponseEntity.ok(alertRepository.save(alert));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
     @DeleteMapping("/alerts/{id}")
     public ResponseEntity<Void> deleteAlert(@PathVariable Long id) {
         if (!alertRepository.existsById(id)) return ResponseEntity.notFound().build();

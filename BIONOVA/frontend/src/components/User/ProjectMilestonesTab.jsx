@@ -99,7 +99,7 @@ const ProjectMilestonesTab = ({ project, userRole }) => {
         let filteredMilestones = mlData || [];
         let filteredTasks = taskData || [];
 
-        const isAdmin = profile?.email === 'vsv.vempati@gmail.com';
+        const isAdmin = (userRole || '').toLowerCase() === 'admin';
         if (userRole === 'user' && !isAdmin && profile) {
           filteredTasks = filteredTasks.filter(t => t.empId === profile.empId);
           filteredMilestones = filteredMilestones.filter(m => {

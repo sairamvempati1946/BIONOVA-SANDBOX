@@ -841,13 +841,13 @@ const MyTasks = ({ userRole, onLogout }) => {
           setUserName(profileName);
           sessionStorage.setItem("userName", profileName);
         }
-        adminCheck = userEmail === 'vsv.vempati@gmail.com' || userEmail === 'admin@example.com' || userRole === 'admin';
+        adminCheck = (userRole || '').toLowerCase() === 'admin';
       } else {
         empId = sessionStorage.getItem("empId");
         userEmail = sessionStorage.getItem("userEmail");
         const storedName = sessionStorage.getItem("userName");
         if (storedName) setUserName(storedName);
-        adminCheck = userEmail === 'vsv.vempati@gmail.com' || userRole === 'admin';
+        adminCheck = (userRole || '').toLowerCase() === 'admin';
       }
 
       setCurrentUserEmpId(empId);

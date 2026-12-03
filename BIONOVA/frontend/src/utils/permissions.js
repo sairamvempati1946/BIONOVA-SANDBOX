@@ -33,12 +33,15 @@ export const getScreenPermission = (screenCode) => {
 
   const raw = sessionStorage.getItem("userPermissions") || localStorage.getItem("userPermissions");
   if (!raw) {
-    // If permissions not yet cached, fallback to full permissions
-    return { canView: true, canCreate: true, canEdit: true, canDelete: true };
+    // Fail closed for non-admin users if RBAC permissions are missing
+    return { canView: false, canCreate: false, canEdit: false, canDelete: false };
   }
 
   try {
     const permissions = JSON.parse(raw);
+    if (!Array.isArray(permissions)) {
+      return { canView: false, canCreate: false, canEdit: false, canDelete: false };
+    }
     const candidateCodes = SCREEN_ALIASES[screenCode] || [screenCode];
     const screenPerm = permissions.find(p => candidateCodes.includes(p.screenCode));
     if (!screenPerm) {
@@ -52,8 +55,8 @@ export const getScreenPermission = (screenCode) => {
       canDelete: !!(screenPerm.deleteFlg ?? screenPerm.delete_flg)
     };
   } catch (e) {
-    console.warn("Failed to parse userPermissions from sessionStorage:", e);
-    return { canView: true, canCreate: true, canEdit: true, canDelete: true };
+    console.warn("Failed to parse userPermissions from storage:", e);
+    return { canView: false, canCreate: false, canEdit: false, canDelete: false };
   }
 };
 

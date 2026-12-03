@@ -351,7 +351,7 @@ export default function ProjectGanttChart({ project, userRole, compact = false }
           const taskResData = taskRes.ok ? await taskRes.json() : [];
           const userTasksRaw = Array.isArray(taskResData) ? taskResData : (taskResData?.data && Array.isArray(taskResData.data) ? taskResData.data : []);
           const profile = profileRes.ok ? await profileRes.json() : null;
-          const isAdmin = profile?.email === 'vsv.vempati@gmail.com';
+          const isAdmin = (userRole || '').toLowerCase() === 'admin';
 
           if (userRole === 'user' && !isAdmin && profile) {
             const loggedInEmpId = profile?.empId || profile?.empid || profile?.id;
@@ -412,7 +412,7 @@ export default function ProjectGanttChart({ project, userRole, compact = false }
           let taskData = taskRes.ok ? await taskRes.json() : [];
           const empData = empRes.ok ? await empRes.json() : [];
           const profile = profileRes.ok ? await profileRes.json() : null;
-          const isAdmin = profile?.email === 'vsv.vempati@gmail.com';
+          const isAdmin = (userRole || '').toLowerCase() === 'admin';
 
           if (userRole === 'user' && !isAdmin && profile) {
             taskData = taskData.filter(t => 

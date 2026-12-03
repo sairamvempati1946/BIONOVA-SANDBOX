@@ -14,6 +14,7 @@ import com.bionova.service.CalendarService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
@@ -59,7 +60,9 @@ public class AssignmentController {
         if (employee == null) {
             return false;
         }
-        return "vsv.vempati@gmail.com".equalsIgnoreCase(employee.getEmail());
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        return auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equalsIgnoreCase(a.getAuthority()));
     }
 
     private boolean isReviewerOrApproverForAssignment(Long empTaskId, Long empId) {

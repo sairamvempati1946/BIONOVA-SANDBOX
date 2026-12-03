@@ -28,6 +28,11 @@ public class SkuController {
         return ResponseEntity.ok(skuService.getMasterData());
     }
 
+    @GetMapping("/next-serial")
+    public ResponseEntity<Map<String, String>> getNextSerial(@RequestParam(defaultValue = "AGR") String prefix) {
+        return ResponseEntity.ok(Map.of("serial", skuService.getNextSerial(prefix)));
+    }
+
     @PostMapping("/preview")
     public ResponseEntity<SkuPreviewResponse> generatePreview(@RequestBody SkuPreviewRequest request) {
         return ResponseEntity.ok(skuService.generatePreview(request));

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import '../styles/login.css';
+import { apiGet } from '../utils/api';
 
 // Import background image
 import loginBg from '/login bg.png';
@@ -22,14 +23,15 @@ const Login = ({ onLogin }) => {
   const [resetEmail, setResetEmail] = useState('');
 
   useEffect(() => {
+    // Scrub any legacy plaintext password saved in localStorage
+    localStorage.removeItem('rememberedPassword');
     const savedEmail = localStorage.getItem('rememberedEmail');
-    const savedPassword = localStorage.getItem('rememberedPassword');
-    
-    if (savedEmail && savedPassword) {
-      setFormData({
-        email: savedEmail,
-        password: savedPassword
-      });
+
+    if (savedEmail) {
+      setFormData(prev => ({
+        ...prev,
+        email: savedEmail
+      }));
       setRememberMe(true);
     }
   }, []);
@@ -116,86 +118,62 @@ const Login = ({ onLogin }) => {
         let realStatus = "Active";
 
         try {
-          const profileRes = await fetch(`${apiBaseUrl}/api/profile`, {
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": `Bearer ${data.token || ""}`
+          const me = await apiGet("/api/profile");
+          if (me) {
+            let fullName = `${me.fstNm || me.firstName || me.empNm || me.name || me.fullName || ""}`.trim();
+            if (me.lstNm || me.lastName) fullName = `${fullName} ${me.lstNm || me.lastName}`.trim();
+            if (fullName && fullName.toLowerCase() !== "admin" && fullName.toLowerCase() !== "user" && !fullName.includes("@")) {
+              realName = fullName;
             }
-          });
-          if (profileRes.ok) {
-            const me = await profileRes.json();
-            if (me) {
-              let fullName = `${me.fstNm || me.firstName || me.empNm || me.name || me.fullName || ""}`.trim();
-              if (me.lstNm || me.lastName) fullName = `${fullName} ${me.lstNm || me.lastName}`.trim();
-              if (fullName && fullName.toLowerCase() !== "admin" && fullName.toLowerCase() !== "user" && !fullName.includes("@")) {
-                realName = fullName;
-              }
-              if (me.designation || me.role) realDesignation = me.designation || me.role;
-              if (me.photoUrl) realPhoto = me.photoUrl;
-              const isInactive = me.sts === false || me.sts === "INACTIVE" || me.sts === 0 || me.sts === "false" || me.status === "Inactive" || me.status === false;
-              realStatus = isInactive ? "Inactive" : "Active";
+            if (me.designation || me.role) realDesignation = me.designation || me.role;
+            if (me.photoUrl) realPhoto = me.photoUrl;
+            const isInactive = me.sts === false || me.sts === "INACTIVE" || me.sts === 0 || me.sts === "false" || me.status === "Inactive" || me.status === false;
+            realStatus = isInactive ? "Inactive" : "Active";
 
-              // Plant Assignment Scoping
-              let pltId = me.pltId || me.plantId || "";
-              let pltNm = me.pltNm || me.plantNm || me.plant || "";
+            // Plant Assignment Scoping
+            let pltId = me.pltId || me.plantId || "";
+            let pltNm = me.pltNm || me.plantNm || me.plant || "";
 
-              if (pltId && !pltNm) {
-                try {
-                  const pltRes = await fetch(`${apiBaseUrl}/api/plants/${pltId}`, {
-                    headers: {
-                      "Content-Type": "application/json",
-                      "Authorization": `Bearer ${data.token || ""}`
-                    }
-                  });
-                  if (pltRes.ok) {
-                    const pltData = await pltRes.json();
-                    if (pltData && (pltData.pltNm || pltData.plantNm)) {
-                      pltNm = pltData.pltNm || pltData.plantNm;
-                    }
-                  }
-                } catch (pe) {
-                  console.warn("Could not fetch plant name on login", pe);
+            if (pltId && !pltNm) {
+              try {
+                const pltData = await apiGet(`/api/plants/${pltId}`);
+                if (pltData && (pltData.pltNm || pltData.plantNm)) {
+                  pltNm = pltData.pltNm || pltData.plantNm;
                 }
+              } catch (pe) {
+                console.warn("Could not fetch plant name on login", pe);
               }
+            }
 
-              // If still no plant assigned (e.g. Admin account), fallback to first active plant from Plant Master
-              if (!pltNm) {
-                try {
-                  const allPltsRes = await fetch(`${apiBaseUrl}/api/plants`, {
-                    headers: {
-                      "Content-Type": "application/json",
-                      "Authorization": `Bearer ${data.token || ""}`
-                    }
-                  });
-                  if (allPltsRes.ok) {
-                    const allPlts = await allPltsRes.json();
-                    if (Array.isArray(allPlts) && allPlts.length > 0) {
-                      const first = allPlts[0];
-                      pltNm = first.pltNm || first.plantNm || first.name || "";
-                      if (!pltId) pltId = first.pltId || first.id || "";
-                      localStorage.setItem("bionova_real_plants", JSON.stringify(allPlts));
-                    }
-                  }
-                } catch (pe) {
-                  console.warn("Could not fetch plants list on login", pe);
+            // If still no plant assigned (e.g. Admin account), fallback to first active plant from Plant Master
+            if (!pltNm) {
+              try {
+                const allPlts = await apiGet("/api/plants");
+                if (Array.isArray(allPlts) && allPlts.length > 0) {
+                  const first = allPlts[0];
+                  pltNm = first.pltNm || first.plantNm || first.name || "";
+                  if (!pltId) pltId = first.pltId || first.id || "";
+                  localStorage.setItem("bionova_real_plants", JSON.stringify(allPlts));
                 }
+              } catch (pe) {
+                console.warn("Could not fetch plants list on login", pe);
               }
+            }
 
-              if (pltId) {
-                sessionStorage.setItem("userPltId", String(pltId));
-                localStorage.setItem("userPltId", String(pltId));
-              } else {
-                sessionStorage.removeItem("userPltId");
-                localStorage.removeItem("userPltId");
-              }
+            if (pltId) {
+              sessionStorage.setItem("userPltId", String(pltId));
+              localStorage.setItem("userPltId", String(pltId));
+            } else {
+              sessionStorage.removeItem("userPltId");
+              localStorage.removeItem("userPltId");
+            }
 
-              if (pltNm) {
-                sessionStorage.setItem("userPltNm", pltNm);
-                localStorage.setItem("userPltNm", pltNm);
-              } else {
-                sessionStorage.removeItem("userPltNm");
-                localStorage.removeItem("userPltNm");
-              }
+            if (pltNm) {
+              sessionStorage.setItem("userPltNm", pltNm);
+              localStorage.setItem("userPltNm", pltNm);
+            } else {
+              sessionStorage.removeItem("userPltNm");
+              localStorage.removeItem("userPltNm");
             }
           }
         } catch (profileErr) {
@@ -203,16 +181,12 @@ const Login = ({ onLogin }) => {
         }
 
         if (!realName) {
-          if (emailInput.toLowerCase().includes("admin")) {
-            realName = "Syed Mohammad Johny Basha";
-          } else {
-            const namePart = emailInput.split("@")[0].replace(/[0-9]/g, '');
-            realName = namePart
-              .split(/[._-]/)
-              .filter(Boolean)
-              .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-              .join(" ") || "User";
-          }
+          const namePart = emailInput.split("@")[0].replace(/[0-9]/g, '');
+          realName = namePart
+            .split(/[._-]/)
+            .filter(Boolean)
+            .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+            .join(" ") || "User";
         }
 
         sessionStorage.setItem("userName", realName);
@@ -225,14 +199,8 @@ const Login = ({ onLogin }) => {
         try {
           const empIdToFetch = data.empId || sessionStorage.getItem("empId");
           if (empIdToFetch) {
-            const permsRes = await fetch(`${apiBaseUrl}/api/rbac/employees/${empIdToFetch}/permissions`, {
-              headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${data.token || ""}`
-              }
-            });
-            if (permsRes.ok) {
-              const permissions = await permsRes.json();
+            const permissions = await apiGet(`/api/rbac/employees/${empIdToFetch}/permissions`);
+            if (Array.isArray(permissions)) {
               sessionStorage.setItem("userPermissions", JSON.stringify(permissions));
               localStorage.setItem("userPermissions", JSON.stringify(permissions));
             }
@@ -241,12 +209,11 @@ const Login = ({ onLogin }) => {
           console.error("Error fetching RBAC permissions on login:", rbacErr);
         }
 
+        localStorage.removeItem('rememberedPassword');
         if (rememberMe) {
           localStorage.setItem('rememberedEmail', emailInput);
-          localStorage.setItem('rememberedPassword', formData.password);
         } else {
           localStorage.removeItem('rememberedEmail');
-          localStorage.removeItem('rememberedPassword');
         }
 
         onLogin(true, data.role || "full_access", data.landingRoute);

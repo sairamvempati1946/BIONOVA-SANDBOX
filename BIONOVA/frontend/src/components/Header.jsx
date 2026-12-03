@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { Menu, Search, Bell, User, ExternalLink, X, FolderOpen, CheckSquare, Flag, Trash2, CheckCheck } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { connectWebSocket } from "../utils/websocket";
+import { apiGet, apiPatch, apiDelete } from "../utils/api";
 
 const STATUS_COLORS = {
   'Closed':      { bar: '#10b981', bg: '#d1fae5' },
@@ -34,26 +35,15 @@ const getNotifPriorityInfo = (notif) => {
 const formatDisplayName = (nameStr, emailStr) => {
   let cleaned = nameStr;
   const stored = sessionStorage.getItem("userName");
-  if (stored && stored !== "User" && stored.toLowerCase() !== "admin" && !stored.includes("@")) {
+  if (stored && stored !== "User" && !stored.includes("@")) {
     cleaned = stored;
   }
 
-  if (!cleaned || cleaned === "User" || cleaned.toLowerCase() === "admin" || cleaned.includes("@")) {
-    if (emailStr && (emailStr.toLowerCase().includes("admin") || emailStr === "admin@example.com" || emailStr === "admin@atirath.com")) {
-      return "Syed Mohammad Johny Basha";
-    }
-  }
   if (cleaned && typeof cleaned === 'string' && cleaned.trim() !== '' && !cleaned.includes('@') && cleaned !== 'User') {
-    if (cleaned.toLowerCase() === "admin" && emailStr && emailStr.toLowerCase().includes("admin")) {
-      return "Syed Mohammad Johny Basha";
-    }
     return cleaned.trim();
   }
   const target = (cleaned && cleaned.includes('@')) ? cleaned : (emailStr || '');
   if (target && target.includes('@')) {
-    if (target.toLowerCase().includes("admin")) {
-      return "Syed Mohammad Johny Basha";
-    }
     const namePart = target.split('@')[0].replace(/[0-9]/g, '');
     return namePart
       .split(/[._-]/)
@@ -124,128 +114,96 @@ const Header = ({ title, subtitle, showSearch = false, statusBadge, progressPerc
     const fetchProfile = async () => {
       if (!email) return;
       try {
-        const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/profile`, {
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${sessionStorage.getItem("authToken") || ""}`
+        const me = await apiGet("/api/profile");
+        if (me) {
+          let fullName = `${me.fstNm || me.firstName || me.empNm || me.name || me.fullName || ""}`.trim();
+          if (me.lstNm || me.lastName) fullName = `${fullName} ${me.lstNm || me.lastName}`.trim();
+          if (!fullName || fullName.toLowerCase() === "user" || fullName.includes("@")) {
+            fullName = formatDisplayName(fullName, email);
           }
-        });
-        if (res.ok) {
-          const me = await res.json();
-          if (me) {
-            let fullName = `${me.fstNm || me.firstName || me.empNm || me.name || me.fullName || ""}`.trim();
-            if (me.lstNm || me.lastName) fullName = `${fullName} ${me.lstNm || me.lastName}`.trim();
-            if (!fullName || fullName.toLowerCase() === "admin" || fullName.toLowerCase() === "user" || fullName.includes("@")) {
-              if (email && email.toLowerCase().includes("admin")) {
-                fullName = "Syed Mohammad Johny Basha";
-              }
-            }
-            const designation = me.designation || me.role || "User";
-            const photo = me.photoUrl || null;
+          const designation = me.designation || me.role || "User";
+          const photo = me.photoUrl || null;
 
-            const isInactive = me.sts === false || me.sts === "INACTIVE" || me.sts === 0 || me.sts === "false" || me.status === "Inactive" || me.status === false;
-            const statusStr = isInactive ? "Inactive" : "Active";
+          const isInactive = me.sts === false || me.sts === "INACTIVE" || me.sts === 0 || me.sts === "false" || me.status === "Inactive" || me.status === false;
+          const statusStr = isInactive ? "Inactive" : "Active";
 
-            setUserName(fullName);
-            setUserRole(designation);
-            setUserAccountStatus(statusStr);
-            setPhotoUrl(photo);
-            updateInitials(fullName);
+          setUserName(fullName);
+          setUserRole(designation);
+          setUserAccountStatus(statusStr);
+          setPhotoUrl(photo);
+          updateInitials(fullName);
 
-            sessionStorage.setItem("userName", fullName);
-            localStorage.setItem("userName", fullName);
-            sessionStorage.setItem("userDesignation", designation);
-            sessionStorage.setItem("userAccountStatus", statusStr);
-            if (photo) sessionStorage.setItem("userPhoto", photo);
+          sessionStorage.setItem("userName", fullName);
+          localStorage.setItem("userName", fullName);
+          sessionStorage.setItem("userDesignation", designation);
+          sessionStorage.setItem("userAccountStatus", statusStr);
+          if (photo) sessionStorage.setItem("userPhoto", photo);
 
-            // Plant Assignment Scoping
+          // Plant Assignment Scoping
+          if (me.pltId) {
+            sessionStorage.setItem("userPltId", String(me.pltId));
+            localStorage.setItem("userPltId", String(me.pltId));
+          }
+          if (me.pltNm || me.plantNm) {
+            const pName = me.pltNm || me.plantNm;
+            sessionStorage.setItem("userPltNm", pName);
+            localStorage.setItem("userPltNm", pName);
+          }
+
+          // Fetch logo using pltId or coyId
+          (async () => {
+            let logoUrl = null;
             if (me.pltId) {
-              sessionStorage.setItem("userPltId", String(me.pltId));
-              localStorage.setItem("userPltId", String(me.pltId));
-            }
-            if (me.pltNm || me.plantNm) {
-              const pName = me.pltNm || me.plantNm;
-              sessionStorage.setItem("userPltNm", pName);
-              localStorage.setItem("userPltNm", pName);
-            }
-
-            // Fetch logo using pltId or coyId
-            (async () => {
-              let logoUrl = null;
-              if (me.pltId) {
-                try {
-                  const pltRes = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/plants/${me.pltId}`, {
-                    headers: {
-                      "Content-Type": "application/json",
-                      "Authorization": `Bearer ${sessionStorage.getItem("authToken") || ""}`
-                    }
-                  });
-                  if (pltRes.ok) {
-                    const pltData = await pltRes.json();
-                    if (pltData.logo) {
-                      logoUrl = pltData.logo;
-                    }
-                    if (pltData.pltNm || pltData.plantNm) {
-                      const pName = pltData.pltNm || pltData.plantNm;
-                      sessionStorage.setItem("userPltNm", pName);
-                      localStorage.setItem("userPltNm", pName);
-                    }
+              try {
+                const pltData = await apiGet(`/api/plants/${me.pltId}`);
+                if (pltData) {
+                  if (pltData.logo) logoUrl = pltData.logo;
+                  if (pltData.pltNm || pltData.plantNm) {
+                    const pName = pltData.pltNm || pltData.plantNm;
+                    sessionStorage.setItem("userPltNm", pName);
+                    localStorage.setItem("userPltNm", pName);
                   }
-                } catch (err) {
-                  console.error("Failed to fetch plant logo", err);
                 }
-              } else if (!(sessionStorage.getItem("userPltNm") || localStorage.getItem("userPltNm"))) {
-                try {
-                  const allRes = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/plants`, {
-                    headers: {
-                      "Content-Type": "application/json",
-                      "Authorization": `Bearer ${sessionStorage.getItem("authToken") || ""}`
-                    }
-                  });
-                  if (allRes.ok) {
-                    const allPlts = await allRes.json();
-                    if (Array.isArray(allPlts) && allPlts.length > 0) {
-                      const pName = allPlts[0].pltNm || allPlts[0].plantNm || "";
-                      const pId = allPlts[0].pltId || allPlts[0].id || "";
-                      if (pName) {
-                        sessionStorage.setItem("userPltNm", pName);
-                        localStorage.setItem("userPltNm", pName);
-                      }
-                      if (pId) {
-                        sessionStorage.setItem("userPltId", String(pId));
-                        localStorage.setItem("userPltId", String(pId));
-                      }
-                      localStorage.setItem("bionova_real_plants", JSON.stringify(allPlts));
-                    }
-                  }
-                } catch (err) {}
+              } catch (err) {
+                console.error("Failed to fetch plant logo", err);
               }
-
-              if (!logoUrl && me.coyId) {
-                try {
-                  const coyRes = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/companies/${me.coyId}`, {
-                    headers: {
-                      "Content-Type": "application/json",
-                      "Authorization": `Bearer ${sessionStorage.getItem("authToken") || ""}`
-                    }
-                  });
-                  if (coyRes.ok) {
-                    const coyData = await coyRes.json();
-                    if (coyData.logo) {
-                      logoUrl = coyData.logo;
-                    }
+            } else if (!(sessionStorage.getItem("userPltNm") || localStorage.getItem("userPltNm"))) {
+              try {
+                const allPlts = await apiGet("/api/plants");
+                if (Array.isArray(allPlts) && allPlts.length > 0) {
+                  const pName = allPlts[0].pltNm || allPlts[0].plantNm || "";
+                  const pId = allPlts[0].pltId || allPlts[0].id || "";
+                  if (pName) {
+                    sessionStorage.setItem("userPltNm", pName);
+                    localStorage.setItem("userPltNm", pName);
                   }
-                } catch (err) {
-                  console.error("Failed to fetch company logo", err);
+                  if (pId) {
+                    sessionStorage.setItem("userPltId", String(pId));
+                    localStorage.setItem("userPltId", String(pId));
+                  }
+                  localStorage.setItem("bionova_real_plants", JSON.stringify(allPlts));
                 }
+              } catch (err) {
+                console.warn("Failed to fetch fallback plants in Header:", err);
               }
+            }
 
-              if (logoUrl) {
-                setCompanyLogo(logoUrl);
-                sessionStorage.setItem("companyLogo", logoUrl);
+            if (!logoUrl && me.coyId) {
+              try {
+                const coyData = await apiGet(`/api/companies/${me.coyId}`);
+                if (coyData?.logo) {
+                  logoUrl = coyData.logo;
+                }
+              } catch (err) {
+                console.error("Failed to fetch company logo", err);
               }
-            })();
-          }
+            }
+
+            if (logoUrl) {
+              setCompanyLogo(logoUrl);
+              sessionStorage.setItem("companyLogo", logoUrl);
+            }
+          })();
         }
       } catch (err) {
         console.error("Failed to fetch profile for header", err);
@@ -286,26 +244,18 @@ const Header = ({ title, subtitle, showSearch = false, statusBadge, progressPerc
     }
   }, [toastNotif, toastExiting]);
 
-  const authHeaders = () => ({
-    "Content-Type": "application/json",
-    "Authorization": `Bearer ${sessionStorage.getItem("authToken") || ""}`
-  });
-
   const fetchNotifications = async () => {
     try {
-      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/notifications`, {
-        headers: authHeaders()
-      });
-      if (res.ok) {
-        const data = await res.json();
+      const data = await apiGet("/api/notifications");
+      if (Array.isArray(data)) {
         const hiddenIds = JSON.parse(localStorage.getItem("hiddenNotifIds") || "[]");
         const readIds = JSON.parse(localStorage.getItem("readNotifIds") || "[]");
-        
+
         const normalizedData = data.map(n => {
           const isActuallyRead = n.isRead === true || n.read === true || n.status === 'READ' || readIds.includes(n.id);
           return { ...n, isRead: isActuallyRead };
         });
-        
+
         setNotifications(normalizedData.filter(n => !hiddenIds.includes(n.id)));
       }
     } catch (err) {
@@ -315,15 +265,12 @@ const Header = ({ title, subtitle, showSearch = false, statusBadge, progressPerc
 
   const markAllAsRead = async () => {
     try {
-      await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/notifications/read-all`, {
-        method: "PATCH",
-        headers: authHeaders()
-      });
-      
+      await apiPatch("/api/notifications/read-all", {});
+
       const readIds = JSON.parse(localStorage.getItem("readNotifIds") || "[]");
       const newReadIds = [...new Set([...readIds, ...notifications.map(n => n.id)])];
       localStorage.setItem("readNotifIds", JSON.stringify(newReadIds));
-      
+
       setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
     } catch (err) {
       console.error("Failed to mark all as read", err);
@@ -342,11 +289,10 @@ const Header = ({ title, subtitle, showSearch = false, statusBadge, progressPerc
 
       // 2. Attempt to delete each read notification from the backend
       await Promise.all(
-        readNotifs.map(notif => 
-          fetch(`${import.meta.env.VITE_API_BASE_URL}/api/notifications/${notif.id}`, {
-            method: "DELETE",
-            headers: authHeaders()
-          }).catch(() => {})
+        readNotifs.map(notif =>
+          apiDelete(`/api/notifications/${notif.id}`).catch(err =>
+            console.warn("Notification delete failed:", err)
+          )
         )
       );
       // Remove read notifications from the UI state
@@ -364,11 +310,8 @@ const Header = ({ title, subtitle, showSearch = false, statusBadge, progressPerc
         localStorage.setItem("readNotifIds", JSON.stringify([...readIds, id]));
       }
       setNotifications(prev => prev.map(n => n.id === id ? { ...n, isRead: true } : n));
-      
-      await fetch(`${import.meta.env.VITE_API_BASE_URL}/api/notifications/${id}/read`, {
-        method: "PATCH",
-        headers: authHeaders()
-      });
+
+      await apiPatch(`/api/notifications/${id}/read`, {});
     } catch (err) {
       console.error("Failed to mark notification as read", err);
     }

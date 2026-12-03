@@ -331,6 +331,13 @@ public class SkuGenerationService {
         return cleaned.isEmpty() ? fallback : cleaned;
     }
 
+    @Transactional(readOnly = true)
+    public String getNextSerial(String prefix) {
+        String normPrefix = (prefix != null && !prefix.isBlank()) ? prefix.trim().toUpperCase() : "AGR";
+        long nextSeq = getEstimatedNextSequence(normPrefix);
+        return String.format("%04d", nextSeq);
+    }
+
     private long getEstimatedNextSequence(String prefix) {
         return counterRepository.findByCategoryPrefix(prefix)
                 .map(c -> c.getCurrentSequence() + 1)

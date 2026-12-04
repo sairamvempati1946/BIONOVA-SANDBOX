@@ -51,8 +51,8 @@ const ExecutiveAlertFeed = () => {
   const [formData, setFormData] = useState({
     id: "",
     title: "",
-    category: "Project Budget Variance",
-    severity: "Critical",
+    category: "",
+    severity: "",
     plant: "Plant 1 - Hyderabad East CBG",
     triggerDetail: "",
     metric: "",
@@ -83,8 +83,8 @@ const ExecutiveAlertFeed = () => {
     setFormData({
       id: nextId,
       title: "",
-      category: "Project Budget Variance",
-      severity: "Critical",
+      category: "",
+      severity: "",
       plant: "Plant 1 - Hyderabad East CBG",
       triggerDetail: "",
       metric: "",
@@ -227,10 +227,12 @@ const ExecutiveAlertFeed = () => {
                     Alert Category *
                   </label>
                   <select
+                    required
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Alert Category --</option>
                     <option value="Project Budget Variance">Project Budget Variance</option>
                     <option value="Regulatory Expiry">Regulatory Expiry</option>
                     <option value="Fund Burn Rate">Fund Burn Rate</option>
@@ -243,10 +245,12 @@ const ExecutiveAlertFeed = () => {
                     Severity *
                   </label>
                   <select
+                    required
                     value={formData.severity}
                     onChange={(e) => setFormData({ ...formData, severity: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Severity --</option>
                     <option value="Critical">Critical (Immediate C-Suite)</option>
                     <option value="Warning">Warning (48-Hr Action)</option>
                   </select>

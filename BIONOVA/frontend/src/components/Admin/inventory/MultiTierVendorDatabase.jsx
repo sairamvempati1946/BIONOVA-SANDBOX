@@ -36,6 +36,13 @@ import TableActionMenu from "../../TableActionMenu.jsx";
 import "../../../styles/InventoryManagement.css";
 import { getScreenPermission } from "../../../utils/permissions";
 import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import {
+  validateIndianMobile,
+  validateGstin,
+  validatePan,
+  validateUdyam,
+  validateEmail
+} from "../../../utils/validation";
 
 const STORAGE_KEY = "bionova_vendor_management_v1";
 
@@ -107,11 +114,11 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
   const [formData, setFormData] = useState({
     vendorCode: "",
     name: "",
-    tier: "Tier 1 - Strategic EPC / OEM",
-    category: "Plant Construction & Civil",
+    tier: "",
+    category: "",
     gstin: "",
     panNo: "",
-    msmeStatus: "Medium Enterprise",
+    msmeStatus: "",
     udyamRegNo: "",
     contactPerson: "",
     phone: "",
@@ -121,8 +128,8 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
     ratingStars: "",
     onTimeDeliveryRate: "",
     qualityAcceptanceRate: "",
-    performanceGrade: "Grade A+ (Preferred Partner)",
-    paymentTerms: "Net 30 Days",
+    performanceGrade: "",
+    paymentTerms: "",
     creditLimit: "",
     activeContractRef: "",
     contractStartDate: "",
@@ -171,32 +178,33 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
   });
 
   const handleOpenAdd = () => {
+    const randPanDigits = String(Math.floor(1000 + Math.random() * 9000));
     setModalMode("add");
     setFormData({
       vendorCode: `VND-T${Math.floor(Math.random() * 2) + 1}-0${vendors.length + 1}`,
       name: "",
-      tier: "Tier 1 - Strategic EPC / OEM",
-      category: "Plant Construction & Civil",
-      gstin: "36AAACB" + Math.floor(1000 + Math.random() * 9000) + "F1Z5",
-      panNo: "AAACB" + Math.floor(1000 + Math.random() * 9000) + "F",
-      msmeStatus: "Small Enterprise",
-      udyamRegNo: `UDYAM-TS-02-00${Math.floor(1000 + Math.random() * 9000)}`,
+      tier: "",
+      category: "",
+      gstin: `36AAACB${randPanDigits}F1Z5`,
+      panNo: `AAACB${randPanDigits}F`,
+      msmeStatus: "",
+      udyamRegNo: `UDYAM-TS-02-000${randPanDigits}`,
       contactPerson: "",
-      phone: "+91 98490 ",
+      phone: "",
       email: "",
       address: "Industrial Growth Corridor, Telangana",
       plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       ratingStars: 4.8,
       onTimeDeliveryRate: 96.0,
       qualityAcceptanceRate: 98.8,
-      performanceGrade: "Grade A+ (Preferred Partner)",
-      paymentTerms: "Net 30 Days",
+      performanceGrade: "",
+      paymentTerms: "",
       creditLimit: 5.0,
       activeContractRef: `VND-BN-SLA-${new Date().getFullYear()}-0${vendors.length + 1}`,
       contractStartDate: new Date().toISOString().slice(0, 10),
       contractEndDate: "2027-12-31",
       slaResponseHours: 24,
-      slaStatus: "100% Compliant",
+      slaStatus: "",
       notes: "Registered vendor for BioNova industrial supply chain and plant fabrication."
     });
     setIsModalOpen(true);
@@ -222,13 +230,63 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!formData.name.trim() || !formData.gstin.trim()) {
-      alert("Please provide Vendor Name and GSTIN.");
+    if (!formData.vendorCode?.trim()) {
+      alert("Please enter a Vendor Code.");
+      return;
+    }
+    if (!formData.name?.trim()) {
+      alert("Please enter Company Legal Name.");
+      return;
+    }
+
+    const gstinCheck = validateGstin(formData.gstin, { required: true });
+    if (!gstinCheck.valid) {
+      alert(gstinCheck.message);
+      return;
+    }
+
+    const panCheck = validatePan(formData.panNo, { required: false });
+    if (!panCheck.valid) {
+      alert(panCheck.message);
+      return;
+    }
+
+    const udyamCheck = validateUdyam(formData.udyamRegNo, { required: false });
+    if (!udyamCheck.valid) {
+      alert(udyamCheck.message);
+      return;
+    }
+
+    const phoneCheck = validateIndianMobile(formData.phone, { required: false });
+    if (!phoneCheck.valid) {
+      alert(phoneCheck.message);
+      return;
+    }
+
+    const emailCheck = validateEmail(formData.email, { required: false });
+    if (!emailCheck.valid) {
+      alert(emailCheck.message);
+      return;
+    }
+
+    if (formData.creditLimit !== "" && Number(formData.creditLimit) < 0) {
+      alert("Approved Credit Limit cannot be negative.");
+      return;
+    }
+    if (formData.ratingStars !== "" && (Number(formData.ratingStars) < 1 || Number(formData.ratingStars) > 5)) {
+      alert("Star Quality Rating must be between 1.0 and 5.0.");
+      return;
+    }
+    if (formData.onTimeDeliveryRate !== "" && (Number(formData.onTimeDeliveryRate) < 0 || Number(formData.onTimeDeliveryRate) > 100)) {
+      alert("On-Time Delivery Rate must be between 0% and 100%.");
       return;
     }
 
     const cleanItem = {
       ...formData,
+      gstin: formData.gstin.trim().toUpperCase(),
+      panNo: (formData.panNo || "").trim().toUpperCase(),
+      udyamRegNo: (formData.udyamRegNo || "").trim().toUpperCase(),
       ratingStars: Number(formData.ratingStars),
       onTimeDeliveryRate: Number(formData.onTimeDeliveryRate),
       qualityAcceptanceRate: Number(formData.qualityAcceptanceRate),
@@ -409,10 +467,12 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                     Supplier Tier *
                   </label>
                   <select
+                    required
                     value={formData.tier}
                     onChange={(e) => setFormData({ ...formData, tier: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Supplier Tier --</option>
                     <option value="Tier 1 - Strategic EPC / OEM">Tier 1 - Strategic EPC / OEM</option>
                     <option value="Tier 2 - Equipment / Fabricator">Tier 2 - Equipment / Fabricator</option>
                     <option value="Tier 3 - Feedstock & Consumables">Tier 3 - Feedstock & Consumables</option>
@@ -438,10 +498,12 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                     Procurement Category *
                   </label>
                   <select
+                    required
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Procurement Category --</option>
                     <option value="Plant Construction & Civil">Plant Construction & Civil</option>
                     <option value="Piping & Valves">Piping & Valves</option>
                     <option value="Gas Upgradation & Compressors">Gas Upgradation & Compressors</option>
@@ -489,11 +551,25 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                   <input
                     type="text"
                     required
+                    maxLength={15}
                     placeholder="e.g. 36AAACB1234F1Z5"
                     value={formData.gstin}
-                    onChange={(e) => setFormData({ ...formData, gstin: e.target.value })}
-                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    onChange={(e) => setFormData({ ...formData, gstin: e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 15) })}
+                    style={{
+                      width: "100%",
+                      padding: "9px 12px",
+                      borderRadius: "8px",
+                      border: `1px solid ${formData.gstin && !validateGstin(formData.gstin, { required: true }).valid ? "#ef4444" : "#cbd5e1"}`,
+                      fontSize: "13.5px",
+                      backgroundColor: "#ffffff",
+                      boxSizing: "border-box"
+                    }}
                   />
+                  {formData.gstin && !validateGstin(formData.gstin, { required: true }).valid && (
+                    <span style={{ display: "block", marginTop: "4px", fontSize: "11.5px", color: "#dc2626", fontWeight: "500" }}>
+                      {validateGstin(formData.gstin, { required: true }).message}
+                    </span>
+                  )}
                 </div>
 
                 <div>
@@ -502,11 +578,25 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                   </label>
                   <input
                     type="text"
+                    maxLength={10}
                     placeholder="e.g. AAACB1234F"
                     value={formData.panNo}
-                    onChange={(e) => setFormData({ ...formData, panNo: e.target.value })}
-                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    onChange={(e) => setFormData({ ...formData, panNo: e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 10) })}
+                    style={{
+                      width: "100%",
+                      padding: "9px 12px",
+                      borderRadius: "8px",
+                      border: `1px solid ${formData.panNo && !validatePan(formData.panNo, { required: false }).valid ? "#ef4444" : "#cbd5e1"}`,
+                      fontSize: "13.5px",
+                      backgroundColor: "#ffffff",
+                      boxSizing: "border-box"
+                    }}
                   />
+                  {formData.panNo && !validatePan(formData.panNo, { required: false }).valid && (
+                    <span style={{ display: "block", marginTop: "4px", fontSize: "11.5px", color: "#dc2626", fontWeight: "500" }}>
+                      {validatePan(formData.panNo, { required: false }).message}
+                    </span>
+                  )}
                 </div>
 
                 <div>
@@ -518,6 +608,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                     onChange={(e) => setFormData({ ...formData, msmeStatus: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select MSME Classification --</option>
                     <option value="Micro Enterprise">Micro Enterprise</option>
                     <option value="Small Enterprise">Small Enterprise</option>
                     <option value="Medium Enterprise">Medium Enterprise</option>
@@ -531,11 +622,25 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. UDYAM-TS-02-004821"
+                    maxLength={19}
+                    placeholder="e.g. UDYAM-TS-02-0004821"
                     value={formData.udyamRegNo}
-                    onChange={(e) => setFormData({ ...formData, udyamRegNo: e.target.value })}
-                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    onChange={(e) => setFormData({ ...formData, udyamRegNo: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 19) })}
+                    style={{
+                      width: "100%",
+                      padding: "9px 12px",
+                      borderRadius: "8px",
+                      border: `1px solid ${formData.udyamRegNo && !validateUdyam(formData.udyamRegNo, { required: false }).valid ? "#ef4444" : "#cbd5e1"}`,
+                      fontSize: "13.5px",
+                      backgroundColor: "#ffffff",
+                      boxSizing: "border-box"
+                    }}
                   />
+                  {formData.udyamRegNo && !validateUdyam(formData.udyamRegNo, { required: false }).valid && (
+                    <span style={{ display: "block", marginTop: "4px", fontSize: "11.5px", color: "#dc2626", fontWeight: "500" }}>
+                      {validateUdyam(formData.udyamRegNo, { required: false }).message}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
@@ -571,12 +676,27 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                     Phone Number
                   </label>
                   <input
-                    type="text"
-                    placeholder="+91 98490 12345"
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={10}
+                    placeholder="e.g. 9849012345"
                     value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })}
+                    style={{
+                      width: "100%",
+                      padding: "9px 12px",
+                      borderRadius: "8px",
+                      border: `1px solid ${formData.phone && !validateIndianMobile(formData.phone, { required: false }).valid ? "#ef4444" : "#cbd5e1"}`,
+                      fontSize: "13.5px",
+                      backgroundColor: "#ffffff",
+                      boxSizing: "border-box"
+                    }}
                   />
+                  {formData.phone && !validateIndianMobile(formData.phone, { required: false }).valid && (
+                    <span style={{ display: "block", marginTop: "4px", fontSize: "11.5px", color: "#dc2626", fontWeight: "500" }}>
+                      {validateIndianMobile(formData.phone, { required: false }).message}
+                    </span>
+                  )}
                 </div>
 
                 <div style={{ gridColumn: "1 / -1" }}>
@@ -588,8 +708,21 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                     placeholder="sales@vendor.com"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    style={{
+                      width: "100%",
+                      padding: "9px 12px",
+                      borderRadius: "8px",
+                      border: `1px solid ${formData.email && !validateEmail(formData.email, { required: false }).valid ? "#ef4444" : "#cbd5e1"}`,
+                      fontSize: "13.5px",
+                      backgroundColor: "#ffffff",
+                      boxSizing: "border-box"
+                    }}
                   />
+                  {formData.email && !validateEmail(formData.email, { required: false }).valid && (
+                    <span style={{ display: "block", marginTop: "4px", fontSize: "11.5px", color: "#dc2626", fontWeight: "500" }}>
+                      {validateEmail(formData.email, { required: false }).message}
+                    </span>
+                  )}
                 </div>
 
                 <div>
@@ -601,6 +734,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                     onChange={(e) => setFormData({ ...formData, paymentTerms: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Payment Terms --</option>
                     <option value="Net 30 Days">Net 30 Days</option>
                     <option value="Net 45 Days">Net 45 Days</option>
                     <option value="Net 15 Days">Net 15 Days</option>
@@ -616,6 +750,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                   </label>
                   <input
                     type="number"
+                    min="0"
                     step="0.1"
                     value={formData.creditLimit}
                     onChange={(e) => setFormData({ ...formData, creditLimit: e.target.value })}
@@ -661,6 +796,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                     onChange={(e) => setFormData({ ...formData, performanceGrade: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Performance Grade --</option>
                     <option value="Grade A+ (Preferred Partner)">Grade A+ (Preferred Partner)</option>
                     <option value="Grade A (Qualified)">Grade A (Qualified)</option>
                     <option value="Grade B (Monitored)">Grade B (Monitored)</option>
@@ -677,6 +813,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                     onChange={(e) => setFormData({ ...formData, slaStatus: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select SLA Health Status --</option>
                     <option value="100% Compliant">100% Compliant</option>
                     <option value="Satisfactory">Satisfactory</option>
                     <option value="Review Required">Review Required</option>
@@ -761,382 +898,382 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
       ) : (
         <>
           {/* MSME & SLA Statutory Compliance Ribbon */}
-      <div style={{
-        background: "linear-gradient(135deg, #02153f 0%, #002b80 60%, #1e40af 100%)",
-        color: "#ffffff",
-        borderRadius: "14px",
-        padding: "18px 24px",
-        marginBottom: "24px",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-        flexWrap: "wrap",
-        gap: "16px",
-        boxShadow: "0 4px 16px -2px rgba(2, 21, 63, 0.28)"
-      }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
           <div style={{
-            width: "46px",
-            height: "46px",
-            borderRadius: "12px",
-            backgroundColor: "rgba(255, 255, 255, 0.15)",
+            background: "linear-gradient(135deg, #02153f 0%, #002b80 60%, #1e40af 100%)",
+            color: "#ffffff",
+            borderRadius: "14px",
+            padding: "18px 24px",
+            marginBottom: "24px",
             display: "flex",
             alignItems: "center",
-            justifyContent: "center",
-            color: "#38bdf8",
-            flexShrink: 0
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: "16px",
+            boxShadow: "0 4px 16px -2px rgba(2, 21, 63, 0.28)"
           }}>
-            <ShieldCheck size={26} />
-          </div>
-          <div>
-            <div style={{ fontSize: "15px", fontWeight: "800", letterSpacing: "-0.2px", display: "flex", alignItems: "center", gap: "8px" }}>
-              <span>MSME Priority Procurement & SLA Compliance Directive</span>
-              <span style={{
-                background: "#059669",
-                color: "#ffffff",
-                padding: "2px 8px",
-                borderRadius: "6px",
-                fontSize: "11px",
-                fontWeight: "700"
+            <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+              <div style={{
+                width: "46px",
+                height: "46px",
+                borderRadius: "12px",
+                backgroundColor: "rgba(255, 255, 255, 0.15)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                color: "#38bdf8",
+                flexShrink: 0
               }}>
-                Active Target Met
+                <ShieldCheck size={26} />
+              </div>
+              <div>
+                <div style={{ fontSize: "15px", fontWeight: "800", letterSpacing: "-0.2px", display: "flex", alignItems: "center", gap: "8px" }}>
+                  <span>MSME Priority Procurement & SLA Compliance Directive</span>
+                  <span style={{
+                    background: "#059669",
+                    color: "#ffffff",
+                    padding: "2px 8px",
+                    borderRadius: "6px",
+                    fontSize: "11px",
+                    fontWeight: "700"
+                  }}>
+                    Active Target Met
+                  </span>
+                </div>
+                <div style={{ fontSize: "13px", color: "#bfdbfe", marginTop: "4px", lineHeight: "1.4" }}>
+                  <strong>{msmePercent}% of active vendor base</strong> is verified Micro, Small & Medium Enterprises (Udyam Verified). Average SLA specification adherence is operating at <strong>{avgQuality}%</strong> across all plant sites.
+                </div>
+              </div>
+            </div>
+            <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
+              <span style={{
+                background: "rgba(16, 185, 129, 0.22)",
+                border: "1px solid rgba(16, 185, 129, 0.6)",
+                color: "#6ee7b7",
+                padding: "6px 14px",
+                borderRadius: "8px",
+                fontSize: "12px",
+                fontWeight: "700",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px"
+              }}>
+                <CheckCircle2 size={14} /> 100% Tax Compliant (GSTIN Validated)
               </span>
             </div>
-            <div style={{ fontSize: "13px", color: "#bfdbfe", marginTop: "4px", lineHeight: "1.4" }}>
-              <strong>{msmePercent}% of active vendor base</strong> is verified Micro, Small & Medium Enterprises (Udyam Verified). Average SLA specification adherence is operating at <strong>{avgQuality}%</strong> across all plant sites.
+          </div>
+
+          {/* 4 Gorgeous KPI Summary Cards */}
+          <div className="inv-kpi-grid">
+            {/* Card 1 */}
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
+                <Building size={24} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Registered Suppliers</h3>
+                <div className="inv-kpi-value">{totalCount} Vendors</div>
+                <p className="inv-kpi-subtext">
+                  {tier1Count} Tier-1 Strategic • {tier2Count} Tier-2 • {tier3Count} Tier-3
+                </p>
+              </div>
+            </div>
+
+            {/* Card 2 */}
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
+                <Award size={24} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>MSME Udyam Certified</h3>
+                <div className="inv-kpi-value" style={{ color: "#15803d" }}>
+                  {msmeCount} Enterprises ({msmePercent}%)
+                </div>
+                <p className="inv-kpi-subtext" style={{ color: "#059669" }}>
+                  Micro, Small & Medium Accredited
+                </p>
+              </div>
+            </div>
+
+            {/* Card 3 */}
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#fffbeb", color: "#d97706" }}>
+                <Star size={24} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Performance Scorecard</h3>
+                <div className="inv-kpi-value" style={{ color: "#d97706" }}>
+                  {avgOnTime}% On-Time
+                </div>
+                <p className="inv-kpi-subtext" style={{ color: "#059669" }}>
+                  {avgQuality}% Quality Acceptance Rate
+                </p>
+              </div>
+            </div>
+
+            {/* Card 4 */}
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#f5f3ff", color: "#7c3aed" }}>
+                <CreditCard size={24} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Credit & Contract Facility</h3>
+                <div className="inv-kpi-value">₹{totalCreditExposure.toFixed(1)} Cr</div>
+                <p className="inv-kpi-subtext">Active Disbursed PO Lines</p>
+              </div>
             </div>
           </div>
-        </div>
-        <div style={{ display: "flex", gap: "10px", alignItems: "center", flexWrap: "wrap" }}>
-          <span style={{
-            background: "rgba(16, 185, 129, 0.22)",
-            border: "1px solid rgba(16, 185, 129, 0.6)",
-            color: "#6ee7b7",
-            padding: "6px 14px",
-            borderRadius: "8px",
-            fontSize: "12px",
-            fontWeight: "700",
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "6px"
-          }}>
-            <CheckCircle2 size={14} /> 100% Tax Compliant (GSTIN Validated)
-          </span>
-        </div>
-      </div>
 
-      {/* 4 Gorgeous KPI Summary Cards */}
-      <div className="inv-kpi-grid">
-        {/* Card 1 */}
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
-            <Building size={24} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Registered Suppliers</h3>
-            <div className="inv-kpi-value">{totalCount} Vendors</div>
-            <p className="inv-kpi-subtext">
-              {tier1Count} Tier-1 Strategic • {tier2Count} Tier-2 • {tier3Count} Tier-3
-            </p>
-          </div>
-        </div>
+          {/* Search and Filters Card */}
+          <div className="inv-controls-card">
+            <div className="inv-controls-row">
+              <div className="inv-search-box">
+                <Search className="inv-search-icon" size={16} />
+                <input
+                  type="text"
+                  className="inv-search-input"
+                  placeholder="Search by vendor name, code, GSTIN, contact person, or category..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
 
-        {/* Card 2 */}
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
-            <Award size={24} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>MSME Udyam Certified</h3>
-            <div className="inv-kpi-value" style={{ color: "#15803d" }}>
-              {msmeCount} Enterprises ({msmePercent}%)
+              <div className="inv-filter-group">
+                <select
+                  className="inv-select"
+                  value={tierFilter}
+                  onChange={(e) => setTierFilter(e.target.value)}
+                >
+                  <option value="All Tiers">All Supplier Tiers</option>
+                  <option value="Tier 1 - Strategic EPC / OEM">Tier 1 (Strategic EPC)</option>
+                  <option value="Tier 2 - Equipment / Fabricator">Tier 2 (Fabricator)</option>
+                  <option value="Tier 3 - Feedstock & Consumables">Tier 3 (Consumables)</option>
+                </select>
+
+                <select
+                  className="inv-select"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                >
+                  <option value="All Categories">All Categories</option>
+                  <option value="Plant Construction & Civil">Civil & Construction</option>
+                  <option value="Piping & Valves">Piping & Valves</option>
+                  <option value="Gas Upgradation & Compressors">Gas Upgradation</option>
+                  <option value="Biomass Feedstock & Silage">Biomass Feedstock</option>
+                  <option value="Structural Hardware & Fasteners">Hardware & Fasteners</option>
+                </select>
+
+                <select
+                  className="inv-select"
+                  value={msmeFilter}
+                  onChange={(e) => setMsmeFilter(e.target.value)}
+                >
+                  {MSME_CLASSES.map((m, idx) => (
+                    <option key={idx} value={m}>{m}</option>
+                  ))}
+                </select>
+
+                <select
+                  className="inv-select"
+                  value={gradeFilter}
+                  onChange={(e) => setGradeFilter(e.target.value)}
+                >
+                  <option value="All Grades">All Grades</option>
+                  <option value="Grade A+ (Preferred Partner)">Grade A+ (Preferred)</option>
+                  <option value="Grade A (Qualified)">Grade A (Qualified)</option>
+                  <option value="Grade B (Monitored)">Grade B (Monitored)</option>
+                  <option value="Grade C (Probation)">Grade C (Probation)</option>
+                </select>
+
+                {(searchTerm || tierFilter !== "All Tiers" || categoryFilter !== "All Categories" || msmeFilter !== "All MSME Classes" || gradeFilter !== "All Grades") && (
+                  <button
+                    type="button"
+                    className="inv-btn-secondary"
+                    style={{ padding: "8px 12px", fontSize: "12.5px", gap: "6px" }}
+                    onClick={() => {
+                      setSearchTerm("");
+                      setTierFilter("All Tiers");
+                      setCategoryFilter("All Categories");
+                      setMsmeFilter("All MSME Classes");
+                      setGradeFilter("All Grades");
+                    }}
+                  >
+                    <RotateCcw size={13} /> Reset
+                  </button>
+                )}
+              </div>
             </div>
-            <p className="inv-kpi-subtext" style={{ color: "#059669" }}>
-              Micro, Small & Medium Accredited
-            </p>
           </div>
-        </div>
 
-        {/* Card 3 */}
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#fffbeb", color: "#d97706" }}>
-            <Star size={24} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Performance Scorecard</h3>
-            <div className="inv-kpi-value" style={{ color: "#d97706" }}>
-              {avgOnTime}% On-Time
+          {/* Master Vendor Table Card */}
+          <div className="inv-table-card">
+            <div style={{ padding: "16px 20px", borderBottom: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: "15px", fontWeight: "700", color: "#0f172a" }}>
+                  Multi-Tier Vendor Master & Performance Ledger ({filteredVendors.length})
+                </h3>
+                <p style={{ margin: "2px 0 0 0", fontSize: "12px", color: "#64748b" }}>
+                  Verified GSTIN tax IDs, MSME Udyam status, on-time delivery ratings, and payment term matrices.
+                </p>
+              </div>
+              <span style={{ fontSize: "12px", color: "#2563eb", fontWeight: "600" }}>
+                Showing {filteredVendors.length} of {totalCount} Suppliers
+              </span>
             </div>
-            <p className="inv-kpi-subtext" style={{ color: "#059669" }}>
-              {avgQuality}% Quality Acceptance Rate
-            </p>
-          </div>
-        </div>
 
-        {/* Card 4 */}
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#f5f3ff", color: "#7c3aed" }}>
-            <CreditCard size={24} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Credit & Contract Facility</h3>
-            <div className="inv-kpi-value">₹{totalCreditExposure.toFixed(1)} Cr</div>
-            <p className="inv-kpi-subtext">Active Disbursed PO Lines</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Search and Filters Card */}
-      <div className="inv-controls-card">
-        <div className="inv-controls-row">
-          <div className="inv-search-box">
-            <Search className="inv-search-icon" size={16} />
-            <input
-              type="text"
-              className="inv-search-input"
-              placeholder="Search by vendor name, code, GSTIN, contact person, or category..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-
-          <div className="inv-filter-group">
-            <select
-              className="inv-select"
-              value={tierFilter}
-              onChange={(e) => setTierFilter(e.target.value)}
-            >
-              <option value="All Tiers">All Supplier Tiers</option>
-              <option value="Tier 1 - Strategic EPC / OEM">Tier 1 (Strategic EPC)</option>
-              <option value="Tier 2 - Equipment / Fabricator">Tier 2 (Fabricator)</option>
-              <option value="Tier 3 - Feedstock & Consumables">Tier 3 (Consumables)</option>
-            </select>
-
-            <select
-              className="inv-select"
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-            >
-              <option value="All Categories">All Categories</option>
-              <option value="Plant Construction & Civil">Civil & Construction</option>
-              <option value="Piping & Valves">Piping & Valves</option>
-              <option value="Gas Upgradation & Compressors">Gas Upgradation</option>
-              <option value="Biomass Feedstock & Silage">Biomass Feedstock</option>
-              <option value="Structural Hardware & Fasteners">Hardware & Fasteners</option>
-            </select>
-
-            <select
-              className="inv-select"
-              value={msmeFilter}
-              onChange={(e) => setMsmeFilter(e.target.value)}
-            >
-              {MSME_CLASSES.map((m, idx) => (
-                <option key={idx} value={m}>{m}</option>
-              ))}
-            </select>
-
-            <select
-              className="inv-select"
-              value={gradeFilter}
-              onChange={(e) => setGradeFilter(e.target.value)}
-            >
-              <option value="All Grades">All Grades</option>
-              <option value="Grade A+ (Preferred Partner)">Grade A+ (Preferred)</option>
-              <option value="Grade A (Qualified)">Grade A (Qualified)</option>
-              <option value="Grade B (Monitored)">Grade B (Monitored)</option>
-              <option value="Grade C (Probation)">Grade C (Probation)</option>
-            </select>
-
-            {(searchTerm || tierFilter !== "All Tiers" || categoryFilter !== "All Categories" || msmeFilter !== "All MSME Classes" || gradeFilter !== "All Grades") && (
-              <button
-                type="button"
-                className="inv-btn-secondary"
-                style={{ padding: "8px 12px", fontSize: "12.5px", gap: "6px" }}
-                onClick={() => {
-                  setSearchTerm("");
-                  setTierFilter("All Tiers");
-                  setCategoryFilter("All Categories");
-                  setMsmeFilter("All MSME Classes");
-                  setGradeFilter("All Grades");
-                }}
-              >
-                <RotateCcw size={13} /> Reset
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Master Vendor Table Card */}
-      <div className="inv-table-card">
-        <div style={{ padding: "16px 20px", borderBottom: "1px solid #e2e8f0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div>
-            <h3 style={{ margin: 0, fontSize: "15px", fontWeight: "700", color: "#0f172a" }}>
-              Multi-Tier Vendor Master & Performance Ledger ({filteredVendors.length})
-            </h3>
-            <p style={{ margin: "2px 0 0 0", fontSize: "12px", color: "#64748b" }}>
-              Verified GSTIN tax IDs, MSME Udyam status, on-time delivery ratings, and payment term matrices.
-            </p>
-          </div>
-          <span style={{ fontSize: "12px", color: "#2563eb", fontWeight: "600" }}>
-            Showing {filteredVendors.length} of {totalCount} Suppliers
-          </span>
-        </div>
-
-        <div className="inv-table-wrapper">
-          <table className="inv-table">
-            <thead>
-              <tr>
-                <th>Vendor Code & Legal Name</th>
-                <th>Supplier Tier & Category</th>
-                <th>Tax Credentials & MSME</th>
-                <th>Performance Ratings</th>
-                <th>Commercial Payment Terms</th>
-                <th>SLA Contract Health</th>
-                <th style={{ textAlign: "right" }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredVendors.length === 0 ? (
-                <tr>
-                  <td colSpan="7" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
-                    No vendor profiles match the selected filters.
-                  </td>
-                </tr>
-              ) : (
-                filteredVendors.map((vendor) => {
-                  const isMsme = vendor.msmeStatus !== "Large / Non-MSME";
-                  const tierClass = vendor.tier.includes("Tier 1") ? "tier-1" : vendor.tier.includes("Tier 2") ? "tier-2" : "tier-3";
-                  const slaClass = vendor.slaStatus.includes("100%") ? "compliant" : vendor.slaStatus.includes("Satisfactory") ? "satisfactory" : "warning";
-
-                  return (
-                    <tr key={vendor.id} className="vnd-vendor-row">
-                      {/* Name & Contact */}
-                      <td>
-                        <div style={{ fontWeight: "700", color: "#0f172a", fontSize: "13.5px" }}>
-                          {vendor.name}
-                        </div>
-                        <div style={{ fontSize: "11px", color: "#2563eb", fontWeight: "600", fontFamily: "monospace", marginTop: "1px" }}>
-                          {vendor.vendorCode} • {vendor.plantLocation}
-                        </div>
-                        <div style={{ fontSize: "11.5px", color: "#64748b", display: "flex", alignItems: "center", gap: "4px", marginTop: "3px" }}>
-                          <Phone size={12} color="#64748b" /> {vendor.contactPerson} ({vendor.phone})
-                        </div>
-                      </td>
-
-                      {/* Tier & Category */}
-                      <td>
-                        <span className={`vnd-tier-pill ${tierClass}`}>
-                          {vendor.tier.split(" - ")[0]}
-                        </span>
-                        <div style={{ fontSize: "12.5px", fontWeight: "600", color: "#334155", marginTop: "4px" }}>
-                          {vendor.category}
-                        </div>
-                      </td>
-
-                      {/* Tax Credentials & MSME */}
-                      <td>
-                        <div className="vnd-tax-id">
-                          GST: {vendor.gstin}
-                        </div>
-                        <div style={{ fontSize: "11px", color: "#64748b", fontFamily: "monospace", marginTop: "1px" }}>
-                          PAN: {vendor.panNo}
-                        </div>
-                        <div style={{ marginTop: "4px" }}>
-                          <span className={`vnd-msme-pill ${!isMsme ? "non-msme" : ""}`}>
-                            {isMsme ? <ShieldCheck size={11} /> : null}
-                            {isMsme ? `MSME: ${vendor.msmeStatus}` : "Non-MSME (Large)"}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Ratings */}
-                      <td style={{ minWidth: "160px" }}>
-                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                          <div className="vnd-rating-pill">
-                            <Star size={13} fill="#b45309" color="#b45309" />
-                            <span>{vendor.ratingStars} / 5.0</span>
-                          </div>
-                          <span style={{
-                            fontSize: "10.5px",
-                            fontWeight: "700",
-                            color: vendor.performanceGrade.includes("A+") ? "#15803d" : vendor.performanceGrade.includes("A") ? "#2563eb" : "#d97706"
-                          }}>
-                            {vendor.performanceGrade.split(" ")[0]} {vendor.performanceGrade.split(" ")[1]}
-                          </span>
-                        </div>
-
-                        <div style={{ fontSize: "11px", color: "#475569", marginTop: "4px", display: "flex", justifyContent: "space-between" }}>
-                          <span>On-Time: <strong>{vendor.onTimeDeliveryRate}%</strong></span>
-                          <span>Quality: <strong>{vendor.qualityAcceptanceRate}%</strong></span>
-                        </div>
-                        <div className="vnd-progress-bar-mini">
-                          <div
-                            className="vnd-progress-fill"
-                            style={{
-                              width: `${vendor.onTimeDeliveryRate}%`,
-                              backgroundColor: vendor.onTimeDeliveryRate > 95 ? "#10b981" : vendor.onTimeDeliveryRate > 90 ? "#3b82f6" : "#f59e0b"
-                            }}
-                          />
-                        </div>
-                      </td>
-
-                      {/* Payment Terms & Credit */}
-                      <td>
-                        <div style={{ fontWeight: "700", color: "#0f172a", fontSize: "12.5px" }}>
-                          {vendor.paymentTerms}
-                        </div>
-                        <div style={{ fontSize: "12px", color: "#2563eb", fontWeight: "600", marginTop: "2px" }}>
-                          Credit Line: <strong>₹{vendor.creditLimit} Cr</strong>
-                        </div>
-                        <div style={{ fontSize: "10.5px", color: "#64748b", fontFamily: "monospace", marginTop: "1px" }}>
-                          PO: {vendor.activeContractRef}
-                        </div>
-                      </td>
-
-                      {/* SLA Health */}
-                      <td>
-                        <span className={`vnd-sla-badge ${slaClass}`}>
-                          <CheckCircle2 size={12} />
-                          {vendor.slaStatus}
-                        </span>
-                        <div style={{ fontSize: "11px", color: "#64748b", marginTop: "3px" }}>
-                          Response: &lt; {vendor.slaResponseHours}h
-                        </div>
-                      </td>
-
-                      {/* Actions */}
-                      <td style={{ textAlign: "right" }}>
-                        <TableActionMenu
-                          actions={[
-                            {
-                              label: "View Vendor Dossier",
-                              icon: Eye,
-                              onClick: () => handleOpenDetail(vendor)
-                            },
-                            {
-                              label: "Edit Vendor",
-                              icon: Edit2,
-                              onClick: () => handleOpenEdit(vendor)
-                            },
-                            {
-                              label: "Delete Vendor",
-                              icon: Trash2,
-                              danger: true,
-                              onClick: () => handleDelete(vendor.id)
-                            }
-                          ]}
-                        />
+            <div className="inv-table-wrapper">
+              <table className="inv-table">
+                <thead>
+                  <tr>
+                    <th>Vendor Code & Legal Name</th>
+                    <th>Supplier Tier & Category</th>
+                    <th>Tax Credentials & MSME</th>
+                    <th>Performance Ratings</th>
+                    <th>Commercial Payment Terms</th>
+                    <th>SLA Contract Health</th>
+                    <th style={{ textAlign: "right" }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredVendors.length === 0 ? (
+                    <tr>
+                      <td colSpan="7" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
+                        No vendor profiles match the selected filters.
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      </>
+                  ) : (
+                    filteredVendors.map((vendor) => {
+                      const isMsme = vendor.msmeStatus !== "Large / Non-MSME";
+                      const tierClass = vendor.tier.includes("Tier 1") ? "tier-1" : vendor.tier.includes("Tier 2") ? "tier-2" : "tier-3";
+                      const slaClass = vendor.slaStatus.includes("100%") ? "compliant" : vendor.slaStatus.includes("Satisfactory") ? "satisfactory" : "warning";
+
+                      return (
+                        <tr key={vendor.id} className="vnd-vendor-row">
+                          {/* Name & Contact */}
+                          <td>
+                            <div style={{ fontWeight: "700", color: "#0f172a", fontSize: "13.5px" }}>
+                              {vendor.name}
+                            </div>
+                            <div style={{ fontSize: "11px", color: "#2563eb", fontWeight: "600", fontFamily: "monospace", marginTop: "1px" }}>
+                              {vendor.vendorCode} • {vendor.plantLocation}
+                            </div>
+                            <div style={{ fontSize: "11.5px", color: "#64748b", display: "flex", alignItems: "center", gap: "4px", marginTop: "3px" }}>
+                              <Phone size={12} color="#64748b" /> {vendor.contactPerson} ({vendor.phone})
+                            </div>
+                          </td>
+
+                          {/* Tier & Category */}
+                          <td>
+                            <span className={`vnd-tier-pill ${tierClass}`}>
+                              {vendor.tier.split(" - ")[0]}
+                            </span>
+                            <div style={{ fontSize: "12.5px", fontWeight: "600", color: "#334155", marginTop: "4px" }}>
+                              {vendor.category}
+                            </div>
+                          </td>
+
+                          {/* Tax Credentials & MSME */}
+                          <td>
+                            <div className="vnd-tax-id">
+                              GST: {vendor.gstin}
+                            </div>
+                            <div style={{ fontSize: "11px", color: "#64748b", fontFamily: "monospace", marginTop: "1px" }}>
+                              PAN: {vendor.panNo}
+                            </div>
+                            <div style={{ marginTop: "4px" }}>
+                              <span className={`vnd-msme-pill ${!isMsme ? "non-msme" : ""}`}>
+                                {isMsme ? <ShieldCheck size={11} /> : null}
+                                {isMsme ? `MSME: ${vendor.msmeStatus}` : "Non-MSME (Large)"}
+                              </span>
+                            </div>
+                          </td>
+
+                          {/* Ratings */}
+                          <td style={{ minWidth: "160px" }}>
+                            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                              <div className="vnd-rating-pill">
+                                <Star size={13} fill="#b45309" color="#b45309" />
+                                <span>{vendor.ratingStars} / 5.0</span>
+                              </div>
+                              <span style={{
+                                fontSize: "10.5px",
+                                fontWeight: "700",
+                                color: vendor.performanceGrade.includes("A+") ? "#15803d" : vendor.performanceGrade.includes("A") ? "#2563eb" : "#d97706"
+                              }}>
+                                {vendor.performanceGrade.split(" ")[0]} {vendor.performanceGrade.split(" ")[1]}
+                              </span>
+                            </div>
+
+                            <div style={{ fontSize: "11px", color: "#475569", marginTop: "4px", display: "flex", justifyContent: "space-between" }}>
+                              <span>On-Time: <strong>{vendor.onTimeDeliveryRate}%</strong></span>
+                              <span>Quality: <strong>{vendor.qualityAcceptanceRate}%</strong></span>
+                            </div>
+                            <div className="vnd-progress-bar-mini">
+                              <div
+                                className="vnd-progress-fill"
+                                style={{
+                                  width: `${vendor.onTimeDeliveryRate}%`,
+                                  backgroundColor: vendor.onTimeDeliveryRate > 95 ? "#10b981" : vendor.onTimeDeliveryRate > 90 ? "#3b82f6" : "#f59e0b"
+                                }}
+                              />
+                            </div>
+                          </td>
+
+                          {/* Payment Terms & Credit */}
+                          <td>
+                            <div style={{ fontWeight: "700", color: "#0f172a", fontSize: "12.5px" }}>
+                              {vendor.paymentTerms}
+                            </div>
+                            <div style={{ fontSize: "12px", color: "#2563eb", fontWeight: "600", marginTop: "2px" }}>
+                              Credit Line: <strong>₹{vendor.creditLimit} Cr</strong>
+                            </div>
+                            <div style={{ fontSize: "10.5px", color: "#64748b", fontFamily: "monospace", marginTop: "1px" }}>
+                              PO: {vendor.activeContractRef}
+                            </div>
+                          </td>
+
+                          {/* SLA Health */}
+                          <td>
+                            <span className={`vnd-sla-badge ${slaClass}`}>
+                              <CheckCircle2 size={12} />
+                              {vendor.slaStatus}
+                            </span>
+                            <div style={{ fontSize: "11px", color: "#64748b", marginTop: "3px" }}>
+                              Response: &lt; {vendor.slaResponseHours}h
+                            </div>
+                          </td>
+
+                          {/* Actions */}
+                          <td style={{ textAlign: "right" }}>
+                            <TableActionMenu
+                              actions={[
+                                {
+                                  label: "View Vendor Dossier",
+                                  icon: Eye,
+                                  onClick: () => handleOpenDetail(vendor)
+                                },
+                                {
+                                  label: "Edit Vendor",
+                                  icon: Edit2,
+                                  onClick: () => handleOpenEdit(vendor)
+                                },
+                                {
+                                  label: "Delete Vendor",
+                                  icon: Trash2,
+                                  danger: true,
+                                  onClick: () => handleDelete(vendor.id)
+                                }
+                              ]}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
 
       {/* Detailed Dossier Modal */}

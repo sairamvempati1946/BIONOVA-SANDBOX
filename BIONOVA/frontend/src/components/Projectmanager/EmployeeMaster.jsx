@@ -593,10 +593,10 @@ const EmployeeCreation = ({ userRole, onLogout }) => {
         .then(latestDepts => {
           const dList = latestDepts && latestDepts.length > 0 ? latestDepts : departments;
           if (latestDepts && latestDepts.length > 0) setDepartments(latestDepts);
-          setDeptForm({ code: generateDepartmentCode(dList), name: "", description: "", status: "Active" });
+          setDeptForm({ code: generateDepartmentCode(dList), name: "", description: "", status: "" });
         })
         .catch(() => {
-          setDeptForm({ code: generateDepartmentCode(departments), name: "", description: "", status: "Active" });
+          setDeptForm({ code: generateDepartmentCode(departments), name: "", description: "", status: "" });
         });
       setShowDeptModal(true);
       setForm((prev) => ({ ...prev, department: "" }));

@@ -725,13 +725,13 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
   const [assetForm, setAssetForm] = useState({
     assetCode: "",
     name: "",
-    category: "Anaerobic Digester & Agitators",
+    category: "",
     facility: "",
     oemManufacturer: "",
     modelSerial: "",
     commissionDate: formatToDDMMYYYY(new Date()),
-    criticality: "Critical Asset",
-    operatingStatus: "Operational"
+    criticality: "",
+    operatingStatus: ""
   });
 
   const [scheduleForm, setScheduleForm] = useState({
@@ -764,7 +764,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
     assetName: "",
     facility: "",
     serviceDate: new Date().toISOString().split("T")[0],
-    serviceNature: "Preventive Routine Service",
+    serviceNature: "",
     sparesConsumed: "Mechanical Gaskets & Synthetic Compressor Oil",
     sparesCost: 0,
     laborCost: 0,
@@ -846,17 +846,17 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
     const nextTag = generateNextAssetTag(assets);
     const defaultPlant = plantScope.isPlantRestricted
       ? plantScope.userPltNm
-      : (plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "");
+      : "";
     setAssetForm({
       assetCode: nextTag,
       name: "",
-      category: "Anaerobic Digester & Agitators",
+      category: "",
       facility: defaultPlant,
       oemManufacturer: "",
       modelSerial: "",
       commissionDate: formatToDDMMYYYY(new Date()),
-      criticality: "Critical Asset",
-      operatingStatus: "Operational"
+      criticality: "",
+      operatingStatus: ""
     });
     setEditingItem(null);
     setFormMode("create_asset");
@@ -1149,14 +1149,14 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
   const handleOpenCreateCost = () => {
     const defaultPlant = plantScope.isPlantRestricted
       ? plantScope.userPltNm
-      : (plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "");
+      : "";
     const nextCode = generateNextServiceLogCode(costLogs, "");
     setCostForm({
       logNumber: nextCode,
       assetName: "",
       facility: defaultPlant,
       serviceDate: formatToDDMMYYYY(new Date()),
-      serviceNature: "Emergency Breakdown Repair",
+      serviceNature: "",
       sparesConsumed: "",
       sparesCost: "",
       laborCost: "",
@@ -1444,9 +1444,11 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                   <div className="sco-form-group">
                     <label>Asset Category <span className="required">*</span></label>
                     <select
+                      required
                       value={assetForm.category}
                       onChange={(e) => setAssetForm({ ...assetForm, category: e.target.value })}
                     >
+                      <option value="">-- Select Asset Category --</option>
                       <option value="Harvesting Tractors & Farm Machinery">Harvesting Tractors & Farm Machinery</option>
                       <option value="Anaerobic Digester & Agitators">Anaerobic Digester & Agitators</option>
                       <option value="Gas Upgradation & Compressors">Gas Upgradation & Compressors</option>
@@ -1544,10 +1546,11 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                         assetForm.criticality?.startsWith("A") || assetForm.criticality?.toLowerCase().includes("critical") ? "Critical Asset" :
                         assetForm.criticality?.startsWith("B") || assetForm.criticality?.toLowerCase().includes("essential") ? "Essential Asset" :
                         assetForm.criticality?.startsWith("C") || assetForm.criticality?.toLowerCase().includes("standard") || assetForm.criticality?.toLowerCase().includes("auxiliary") ? "Standard Auxiliary" :
-                        assetForm.criticality || "Critical Asset"
+                        assetForm.criticality || ""
                       }
                       onChange={(e) => setAssetForm({ ...assetForm, criticality: e.target.value })}
                     >
+                      <option value="">-- Select Operational Criticality --</option>
                       <option value="Critical Asset">Critical Asset (Downtime Shuts Facility)</option>
                       <option value="Essential Asset">Essential Asset (Process Degraded)</option>
                       <option value="Standard Auxiliary">Standard Auxiliary Equipment</option>
@@ -1560,6 +1563,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                       value={assetForm.operatingStatus}
                       onChange={(e) => setAssetForm({ ...assetForm, operatingStatus: e.target.value })}
                     >
+                      <option value="">-- Select Current Status --</option>
                       <option value="Operational">Operational</option>
                       <option value="Maintenance Due">Maintenance Due</option>
                       <option value="Under Breakdown">Under Breakdown</option>
@@ -1992,6 +1996,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                       value={costForm.serviceNature}
                       onChange={(e) => setCostForm({ ...costForm, serviceNature: e.target.value })}
                     >
+                      <option value="">-- Select Nature of Service --</option>
                       <option value="Preventive Routine Service">Preventive Routine Service</option>
                       <option value="Emergency Breakdown Repair">Emergency Breakdown Repair</option>
                       <option value="Annual Overhaul AMC">Annual Overhaul AMC</option>

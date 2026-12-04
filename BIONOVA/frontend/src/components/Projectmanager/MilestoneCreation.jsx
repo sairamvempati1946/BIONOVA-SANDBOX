@@ -364,7 +364,7 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
 
   const [milestone, setMilestone] = useState({
     drft_m_id: null, drft_prj_id: "", mlstm_cd: "", mlstm_ttl: "", mlstm_desc: "",
-    mlstm_days: "", mlstm_dep_flg: false, mlstm_dep_typ: "INDEPENDENT", mlstm_dep_m_id: "",
+    mlstm_days: "", mlstm_dep_flg: false, mlstm_dep_typ: "", mlstm_dep_m_id: "",
     tent_st_dt: "", tent_end_dt: "", chk_id: null, file_url: "", addl_rem: "",
     mlstm_sts: "DRAFT", sts: true
   });
@@ -386,7 +386,7 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
   const [showExternalEmployeeModal, setShowExternalEmployeeModal] = useState(false);
   const [externalEmployeeForm, setExternalEmployeeForm] = useState({
     ext_emp_cd: "", ext_emp_nm: "", email: "", mob_num: "", company_nm: "",
-    photo_path: "", rep_emp_id: "", sts: true
+    photo_path: "", rep_emp_id: "", sts: ""
   });
   const [externalEmployeeErrors, setExternalEmployeeErrors] = useState({});
   const [isSubmittingExternal, setIsSubmittingExternal] = useState(false);
@@ -1084,7 +1084,7 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
   const resetMilestoneForm = () => {
     setMilestone({
       drft_m_id: null, drft_prj_id: "", mlstm_cd: generateMilestoneCode(), mlstm_ttl: "", mlstm_desc: "",
-      mlstm_days: "", mlstm_dep_flg: false, mlstm_dep_typ: "INDEPENDENT", mlstm_dep_m_id: "",
+      mlstm_days: "", mlstm_dep_flg: false, mlstm_dep_typ: "", mlstm_dep_m_id: "",
       tent_st_dt: "", tent_end_dt: "", chk_id: null, file_url: "", addl_rem: "",
       mlstm_sts: "DRAFT", sts: true
     });
@@ -1167,8 +1167,8 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
   const toggleTaskDependency = () => {
     const current = selectedTask.task_dep_flg;
     const updated = { ...selectedTask, task_dep_flg: !current };
-    if (!current) updated.task_dep_typ = "SEQUENTIAL";
-    else { updated.task_dep_typ = "INDEPENDENT"; updated.dep_task_id = ""; }
+    if (!current) updated.task_dep_typ = "";
+    else { updated.task_dep_typ = ""; updated.dep_task_id = ""; }
     const calculated = autoCalculateTaskDates(updated);
     setSelectedTask(calculated);
     if (editingTaskIndex !== null && editingTaskIndex >= 0) {
@@ -2252,7 +2252,7 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
   const resetExternalEmployeeForm = () => {
     setExternalEmployeeForm({
       ext_emp_cd: "", ext_emp_nm: "", email: "", mob_num: "", company_nm: "",
-      photo_path: "", rep_emp_id: "", sts: true
+      photo_path: "", rep_emp_id: "", sts: ""
     });
     setExternalEmployeeErrors({});
     setPhotoPreview(null);
@@ -2292,6 +2292,7 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
     else if (!/^[6-9][0-9]{9}$/.test(externalEmployeeForm.mob_num)) errors.mob_num = "Mobile number must be exactly 10 digits";
     if (!externalEmployeeForm.company_nm.trim()) errors.company_nm = "Company name is required";
     if (!externalEmployeeForm.rep_emp_id) errors.rep_emp_id = "Reporting employee is required";
+    if (externalEmployeeForm.sts === "" || externalEmployeeForm.sts === null || externalEmployeeForm.sts === undefined) errors.sts = "Status is required";
     if (!externalEmployeeForm.ext_emp_cd.trim()) externalEmployeeForm.ext_emp_cd = generateExternalEmployeeCode();
     setExternalEmployeeErrors(errors);
     return Object.keys(errors).length === 0;
@@ -2561,7 +2562,8 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
                   {getTaskError(editingTaskIndex, "dep_missing") && <small className="mc-error-text">{getTaskError(editingTaskIndex, "dep_missing")}</small>}
                 </label>
                 <label className="mc-field"><span>Dependency Type <b>*</b></span>
-                  <select value={selectedTask.task_dep_typ || "SEQUENTIAL"} onChange={(e) => updateTask("task_dep_typ", e.target.value)}>
+                  <select value={selectedTask.task_dep_typ || ""} onChange={(e) => updateTask("task_dep_typ", e.target.value)}>
+                    <option value="">Select Dependency Type</option>
                     {dependencyTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}
                   </select>
                 </label>
@@ -2925,7 +2927,8 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
                     {errors.mlstm_dep_m_id && <small className="mc-error-text">{errors.mlstm_dep_m_id}</small>}
                   </label></div>
                   <div className="mc-dependency-row"><label className="mc-field"><span>Dependency Type <b>*</b></span>
-                    <select value={milestone.mlstm_dep_typ} onChange={(e) => updateMilestone("mlstm_dep_typ", e.target.value)}>
+                    <select value={milestone.mlstm_dep_typ || ""} onChange={(e) => updateMilestone("mlstm_dep_typ", e.target.value)}>
+                      <option value="">Select Dependency Type</option>
                       {dependencyTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}
                     </select>
                   </label></div>
@@ -2977,11 +2980,13 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
                 />
                 {getError("rep_emp_id") && <small className="mc-error-text">{getError("rep_emp_id")}</small>}
               </label>
-              <label className="mc-field"><span>Status</span>
-                <select value={externalEmployeeForm.sts ? "active" : "inactive"} onChange={(e) => handleExternalEmployeeChange("sts", e.target.value === "active")}>
+              <label className="mc-field"><span>Status <b>*</b></span>
+                <select value={externalEmployeeForm.sts === true ? "active" : externalEmployeeForm.sts === false ? "inactive" : ""} onChange={(e) => handleExternalEmployeeChange("sts", e.target.value === "" ? "" : e.target.value === "active")} className={getError("sts") ? "mc-error" : ""}>
+                  <option value="">Select Status</option>
                   <option value="active">Active</option>
                   <option value="inactive">Inactive</option>
                 </select>
+                {getError("sts") && <small className="mc-error-text">{getError("sts")}</small>}
               </label>
               <label className="mc-field"><span>Photo</span>
                 <div className="mc-photo-upload">

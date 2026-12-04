@@ -242,14 +242,87 @@ export async function fetchLiveVisitorData(key) {
   try {
     const remoteData = await apiGet(endpoint);
     if (remoteData !== null && remoteData !== undefined) {
-      localStorage.setItem(key, JSON.stringify(remoteData));
-      window.dispatchEvent(new CustomEvent("bionova_visitor_updated", { detail: { key, data: remoteData } }));
-      return remoteData;
+      const normalized = Array.isArray(remoteData)
+        ? remoteData.filter(entry => !isDummyRecord(entry))
+        : remoteData;
+      localStorage.setItem(key, JSON.stringify(normalized));
+      if (Array.isArray(normalized)) {
+        _lastSavedMap[key] = JSON.parse(JSON.stringify(normalized));
+      }
+      window.dispatchEvent(new CustomEvent("bionova_visitor_updated", { detail: { key, data: normalized, fromRemote: true } }));
+      return normalized;
     }
   } catch (err) {
     console.warn(`Live fetch failed for ${key}:`, err);
   }
   return null;
+}
+
+async function fetchVisitorList(endpoint, storageKey, plantLocation = "") {
+  const query = plantLocation ? `?plantLocation=${encodeURIComponent(plantLocation)}` : "";
+  const list = await apiGet(`${endpoint}${query}`);
+  const cleanList = Array.isArray(list)
+    ? [...list].filter(entry => !isDummyRecord(entry)).sort((a, b) => (b.id || 0) - (a.id || 0))
+    : [];
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(cleanList));
+    _lastSavedMap[storageKey] = JSON.parse(JSON.stringify(cleanList));
+  } catch (e) {}
+  return cleanList;
+}
+
+async function createVisitorEntity(endpoint, storageKey, payload) {
+  const created = await apiPost(endpoint, payload);
+  const current = await fetchVisitorList(endpoint, storageKey).catch(() => null);
+  if (Array.isArray(current)) {
+    window.dispatchEvent(new CustomEvent("bionova_visitor_updated", { detail: { key: storageKey, data: current, fromRemote: true } }));
+  }
+  return created;
+}
+
+async function updateVisitorEntity(endpoint, storageKey, id, payload) {
+  const updated = await apiPut(`${endpoint}/${id}`, payload);
+  const current = await fetchVisitorList(endpoint, storageKey).catch(() => null);
+  if (Array.isArray(current)) {
+    window.dispatchEvent(new CustomEvent("bionova_visitor_updated", { detail: { key: storageKey, data: current, fromRemote: true } }));
+  }
+  return updated;
+}
+
+export function apiGetVisitorVehicles(plantLocation = "") {
+  return fetchVisitorList("/api/visitors/vehicles", STORAGE_KEYS.VEHICLES, plantLocation);
+}
+
+export function apiCreateVisitorVehicle(vehicle) {
+  return createVisitorEntity("/api/visitors/vehicles", STORAGE_KEYS.VEHICLES, vehicle);
+}
+
+export function apiUpdateVisitorVehicle(id, vehicle) {
+  return updateVisitorEntity("/api/visitors/vehicles", STORAGE_KEYS.VEHICLES, id, vehicle);
+}
+
+export function apiGetMaterialInward(plantLocation = "") {
+  return fetchVisitorList("/api/visitors/material-inward", STORAGE_KEYS.MATERIAL_INWARD, plantLocation);
+}
+
+export function apiCreateMaterialInward(record) {
+  return createVisitorEntity("/api/visitors/material-inward", STORAGE_KEYS.MATERIAL_INWARD, record);
+}
+
+export function apiGetMaterialOutward(plantLocation = "") {
+  return fetchVisitorList("/api/visitors/material-outward", STORAGE_KEYS.MATERIAL_OUTWARD, plantLocation);
+}
+
+export function apiCreateMaterialOutward(record) {
+  return createVisitorEntity("/api/visitors/material-outward", STORAGE_KEYS.MATERIAL_OUTWARD, record);
+}
+
+export function apiGetSafetyClearances(plantLocation = "") {
+  return fetchVisitorList("/api/visitors/safety-clearances", STORAGE_KEYS.SAFETY_CLEARANCE, plantLocation);
+}
+
+export function apiCreateSafetyClearance(record) {
+  return createVisitorEntity("/api/visitors/safety-clearances", STORAGE_KEYS.SAFETY_CLEARANCE, record);
 }
 
 export async function apiCreateVisitorRecord(record) {

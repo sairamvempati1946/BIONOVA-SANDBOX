@@ -43,8 +43,8 @@ const BudgetVarianceTracker = () => {
   const [formData, setFormData] = useState({
     id: "",
     name: "",
-    nature: "CapEx",
-    plant: "Plant 1 - Hyderabad East CBG",
+    nature: "",
+    plant: "",
     baselineBudget: "",
     actualIncurred: "",
     committedPO: "",
@@ -108,8 +108,8 @@ const BudgetVarianceTracker = () => {
       setFormData({
         id: nextId,
         name: "",
-        nature: "CapEx",
-        plant: "Plant 1 - Hyderabad East CBG",
+        nature: "",
+        plant: "",
         baselineBudget: "5.0",
         actualIncurred: "3.2",
         committedPO: "0.5",
@@ -269,13 +269,15 @@ const BudgetVarianceTracker = () => {
 
                 <div>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                    Expense Nature
+                    Expense Nature *
                   </label>
                   <select
+                    required
                     value={formData.nature}
                     onChange={(e) => setFormData({ ...formData, nature: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Expense Nature --</option>
                     <option value="CapEx">CapEx (Capital Expenditure)</option>
                     <option value="OpEx">OpEx (Operational Expenditure)</option>
                   </select>
@@ -283,13 +285,15 @@ const BudgetVarianceTracker = () => {
 
                 <div>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                    Plant Facility
+                    Plant Facility *
                   </label>
                   <select
+                    required
                     value={formData.plant}
                     onChange={(e) => setFormData({ ...formData, plant: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Plant Facility --</option>
                     <option value="Plant 1 - Hyderabad East CBG">Plant 1 - Hyderabad East CBG</option>
                     <option value="Plant 2 - Medak Agri Hub">Plant 2 - Medak Agri Hub</option>
                     <option value="Plant 3 - Nalgonda Facility">Plant 3 - Nalgonda Facility</option>

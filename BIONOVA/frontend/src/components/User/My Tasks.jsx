@@ -716,7 +716,7 @@ const MyTasks = ({ userRole, onLogout }) => {
           setDenyData(prev => ({
             ...prev,
             type: "REWORK",
-            milestone: targetMId,
+            milestone: "",
             deliverable: "",
             targetTaskId: "",
             targetEmpId: ""
@@ -2567,7 +2567,7 @@ const MyTasks = ({ userRole, onLogout }) => {
     setUpdateRemarks("");
     setUpdateAttachments([]);
     setShowDenyForm(false);
-    setDenyData({ type: "REWORK", reason: "", milestone: "", deliverable: "", targetTaskId: "", targetEmpId: "", impact: "Medium" });
+    setDenyData({ type: "REWORK", reason: "", milestone: "", deliverable: "", targetTaskId: "", targetEmpId: "", impact: "" });
 
     // Pre-load project milestones for rework
     const rawT = task.rawTask || task;
@@ -3337,7 +3337,7 @@ const MyTasks = ({ userRole, onLogout }) => {
               onClick={() => {
                 setShowDenyForm(true);
                 setIsRaiseRequest(true);
-                setDenyData({ type: "REWORK", reason: "", milestone: "", deliverable: "", targetTaskId: "", targetEmpId: "", impact: "Medium", attachments: [] });
+                setDenyData({ type: "REWORK", reason: "", milestone: "", deliverable: "", targetTaskId: "", targetEmpId: "", impact: "", attachments: [] });
               }}
               style={{ borderRadius: "6px", backgroundColor: "#ef4444", color: "white", border: "none", width: "100%" }}
             >
@@ -3393,7 +3393,7 @@ const MyTasks = ({ userRole, onLogout }) => {
               onClick={() => {
                 setShowDenyForm(true);
                 setIsRaiseRequest(true);
-                setDenyData({ type: "REWORK", reason: "", milestone: "", deliverable: "", targetTaskId: "", targetEmpId: "", impact: "Medium", attachments: [] });
+                setDenyData({ type: "REWORK", reason: "", milestone: "", deliverable: "", targetTaskId: "", targetEmpId: "", impact: "", attachments: [] });
               }}
               style={{ borderRadius: "6px", backgroundColor: "#ef4444", color: "white", border: "none", width: "100%" }}
             >
@@ -5048,9 +5048,10 @@ const MyTasks = ({ userRole, onLogout }) => {
                               <select
                                 className="myt-input"
                                 style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "14px" }}
-                                value={denyData.targetEmpId || currentExecutorId || ""}
+                                value={denyData.targetEmpId || ""}
                                 onChange={e => setDenyData({ ...denyData, targetEmpId: e.target.value })}
                               >
+                                <option value="">-- Select Executor --</option>
                                 {currentExecutorId && (
                                   <option value={currentExecutorId}>{currentExecutorName} (Current Executor)</option>
                                 )}
@@ -5114,7 +5115,8 @@ const MyTasks = ({ userRole, onLogout }) => {
                               <div className="myt-form-group">
                                 <label style={{ display: "block", fontSize: "14px", fontWeight: "600", color: "#475569", marginBottom: "8px" }}>Impact</label>
                                 <select className="myt-input" style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "14px" }}
-                                  value={denyData.impact || "Medium"} onChange={e => setDenyData({ ...denyData, impact: e.target.value })}>
+                                  value={denyData.impact || ""} onChange={e => setDenyData({ ...denyData, impact: e.target.value })}>
+                                  <option value="">-- Select Impact --</option>
                                   <option value="High">High</option>
                                   <option value="Medium">Medium</option>
                                   <option value="Low">Low</option>
@@ -5146,7 +5148,7 @@ const MyTasks = ({ userRole, onLogout }) => {
                       }
 
                       // 2. REWORK MODE FOR PROJECT TASKS (Milestone 2+) -> Dynamic Milestones & Tasks Dropdown
-                      const effectiveMilestone = String(denyData.milestone || (availableMilestones.length > 0 ? (availableMilestones[0].mId || availableMilestones[0].mid || availableMilestones[0].id || availableMilestones[0].drftMId) : "")).trim();
+                      const effectiveMilestone = String(denyData.milestone || "").trim();
 
                       return (
                         <div key="rework-mode-form">
@@ -5162,9 +5164,9 @@ const MyTasks = ({ userRole, onLogout }) => {
                                 onChange={e => setDenyData({ ...denyData, milestone: e.target.value, deliverable: "", targetTaskId: "", targetEmpId: "" })}
                                 disabled={loadingReworkMilestones}
                               >
-                                {availableMilestones.length === 0 && (
-                                  <option value="">{loadingReworkMilestones ? "Loading Milestones..." : "No Previous Milestones"}</option>
-                                )}
+                                <option value="">
+                                  {loadingReworkMilestones ? "Loading Milestones..." : (availableMilestones.length === 0 ? "No Previous Milestones" : "-- Select Target Milestone --")}
+                                </option>
                                 {availableMilestones.map(m => {
                                   const mId = String(m.mId || m.mid || m.id || m.drftMId || "");
                                   const mCd = m.mlstnCd ? `[${m.mlstnCd}] ` : '';

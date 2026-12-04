@@ -52,7 +52,7 @@ const TreasurySourcing = () => {
   const [formData, setFormData] = useState({
     id: "",
     name: "",
-    type: "Commercial Debt",
+    type: "",
     institution: "",
     sanctioned: "",
     received: "",
@@ -99,7 +99,7 @@ const TreasurySourcing = () => {
       setFormData({
         id: nextId,
         name: "",
-        type: "Commercial Debt",
+        type: "",
         institution: "",
         sanctioned: "",
         received: "",
@@ -265,10 +265,12 @@ const TreasurySourcing = () => {
                     Capital Class *
                   </label>
                   <select
+                    required
                     value={formData.type}
                     onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Capital Class --</option>
                     <option value="Commercial Debt">Commercial Debt</option>
                     <option value="Concessional Green Debt">Concessional Green Debt</option>
                     <option value="Institutional Equity">Institutional Equity</option>

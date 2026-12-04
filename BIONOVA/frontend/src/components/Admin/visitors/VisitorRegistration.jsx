@@ -49,16 +49,16 @@ const VisitorRegistration = ({ onNavigate }) => {
     phone: "",
     email: "",
     organization: "",
-    visitorType: "Vendor / Contractor",
+    visitorType: "",
     plantLocation: defaultPlant,
     hostEmployee: "",
-    department: "Operations & Maintenance",
+    department: "",
     purpose: "",
     expectedInTime: "",
     expectedOutTime: "",
-    govtIdType: "Aadhaar Card",
+    govtIdType: "",
     govtId: "",
-    vehicleType: "None (Pedestrian)",
+    vehicleType: "",
     vehicleNo: "",
     carryingLaptop: false,
     laptopSerial: "",
@@ -147,7 +147,7 @@ const VisitorRegistration = ({ onNavigate }) => {
     };
 
     saveStoredData(STORAGE_KEYS.VISITORS, [newVisitorRecord, ...currentVisitors]);
-    apiCreateVisitorRecord(newVisitorRecord).catch(() => {});
+    apiCreateVisitorRecord(newVisitorRecord).catch(() => { });
     setSubmittedPass(newVisitorRecord);
   };
 
@@ -234,16 +234,16 @@ const VisitorRegistration = ({ onNavigate }) => {
                   phone: "",
                   email: "",
                   organization: "",
-                  visitorType: "Vendor / Contractor",
+                  visitorType: "",
                   plantLocation: defaultPlant,
                   hostEmployee: "",
-                  department: "Operations & Maintenance",
+                  department: "",
                   purpose: "",
-                  expectedInTime: "10:00 AM",
-                  expectedOutTime: "02:00 PM",
-                  govtIdType: "Aadhaar Card",
+                  expectedInTime: "",
+                  expectedOutTime: "",
+                  govtIdType: "",
                   govtId: "",
-                  vehicleType: "None (Pedestrian)",
+                  vehicleType: "",
                   vehicleNo: "",
                   carryingLaptop: false,
                   laptopSerial: "",
@@ -326,7 +326,8 @@ const VisitorRegistration = ({ onNavigate }) => {
 
               <div className="vm-form-group">
                 <label>Government ID Document Type *</label>
-                <select name="govtIdType" value={formData.govtIdType} onChange={handleChange}>
+                <select name="govtIdType" value={formData.govtIdType} onChange={handleChange} required>
+                  <option value="">-- Select Government ID Type --</option>
                   <option value="Aadhaar Card">Aadhaar Card (UIDAI)</option>
                   <option value="Driving License">Driving License</option>
                   <option value="PAN Card">PAN Card</option>
@@ -358,7 +359,8 @@ const VisitorRegistration = ({ onNavigate }) => {
             <div className="vm-form-grid">
               <div className="vm-form-group">
                 <label>Visitor Category *</label>
-                <select name="visitorType" value={formData.visitorType} onChange={handleChange}>
+                <select name="visitorType" value={formData.visitorType} onChange={handleChange} required>
+                  <option value="">-- Select Visitor Category --</option>
                   <option value="Vendor / Contractor">Vendor / Technical Contractor</option>
                   <option value="Statutory / Govt Inspector">Statutory / Govt Inspector (MNRE, PCB, PESO)</option>
                   <option value="Customer / Offtaker">Customer / Offtaker (CBG / FOM)</option>
@@ -394,15 +396,17 @@ const VisitorRegistration = ({ onNavigate }) => {
                 <select
                   name="hostEmployee"
                   value={formData.hostEmployee}
+                  required
                   onChange={(e) => {
                     const host = HOST_LIST.find((h) => `${h.name} (${h.role})` === e.target.value);
                     setFormData((prev) => ({
                       ...prev,
                       hostEmployee: e.target.value,
-                      department: host ? host.dept : prev.department
+                      department: host ? host.dept : ""
                     }));
                   }}
                 >
+                  <option value="">-- Select Host Employee --</option>
                   {HOST_LIST.map((h, i) => (
                     <option key={i} value={`${h.name} (${h.role})`}>
                       {h.name} — {h.role} ({h.dept})
@@ -468,6 +472,7 @@ const VisitorRegistration = ({ onNavigate }) => {
               <div className="vm-form-group">
                 <label>Vehicle Type</label>
                 <select name="vehicleType" value={formData.vehicleType} onChange={handleChange}>
+                  <option value="">-- Select Vehicle Type --</option>
                   <option value="None (Pedestrian)">None (Pedestrian / Walk-in)</option>
                   <option value="Private Car / Sedan">Private Car / Sedan</option>
                   <option value="Maintenance Van / SUV">Maintenance Van / SUV</option>

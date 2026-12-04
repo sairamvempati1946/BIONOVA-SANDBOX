@@ -248,12 +248,6 @@ const Login = ({ onLogin }) => {
       return;
     }
 
-    const emailRegex = /^[a-zA-Z0-9._%+-]+@(gmail|bionova|company|mailinator)\.com$/i;
-    if (!emailRegex.test(resetEmail.trim())) {
-      setError("Please enter a valid email address (e.g., @gmail.com, @bionova.com, @mailinator.com)");
-      return;
-    }
-
     setLoading(true);
 
     try {
@@ -265,18 +259,17 @@ const Login = ({ onLogin }) => {
           'Accept': 'application/json'
         },
         body: JSON.stringify({
-          email: resetEmailInput
+          email: resetEmailInput,
+          redirectUrl: `${window.location.origin}/reset-password`
         })
       });
 
       const data = await response.json().catch(() => null);
 
       if (!response.ok) {
-        if (data && data.message && data.message.toLowerCase().includes("user not found")) {
-          setError("Invalid Email");
-          return;
-        }
-        throw new Error("Server responded with an error status: " + response.status);
+        const errMsg = data?.message || data?.error || "Invalid Email";
+        setError(errMsg);
+        return;
       }
 
       setSuccessMsg(data?.message || "Password reset link has been sent to your email.");

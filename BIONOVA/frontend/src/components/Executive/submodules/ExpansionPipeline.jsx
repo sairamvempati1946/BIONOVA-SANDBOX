@@ -53,17 +53,17 @@ const ExpansionPipeline = () => {
   const [formData, setFormData] = useState({
     id: "",
     name: "",
-    type: "Greenfield",
+    type: "",
     location: "",
     capacity: "",
-    stage: "Civil Foundation",
+    stage: "",
     startDate: "",
     targetCommissioning: "",
     completionPct: 0,
     capexApproved: "",
     capexSpent: "",
     leadPM: "",
-    status: "On Track",
+    status: "",
     upcomingMilestone: ""
   });
 
@@ -94,17 +94,17 @@ const ExpansionPipeline = () => {
       setFormData({
         id: nextId,
         name: "",
-        type: "Greenfield",
+        type: "",
         location: "",
         capacity: "",
-        stage: "Civil Foundation",
+        stage: "",
         startDate: new Date().toISOString().split("T")[0],
         targetCommissioning: "",
         completionPct: 0,
         capexApproved: "",
         capexSpent: "",
         leadPM: "",
-        status: "On Track",
+        status: "",
         upcomingMilestone: ""
       });
     }
@@ -261,6 +261,7 @@ const ExpansionPipeline = () => {
                     onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Project Type --</option>
                     <option value="Greenfield">Greenfield</option>
                     <option value="Brownfield">Brownfield</option>
                   </select>
@@ -331,6 +332,7 @@ const ExpansionPipeline = () => {
                     onChange={(e) => setFormData({ ...formData, stage: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Execution Stage --</option>
                     <option value="Land Acquisition">Land Acquisition</option>
                     <option value="Civil Foundation">Civil Foundation</option>
                     <option value="Mechanical Erection">Mechanical Erection</option>
@@ -348,6 +350,7 @@ const ExpansionPipeline = () => {
                     onChange={(e) => setFormData({ ...formData, status: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Operational Status --</option>
                     <option value="Ahead of Schedule">Ahead of Schedule</option>
                     <option value="On Track">On Track</option>
                     <option value="Hot Commissioning">Hot Commissioning</option>

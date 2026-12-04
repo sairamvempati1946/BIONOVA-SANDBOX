@@ -217,18 +217,18 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
     plantFacility: "",
     orderDate: formatToDDMMYYYY(new Date()),
     deliveryDate: formatToDDMMYYYY(new Date(Date.now() + 14 * 86400000)),
-    paymentTerms: "Net 30 Days",
+    paymentTerms: "",
     deliveryTerms: "FOR Destination Plant Site",
     shippingAddress: "",
-    items: [{ description: "", sku: "", qty: 1, unit: "MT", unitPrice: 0, taxRate: 18, lineTotal: 0 }],
+    items: [{ description: "", sku: "", qty: 1, unit: "", unitPrice: 0, taxRate: "", lineTotal: 0 }],
     status: "Issued"
   });
 
   const [prForm, setPrForm] = useState({
     prNumber: "",
-    department: "Biogas Operations",
+    department: "",
     plantFacility: "",
-    priority: "Normal",
+    priority: "",
     requiredDate: "",
     justification: "",
     items: [{ itemName: "", qty: 1, uom: "MT", estCost: 0 }],
@@ -237,15 +237,15 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
 
   const [supplierForm, setSupplierForm] = useState({
     name: "",
-    tier: "Tier 1 - Strategic EPC / OEM",
-    category: "Biomass Feedstock & Silage",
+    tier: "",
+    category: "",
     gstin: "",
     pan: "",
     contactPerson: "",
     phone: "",
     email: "",
     address: "",
-    paymentTerms: "Net 30 Days",
+    paymentTerms: "",
     rating: 5,
     status: "Active"
   });
@@ -264,7 +264,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
     receivedQty: 0,
     acceptedQty: 0,
     rejectedQty: 0,
-    inspectionStatus: "Passed QC - Stock Updated",
+    inspectionStatus: "",
     remarks: ""
   });
 
@@ -363,7 +363,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
 
     const defaultPlant = plantScope.isPlantRestricted
       ? plantScope.userPltNm
-      : (plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "");
+      : "";
     const todayDDMMYYYY = formatToDDMMYYYY(new Date());
     const deliveryDDMMYYYY = formatToDDMMYYYY(new Date(Date.now() + 14 * 86400000));
 
@@ -373,10 +373,10 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       plantFacility: defaultPlant,
       orderDate: todayDDMMYYYY,
       deliveryDate: deliveryDDMMYYYY,
-      paymentTerms: "Net 30 Days",
+      paymentTerms: "",
       deliveryTerms: "",
       shippingAddress: "",
-      items: [{ description: "", sku: "", qty: "", unit: "MT", unitPrice: "", taxRate: "", lineTotal: 0 }],
+      items: [{ description: "", sku: "", qty: "", unit: "", unitPrice: "", taxRate: "", lineTotal: 0 }],
       status: "Issued"
     });
     setEditingItem(null);
@@ -400,7 +400,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       ...poForm,
       items: [
         ...poForm.items,
-        { description: "", sku: "", qty: 1, unit: "MT", unitPrice: 0, taxRate: 18, lineTotal: 0 }
+        { description: "", sku: "", qty: 1, unit: "", unitPrice: 0, taxRate: "", lineTotal: 0 }
       ]
     });
   };
@@ -435,12 +435,12 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
     const nextSeq = String(requisitions.length + 1).padStart(4, "0");
     const defaultPlant = plantScope.isPlantRestricted
       ? plantScope.userPltNm
-      : (plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "");
+      : "";
     setPrForm({
       prNumber: `PR-2026-${nextSeq}`,
-      department: "Biogas Operations",
+      department: "",
       plantFacility: defaultPlant,
-      priority: "Normal",
+      priority: "",
       requiredDate: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
       justification: "",
       items: [{ itemName: "", qty: "", uom: "Kg", estCost: "" }],
@@ -493,15 +493,15 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
     setSupplierErrors({});
     setSupplierForm({
       name: "",
-      tier: "Tier 1 - Strategic EPC / OEM",
-      category: "Biomass Feedstock & Silage",
+      tier: "",
+      category: "",
       gstin: "",
       pan: "",
       contactPerson: "",
       phone: "",
       email: "",
       address: "",
-      paymentTerms: "Net 30 Days",
+      paymentTerms: "",
       rating: 5,
       status: "Active"
     });
@@ -619,7 +619,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
     const nextGrnNumber = generateNextGrnNumber(deliveryNotes);
     const defaultPlant = plantScope.isPlantRestricted
       ? plantScope.userPltNm
-      : (plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "");
+      : "";
     setGrnForm({
       grnNumber: nextGrnNumber,
       poNumber: "",
@@ -635,7 +635,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       receivedQty: "",
       acceptedQty: "",
       rejectedQty: "",
-      inspectionStatus: "Passed QC - Stock Updated",
+      inspectionStatus: "",
       remarks: ""
     });
     setEditingItem(null);
@@ -972,6 +972,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       value={poForm.paymentTerms}
                       onChange={(e) => setPoForm({ ...poForm, paymentTerms: e.target.value })}
                     >
+                      <option value="">-- Select Payment Terms --</option>
                       <option value="Immediate on Delivery">Immediate on Delivery</option>
                       <option value="Net 15 Days">Net 15 Days</option>
                       <option value="Net 30 Days">Net 30 Days</option>
@@ -1049,10 +1050,12 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                             </td>
                             <td>
                               <select
+                                required
                                 value={it.unit}
                                 onChange={(e) => handlePoItemChange(idx, "unit", e.target.value)}
                                 style={{ width: "100%", padding: "6px 8px", border: "1px solid #cbd5e1", borderRadius: "6px" }}
                               >
+                                <option value="">-- Unit --</option>
                                 <option value="MT">MT</option>
                                 <option value="Kg">Kg</option>
                                 <option value="Ltr">Ltr</option>
@@ -1073,10 +1076,12 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                             </td>
                             <td>
                               <select
+                                required
                                 value={it.taxRate}
                                 onChange={(e) => handlePoItemChange(idx, "taxRate", e.target.value)}
                                 style={{ width: "100%", padding: "6px 8px", border: "1px solid #cbd5e1", borderRadius: "6px" }}
                               >
+                                <option value="">-- GST --</option>
                                 <option value="0">0%</option>
                                 <option value="5">5%</option>
                                 <option value="12">12%</option>
@@ -1145,9 +1150,11 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                   <div className="sco-form-group">
                     <label>Requesting Department <span className="required">*</span></label>
                     <select
+                      required
                       value={prForm.department}
                       onChange={(e) => setPrForm({ ...prForm, department: e.target.value })}
                     >
+                      <option value="">-- Select Department --</option>
                       <option value="Biogas Operations">Biogas Operations</option>
                       <option value="Mechanical Maintenance">Mechanical Maintenance</option>
                       <option value="Agri Logistics">Agri Logistics</option>
@@ -1187,6 +1194,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       value={prForm.priority}
                       onChange={(e) => setPrForm({ ...prForm, priority: e.target.value })}
                     >
+                      <option value="">-- Select Priority --</option>
                       <option value="Low">Low - Planned Buffer</option>
                       <option value="Normal">Normal - Standard Cycle</option>
                       <option value="Urgent">Urgent - Imminent Plant Downtime</option>
@@ -1363,6 +1371,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       value={supplierForm.tier}
                       onChange={(e) => setSupplierForm({ ...supplierForm, tier: e.target.value })}
                     >
+                      <option value="">-- Select Vendor Tier --</option>
                       <option value="Tier 1 - Strategic EPC / OEM">Tier 1 - Strategic EPC / OEM</option>
                       <option value="Tier 2 - Equipment & Spares">Tier 2 - Equipment & Spares</option>
                       <option value="Tier 3 - Feedstock & Consumables">Tier 3 - Feedstock & Consumables</option>
@@ -1375,6 +1384,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       value={supplierForm.category}
                       onChange={(e) => setSupplierForm({ ...supplierForm, category: e.target.value })}
                     >
+                      <option value="">-- Select Supply Category --</option>
                       <option value="Biomass Feedstock & Silage">Biomass Feedstock & Silage</option>
                       <option value="Plant Construction & Civil">Plant Construction & Civil</option>
                       <option value="Piping & Valves (P&ID)">Piping & Valves (P&ID)</option>
@@ -1491,6 +1501,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       value={supplierForm.paymentTerms}
                       onChange={(e) => setSupplierForm({ ...supplierForm, paymentTerms: e.target.value })}
                     >
+                      <option value="">-- Select Payment Terms --</option>
                       <option value="Net 30 Days">Net 30 Days</option>
                       <option value="Net 45 Days">Net 45 Days</option>
                       <option value="Advance 10% + Net 30">Advance 10% + Net 30</option>
@@ -1740,6 +1751,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       value={grnForm.inspectionStatus}
                       onChange={(e) => setGrnForm({ ...grnForm, inspectionStatus: e.target.value })}
                     >
+                      <option value="">-- Select Inspection Quality Status --</option>
                       <option value="Passed QC - Stock Updated">Passed QC - Stock Updated</option>
                       <option value="Under Inspection">Under Inspection</option>
                       <option value="Discrepancy / Weight Shortage Flagged">Discrepancy / Weight Shortage Flagged</option>

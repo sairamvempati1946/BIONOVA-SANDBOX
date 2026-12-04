@@ -4,6 +4,7 @@ import com.bionova.entity.visitor.*;
 import com.bionova.repository.visitor.*;
 import com.bionova.service.PlantScopeService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -301,7 +302,7 @@ public class VisitorController {
     @GetMapping("/vehicles")
     public List<VisitorVehicle> getAllVehicles(@RequestParam(required = false) String plantLocation) {
         String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
-        List<VisitorVehicle> list = vehicleRepository.findAll();
+        List<VisitorVehicle> list = vehicleRepository.findAll(Sort.by(Sort.Direction.DESC, "id"));
         if (targetPlant != null && !targetPlant.isBlank()) {
             return list.stream()
                     .filter(v -> plantScopeService.isPlantMatch(v.getPlantLocation(), targetPlant))
@@ -317,8 +318,10 @@ public class VisitorController {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) v.setPlantLocation(userPlant);
         }
-        if (v.getStatus() == null) v.setStatus("Inside");
-        if (v.getGateInTime() == null) v.setGateInTime(LocalDateTime.now().format(DateTimeFormatter.ofPattern("hh:mm a")));
+        if (v.getStatus() == null || v.getStatus().isBlank()) v.setStatus("Inside Plant");
+        if (v.getGateInTime() == null || v.getGateInTime().isBlank()) {
+            v.setGateInTime(LocalDateTime.now().format(DateTimeFormatter.ofPattern("hh:mm a")));
+        }
         return ResponseEntity.ok(vehicleRepository.save(v));
     }
 
@@ -356,7 +359,7 @@ public class VisitorController {
     @GetMapping("/material-inward")
     public List<VisitorMaterialInward> getAllMaterialInward(@RequestParam(required = false) String plantLocation) {
         String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
-        List<VisitorMaterialInward> list = materialInwardRepository.findAll();
+        List<VisitorMaterialInward> list = materialInwardRepository.findAll(Sort.by(Sort.Direction.DESC, "id"));
         if (targetPlant != null && !targetPlant.isBlank()) {
             return list.stream()
                     .filter(m -> plantScopeService.isPlantMatch(m.getPlantLocation(), targetPlant))
@@ -411,7 +414,7 @@ public class VisitorController {
     @GetMapping("/material-outward")
     public List<VisitorMaterialOutward> getAllMaterialOutward(@RequestParam(required = false) String plantLocation) {
         String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
-        List<VisitorMaterialOutward> list = materialOutwardRepository.findAll();
+        List<VisitorMaterialOutward> list = materialOutwardRepository.findAll(Sort.by(Sort.Direction.DESC, "id"));
         if (targetPlant != null && !targetPlant.isBlank()) {
             return list.stream()
                     .filter(m -> plantScopeService.isPlantMatch(m.getPlantLocation(), targetPlant))
@@ -466,7 +469,7 @@ public class VisitorController {
     @GetMapping("/safety-clearances")
     public List<VisitorSafetyClearance> getAllSafetyClearances(@RequestParam(required = false) String plantLocation) {
         String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
-        List<VisitorSafetyClearance> list = safetyClearanceRepository.findAll();
+        List<VisitorSafetyClearance> list = safetyClearanceRepository.findAll(Sort.by(Sort.Direction.DESC, "id"));
         if (targetPlant != null && !targetPlant.isBlank()) {
             return list.stream()
                     .filter(s -> plantScopeService.isPlantMatch(s.getPlantLocation(), targetPlant))

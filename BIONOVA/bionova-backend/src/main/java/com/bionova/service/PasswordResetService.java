@@ -40,7 +40,7 @@ public class PasswordResetService {
     @Value("${app.mobile-app-link-url:https://bionova-rjii.onrender.com/reset-password}")
     private String mobileAppLinkUrl;
 
-    @Value("${spring.mail.username}")
+    @Value("${spring.mail.username:}")
     private String fromEmail;
 
     public PasswordResetService(EmployeeRepository employeeRepository,
@@ -67,22 +67,31 @@ public class PasswordResetService {
     @Transactional
     public String sendResetLink(String email, String source, String client, String platform,
                                 String redirectUrl, String userAgent, String clientTypeHeader) {
-        Employee employee = employeeRepository.findByEmail(email).orElse(null);
-
-        // Always return success message to avoid email enumeration attacks
-        if (employee == null) {
-            return "If this email is registered, a reset link has been sent.";
+        String cleanEmail = email != null ? email.trim() : "";
+        if (cleanEmail.isEmpty()) {
+            return "INVALID_EMAIL";
         }
 
+        Employee employee = employeeRepository.findByEmailIgnoreCase(cleanEmail).orElse(null);
+
+        if (employee == null) {
+            return "INVALID_EMAIL";
+        }
+
+        String targetEmail = employee.getEmail() != null ? employee.getEmail().trim() : cleanEmail;
+
         // Delete any existing tokens for this email
-        tokenRepository.deleteByEmail(email);
+        tokenRepository.deleteByEmail(targetEmail);
+        if (!targetEmail.equals(cleanEmail)) {
+            tokenRepository.deleteByEmail(cleanEmail);
+        }
 
         // Generate a secure random token
         String token = UUID.randomUUID().toString();
 
         PasswordResetToken resetToken = new PasswordResetToken();
         resetToken.setToken(token);
-        resetToken.setEmail(email);
+        resetToken.setEmail(targetEmail);
         resetToken.setExpiresAt(LocalDateTime.now().plusMinutes(30));
         resetToken.setUsed(false);
         tokenRepository.save(resetToken);
@@ -90,12 +99,12 @@ public class PasswordResetService {
         boolean isApp = isAppRequest(source, client, platform, userAgent, clientTypeHeader);
         String resetLink = buildResetLink(token, isApp, redirectUrl);
 
-        log.info("Generating password reset link for email=" + email + " (isApp=" + isApp + "): " + resetLink);
+        log.info("Generating password reset link for email=" + targetEmail + " (isApp=" + isApp + "): " + resetLink);
 
-        // Send Email (HTML with fallback)
-        sendEmail(email, employee.getFirstName(), resetLink, isApp, token);
+        // Send Email (HTML with fallback) — propagates failure if SMTP send fails
+        sendEmail(targetEmail, employee.getFirstName(), resetLink, isApp, token);
 
-        return "If this email is registered, a reset link has been sent.";
+        return "Password reset link has been sent to your email.";
     }
 
     public boolean isAppRequest(String source, String client, String platform, String userAgent, String clientTypeHeader) {
@@ -178,6 +187,10 @@ public class PasswordResetService {
                 "If you did NOT request this, please ignore this email.\n\n" +
                 "– BIONOVA Team";
 
+        if (fromEmail == null || fromEmail.trim().isEmpty()) {
+            throw new IllegalStateException("Email service is not configured (MAIL_USERNAME is empty).");
+        }
+
         try {
             MimeMessage mimeMessage = mailSender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
@@ -197,6 +210,7 @@ public class PasswordResetService {
                 mailSender.send(message);
             } catch (Exception ex) {
                 log.log(Level.SEVERE, "Failed to send SimpleMailMessage for password reset: " + ex.getMessage(), ex);
+                throw new IllegalStateException("Failed to send password reset email: " + ex.getMessage(), ex);
             }
         }
     }
@@ -240,7 +254,7 @@ public class PasswordResetService {
         }
 
         // Update the employee password
-        Employee employee = employeeRepository.findByEmail(resetToken.getEmail()).orElse(null);
+        Employee employee = employeeRepository.findByEmailIgnoreCase(resetToken.getEmail()).orElse(null);
         if (employee == null) {
             return "INVALID_TOKEN";
         }

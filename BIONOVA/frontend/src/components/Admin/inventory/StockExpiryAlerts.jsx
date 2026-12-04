@@ -97,14 +97,14 @@ const StockExpiryAlerts = ({ screenPerm }) => {
           actionRequired: tier.daysLeft <= 0
             ? "Immediately isolate and quarantine batch from production line. File scrap / vendor return NCR."
             : tier.daysLeft <= 7
-            ? "Critical: Prioritize consumption in digester feed within 7 days or arrange emergency buffer."
-            : tier.daysLeft <= 15
-            ? "High: Enforce FIFO rotation; schedule batch usage within 15 days."
-            : tier.daysLeft <= 30
-            ? "Warning: Review inventory consumption run-rate; plan replenishment PO."
-            : tier.daysLeft <= 60
-            ? "Moderate: Monitor monthly usage run rate against remaining 60-day shelf life."
-            : "Notice: Advance 90-day expiry notice for quarterly stock planning.",
+              ? "Critical: Prioritize consumption in digester feed within 7 days or arrange emergency buffer."
+              : tier.daysLeft <= 15
+                ? "High: Enforce FIFO rotation; schedule batch usage within 15 days."
+                : tier.daysLeft <= 30
+                  ? "Warning: Review inventory consumption run-rate; plan replenishment PO."
+                  : tier.daysLeft <= 60
+                    ? "Moderate: Monitor monthly usage run rate against remaining 60-day shelf life."
+                    : "Notice: Advance 90-day expiry notice for quarterly stock planning.",
           resolutionNotes: ""
         });
       });
@@ -146,8 +146,8 @@ const StockExpiryAlerts = ({ screenPerm }) => {
 
   // Add Alert Form
   const [formData, setFormData] = useState({
-    type: "Low Stock Alert",
-    severity: "Critical",
+    type: "",
+    severity: "",
     title: "",
     materialName: "",
     batchNo: "",
@@ -252,8 +252,8 @@ const StockExpiryAlerts = ({ screenPerm }) => {
 
   const handleOpenAdd = () => {
     setFormData({
-      type: "Quality Rejection Alert",
-      severity: "Quality Rejection",
+      type: "",
+      severity: "",
       title: "",
       materialName: "",
       batchNo: `LOT-${String(Date.now()).slice(-4)}`,
@@ -389,13 +389,15 @@ const StockExpiryAlerts = ({ screenPerm }) => {
             }}>
               <div>
                 <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                  Alert Category
+                  Alert Category *
                 </label>
                 <select
+                  required
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.type}
                   onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                 >
+                  <option value="">-- Select Alert Category --</option>
                   <option value="Quality Rejection Alert">Quality Rejection Alert</option>
                   <option value="Low Stock Alert">Low Stock Alert</option>
                   <option value="Batch Expiry Alert">Batch Expiry Alert</option>
@@ -404,13 +406,15 @@ const StockExpiryAlerts = ({ screenPerm }) => {
 
               <div>
                 <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                  Severity Level
+                  Severity Level *
                 </label>
                 <select
+                  required
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.severity}
                   onChange={(e) => setFormData({ ...formData, severity: e.target.value })}
                 >
+                  <option value="">-- Select Severity Level --</option>
                   <option value="Critical">Critical (Immediate Stop)</option>
                   <option value="Warning">Warning (Action in 24h)</option>
                   <option value="Quality Rejection">Quality Rejection</option>
@@ -1113,16 +1117,16 @@ const StockExpiryAlerts = ({ screenPerm }) => {
                           <span className="inv-badge-category" style={{
                             backgroundColor:
                               item.severity === "Critical" ? "#fee2e2" :
-                              item.severity === "High" ? "#ffedd5" :
-                              item.severity === "Warning" ? "#fef3c7" :
-                              item.severity === "Moderate" ? "#fef9c3" :
-                              item.severity === "Notice" ? "#e0f2fe" : "#ede9fe",
+                                item.severity === "High" ? "#ffedd5" :
+                                  item.severity === "Warning" ? "#fef3c7" :
+                                    item.severity === "Moderate" ? "#fef9c3" :
+                                      item.severity === "Notice" ? "#e0f2fe" : "#ede9fe",
                             color:
                               item.severity === "Critical" ? "#dc2626" :
-                              item.severity === "High" ? "#ea580c" :
-                              item.severity === "Warning" ? "#d97706" :
-                              item.severity === "Moderate" ? "#ca8a04" :
-                              item.severity === "Notice" ? "#0284c7" : "#6d28d9"
+                                item.severity === "High" ? "#ea580c" :
+                                  item.severity === "Warning" ? "#d97706" :
+                                    item.severity === "Moderate" ? "#ca8a04" :
+                                      item.severity === "Notice" ? "#0284c7" : "#6d28d9"
                           }}>
                             {item.severity}
                           </span>
@@ -1150,10 +1154,9 @@ const StockExpiryAlerts = ({ screenPerm }) => {
                           <div style={{ fontSize: "11px", color: "#64748b" }}>{item.thresholdVal}</div>
                         </td>
                         <td>
-                          <span className={`inv-status-pill ${
-                            item.status === "Resolved" ? "inv-status-in" :
+                          <span className={`inv-status-pill ${item.status === "Resolved" ? "inv-status-in" :
                             item.status === "Quarantined" ? "inv-badge-agro" : "inv-status-out"
-                          }`}>
+                            }`}>
                             {item.status}
                           </span>
                         </td>
@@ -1187,64 +1190,64 @@ const StockExpiryAlerts = ({ screenPerm }) => {
                             ]}
                           />
                         </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Resolve Alert Modal */}
-      {isResolveModalOpen && selectedAlert && (
-        <div className="inv-modal-overlay" onClick={() => setIsResolveModalOpen(false)}>
-          <div className="inv-modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "600px" }}>
-            <div className="inv-modal-header" style={{ borderBottom: "2px solid #059669" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
-                <CheckCircle2 size={22} color="#059669" />
-                <h2 style={{ margin: 0, fontSize: "18px" }}>Resolve Inventory Incident Alert</h2>
-              </div>
-              <button className="inv-modal-close" onClick={() => setIsResolveModalOpen(false)}>
-                <X size={20} />
-              </button>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
             </div>
-            <form onSubmit={handleConfirmResolve}>
-              <div className="inv-modal-body">
-                <div style={{ backgroundColor: "#f8fafc", padding: "14px", borderRadius: "8px", border: "1px solid #e2e8f0", marginBottom: "16px" }}>
-                  <div style={{ fontWeight: "700", color: "#0f172a" }}>{selectedAlert.title}</div>
-                  <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>
-                    Location: {selectedAlert.plantLocation} | Material: {selectedAlert.materialName}
-                  </div>
-                  <div style={{ fontSize: "12px", color: "#b91c1c", marginTop: "4px" }}>
-                    Standard Variance: {selectedAlert.currentVal} vs {selectedAlert.thresholdVal}
-                  </div>
-                </div>
-
-                <div className="inv-form-group">
-                  <label>Resolution Action Taken & Verification Notes</label>
-                  <textarea
-                    className="inv-textarea"
-                    rows="4"
-                    value={resolutionText}
-                    onChange={(e) => setResolutionText(e.target.value)}
-                    placeholder="e.g. Emergency PO #PO-2026-991 issued for 1000 Kg; batch quarantined and diverted from main line; QA inspected and signed off."
-                    required
-                  />
-                </div>
-              </div>
-              <div className="inv-modal-footer">
-                <button type="button" className="inv-btn-secondary" onClick={() => setIsResolveModalOpen(false)}>
-                  Cancel
-                </button>
-                <button type="submit" className="inv-btn-primary">
-                  <Check size={16} />
-                  Mark Alert as Resolved
-                </button>
-              </div>
-            </form>
           </div>
-        </div>
-      )}
+
+          {/* Resolve Alert Modal */}
+          {isResolveModalOpen && selectedAlert && (
+            <div className="inv-modal-overlay" onClick={() => setIsResolveModalOpen(false)}>
+              <div className="inv-modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "600px" }}>
+                <div className="inv-modal-header" style={{ borderBottom: "2px solid #059669" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                    <CheckCircle2 size={22} color="#059669" />
+                    <h2 style={{ margin: 0, fontSize: "18px" }}>Resolve Inventory Incident Alert</h2>
+                  </div>
+                  <button className="inv-modal-close" onClick={() => setIsResolveModalOpen(false)}>
+                    <X size={20} />
+                  </button>
+                </div>
+                <form onSubmit={handleConfirmResolve}>
+                  <div className="inv-modal-body">
+                    <div style={{ backgroundColor: "#f8fafc", padding: "14px", borderRadius: "8px", border: "1px solid #e2e8f0", marginBottom: "16px" }}>
+                      <div style={{ fontWeight: "700", color: "#0f172a" }}>{selectedAlert.title}</div>
+                      <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>
+                        Location: {selectedAlert.plantLocation} | Material: {selectedAlert.materialName}
+                      </div>
+                      <div style={{ fontSize: "12px", color: "#b91c1c", marginTop: "4px" }}>
+                        Standard Variance: {selectedAlert.currentVal} vs {selectedAlert.thresholdVal}
+                      </div>
+                    </div>
+
+                    <div className="inv-form-group">
+                      <label>Resolution Action Taken & Verification Notes</label>
+                      <textarea
+                        className="inv-textarea"
+                        rows="4"
+                        value={resolutionText}
+                        onChange={(e) => setResolutionText(e.target.value)}
+                        placeholder="e.g. Emergency PO #PO-2026-991 issued for 1000 Kg; batch quarantined and diverted from main line; QA inspected and signed off."
+                        required
+                      />
+                    </div>
+                  </div>
+                  <div className="inv-modal-footer">
+                    <button type="button" className="inv-btn-secondary" onClick={() => setIsResolveModalOpen(false)}>
+                      Cancel
+                    </button>
+                    <button type="submit" className="inv-btn-primary">
+                      <Check size={16} />
+                      Mark Alert as Resolved
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

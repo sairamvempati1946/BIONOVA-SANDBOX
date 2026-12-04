@@ -48,7 +48,7 @@ const VisitRequest = ({ onNavigate }) => {
     organization: "",
     email: "",
     phone: "",
-    visitorCategory: "Vendor / OEM Specialist",
+    visitorCategory: "",
     hostName: "",
     plantLocation: defaultPlant,
     requestedDate: new Date().toISOString().slice(0, 10),
@@ -83,7 +83,7 @@ const VisitRequest = ({ onNavigate }) => {
       organization: "",
       email: "",
       phone: "",
-      visitorCategory: "Vendor / OEM Specialist",
+      visitorCategory: "",
       hostName: "",
       plantLocation: defaultPlant,
       requestedDate: new Date().toISOString().slice(0, 10),
@@ -258,13 +258,15 @@ const VisitRequest = ({ onNavigate }) => {
 
               <div>
                 <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                  Visitor Category
+                  Visitor Category *
                 </label>
                 <select
+                  required
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.visitorCategory}
                   onChange={(e) => setFormData({ ...formData, visitorCategory: e.target.value })}
                 >
+                  <option value="">-- Select Visitor Category --</option>
                   <option value="Vendor / OEM Specialist">Vendor / OEM Specialist</option>
                   <option value="Regulatory Inspector / Auditor">Regulatory Inspector / Auditor</option>
                   <option value="Contractor Team Lead">Contractor Team Lead</option>
@@ -352,157 +354,156 @@ const VisitRequest = ({ onNavigate }) => {
         <>
           {/* KPI Cards */}
           <div className="vm-kpi-grid">
-        <div className="vm-kpi-card">
-          <div className="vm-kpi-icon" style={{ backgroundColor: "#e0e7ff", color: "#4338ca" }}>
-            <FileText size={22} />
+            <div className="vm-kpi-card">
+              <div className="vm-kpi-icon" style={{ backgroundColor: "#e0e7ff", color: "#4338ca" }}>
+                <FileText size={22} />
+              </div>
+              <div className="vm-kpi-info">
+                <h3>Total Requests</h3>
+                <span className="vm-kpi-value">{requests.length}</span>
+              </div>
+            </div>
+            <div className="vm-kpi-card">
+              <div className="vm-kpi-icon" style={{ backgroundColor: "#fef3c7", color: "#d97706" }}>
+                <Clock size={22} />
+              </div>
+              <div className="vm-kpi-info">
+                <h3>Under Review</h3>
+                <span className="vm-kpi-value text-amber-600">
+                  {requests.filter((r) => r.status === "Under Review" || r.status === "Pending Approval").length}
+                </span>
+              </div>
+            </div>
+            <div className="vm-kpi-card">
+              <div className="vm-kpi-icon" style={{ backgroundColor: "#d1fae5", color: "#059669" }}>
+                <CheckCircle2 size={22} />
+              </div>
+              <div className="vm-kpi-info">
+                <h3>Approved Requests</h3>
+                <span className="vm-kpi-value text-emerald-600">
+                  {requests.filter((r) => r.status === "Approved").length}
+                </span>
+              </div>
+            </div>
           </div>
-          <div className="vm-kpi-info">
-            <h3>Total Requests</h3>
-            <span className="vm-kpi-value">{requests.length}</span>
-          </div>
-        </div>
-        <div className="vm-kpi-card">
-          <div className="vm-kpi-icon" style={{ backgroundColor: "#fef3c7", color: "#d97706" }}>
-            <Clock size={22} />
-          </div>
-          <div className="vm-kpi-info">
-            <h3>Under Review</h3>
-            <span className="vm-kpi-value text-amber-600">
-              {requests.filter((r) => r.status === "Under Review" || r.status === "Pending Approval").length}
-            </span>
-          </div>
-        </div>
-        <div className="vm-kpi-card">
-          <div className="vm-kpi-icon" style={{ backgroundColor: "#d1fae5", color: "#059669" }}>
-            <CheckCircle2 size={22} />
-          </div>
-          <div className="vm-kpi-info">
-            <h3>Approved Requests</h3>
-            <span className="vm-kpi-value text-emerald-600">
-              {requests.filter((r) => r.status === "Approved").length}
-            </span>
-          </div>
-        </div>
-      </div>
 
-      {/* Filter Toolbar */}
-      <div className="vm-controls-card mb-4">
-        <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <input
-            type="text"
-            placeholder="Search request ID, requester, or organization..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="vm-input-text flex-1"
-            style={{ maxWidth: "400px" }}
-          />
-          <div className="d-flex gap-2">
-            {["All", "Under Review", "Approved", "Rejected"].map((st) => (
-              <button
-                key={st}
-                onClick={() => setFilterStatus(st)}
-                className={`vm-filter-pill ${filterStatus === st ? "active" : ""}`}
-              >
-                {st}
-              </button>
-            ))}
+          {/* Filter Toolbar */}
+          <div className="vm-controls-card mb-4">
+            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <input
+                type="text"
+                placeholder="Search request ID, requester, or organization..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="vm-input-text flex-1"
+                style={{ maxWidth: "400px" }}
+              />
+              <div className="d-flex gap-2">
+                {["All", "Under Review", "Approved", "Rejected"].map((st) => (
+                  <button
+                    key={st}
+                    onClick={() => setFilterStatus(st)}
+                    className={`vm-filter-pill ${filterStatus === st ? "active" : ""}`}
+                  >
+                    {st}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
-      {/* Request Table */}
-      <div className="vm-table-card">
-        <div className="vm-table-responsive">
-          <table className="vm-data-table">
-            <thead>
-              <tr>
-                <th>Request ID</th>
-                <th>Requester Name</th>
-                <th>Organization</th>
-                <th>Requested Date & Time</th>
-                <th>Host & Plant Site</th>
-                <th>Delegates</th>
-                <th>Status</th>
-                <th style={{ textAlign: "right" }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredRequests.length === 0 ? (
-                <tr>
-                  <td colSpan="8" className="text-center py-6 text-slate-500">
-                    <div className="d-flex flex-column align-items-center justify-content-center py-4">
-                      <Clock size={36} className="text-slate-300 mb-2" />
-                      <div className="font-semibold text-slate-700">No visit requests found</div>
-                      <p className="text-xs text-slate-400 mt-1 mb-0">Use "Submit Visit Request" to log a new visitor request.</p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                filteredRequests.map((req) => (
-                <tr key={req.id}>
-                  <td>
-                    <span className="font-mono font-bold text-blue-700 text-xs">{req.id}</span>
-                  </td>
-                  <td>
-                    <div className="font-bold text-slate-900">{req.requesterName}</div>
-                    <div className="text-xs text-slate-500">{req.email}</div>
-                  </td>
-                  <td>
-                    <div className="text-xs font-semibold text-slate-800">{req.organization}</div>
-                    <div className="text-xs text-blue-600">{req.visitorCategory}</div>
-                  </td>
-                  <td>
-                    <div className="text-xs font-semibold text-slate-900">{req.requestedDate}</div>
-                    <div className="text-xs text-slate-500">{req.requestedTime}</div>
-                  </td>
-                  <td>
-                    <div className="text-xs font-medium text-slate-900">{req.hostName}</div>
-                    <div className="text-xs text-slate-500">{req.plantLocation}</div>
-                  </td>
-                  <td>
-                    <span className="text-xs font-mono font-bold text-slate-700">
-                      {req.visitorCount || 1} Person(s)
-                    </span>
-                  </td>
-                  <td>
-                    <span
-                      className={`vm-status-badge ${
-                        req.status === "Approved"
-                          ? "badge-cleared"
-                          : req.status === "Rejected"
-                          ? "badge-danger"
-                          : "badge-pending"
-                      }`}
-                    >
-                      {req.status}
-                    </span>
-                  </td>
-                  <td style={{ textAlign: "right" }}>
-                    <TableActionMenu
-                      actions={[
-                        {
-                          label: "Approve Request",
-                          icon: CheckCircle2,
-                          color: "#059669",
-                          hidden: req.status === "Approved",
-                          onClick: () => handleStatusChange(req.id, "Approved")
-                        },
-                        {
-                          label: "Reject Request",
-                          icon: XCircle,
-                          danger: true,
-                          hidden: req.status === "Rejected",
-                          onClick: () => handleStatusChange(req.id, "Rejected")
-                        }
-                      ]}
-                    />
-                  </td>
-                </tr>
-              )))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+          {/* Request Table */}
+          <div className="vm-table-card">
+            <div className="vm-table-responsive">
+              <table className="vm-data-table">
+                <thead>
+                  <tr>
+                    <th>Request ID</th>
+                    <th>Requester Name</th>
+                    <th>Organization</th>
+                    <th>Requested Date & Time</th>
+                    <th>Host & Plant Site</th>
+                    <th>Delegates</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: "right" }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRequests.length === 0 ? (
+                    <tr>
+                      <td colSpan="8" className="text-center py-6 text-slate-500">
+                        <div className="d-flex flex-column align-items-center justify-content-center py-4">
+                          <Clock size={36} className="text-slate-300 mb-2" />
+                          <div className="font-semibold text-slate-700">No visit requests found</div>
+                          <p className="text-xs text-slate-400 mt-1 mb-0">Use "Submit Visit Request" to log a new visitor request.</p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredRequests.map((req) => (
+                      <tr key={req.id}>
+                        <td>
+                          <span className="font-mono font-bold text-blue-700 text-xs">{req.id}</span>
+                        </td>
+                        <td>
+                          <div className="font-bold text-slate-900">{req.requesterName}</div>
+                          <div className="text-xs text-slate-500">{req.email}</div>
+                        </td>
+                        <td>
+                          <div className="text-xs font-semibold text-slate-800">{req.organization}</div>
+                          <div className="text-xs text-blue-600">{req.visitorCategory}</div>
+                        </td>
+                        <td>
+                          <div className="text-xs font-semibold text-slate-900">{req.requestedDate}</div>
+                          <div className="text-xs text-slate-500">{req.requestedTime}</div>
+                        </td>
+                        <td>
+                          <div className="text-xs font-medium text-slate-900">{req.hostName}</div>
+                          <div className="text-xs text-slate-500">{req.plantLocation}</div>
+                        </td>
+                        <td>
+                          <span className="text-xs font-mono font-bold text-slate-700">
+                            {req.visitorCount || 1} Person(s)
+                          </span>
+                        </td>
+                        <td>
+                          <span
+                            className={`vm-status-badge ${req.status === "Approved"
+                              ? "badge-cleared"
+                              : req.status === "Rejected"
+                                ? "badge-danger"
+                                : "badge-pending"
+                              }`}
+                          >
+                            {req.status}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: "right" }}>
+                          <TableActionMenu
+                            actions={[
+                              {
+                                label: "Approve Request",
+                                icon: CheckCircle2,
+                                color: "#059669",
+                                hidden: req.status === "Approved",
+                                onClick: () => handleStatusChange(req.id, "Approved")
+                              },
+                              {
+                                label: "Reject Request",
+                                icon: XCircle,
+                                danger: true,
+                                hidden: req.status === "Rejected",
+                                onClick: () => handleStatusChange(req.id, "Rejected")
+                              }
+                            ]}
+                          />
+                        </td>
+                      </tr>
+                    )))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </>
       )}
     </div>

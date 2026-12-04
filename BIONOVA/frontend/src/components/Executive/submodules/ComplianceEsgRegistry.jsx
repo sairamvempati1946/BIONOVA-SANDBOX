@@ -53,12 +53,12 @@ const ComplianceEsgRegistry = () => {
     title: "",
     authority: "",
     plant: "Plant 1 - Hyderabad East CBG",
-    category: "Environmental & Pollution",
+    category: "",
     licenseNo: "",
     issueDate: "",
     expiryDate: "",
-    esgPillar: "Environmental",
-    riskLevel: "Low",
+    esgPillar: "",
+    riskLevel: "",
     status: "Valid & Compliant",
     officer: "",
     auditScore: ""
@@ -100,12 +100,12 @@ const ComplianceEsgRegistry = () => {
         title: "",
         authority: "",
         plant: "Plant 1 - Hyderabad East CBG",
-        category: "Environmental & Pollution",
+        category: "",
         licenseNo: "",
         issueDate: new Date().toISOString().split("T")[0],
         expiryDate: "2027-12-31",
-        esgPillar: "Environmental",
-        riskLevel: "Low",
+        esgPillar: "",
+        riskLevel: "",
         status: "Valid & Compliant",
         officer: "",
         auditScore: "95/100"
@@ -314,10 +314,12 @@ const ComplianceEsgRegistry = () => {
                     Compliance Category *
                   </label>
                   <select
+                    required
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Compliance Category --</option>
                     <option value="Safety & Explosives">Safety & Explosives</option>
                     <option value="Environmental & Pollution">Environmental & Pollution</option>
                     <option value="Carbon Verification">Carbon Verification</option>
@@ -429,6 +431,7 @@ const ComplianceEsgRegistry = () => {
                     onChange={(e) => setFormData({ ...formData, esgPillar: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select ESG Dimension --</option>
                     <option value="Environmental">Environmental</option>
                     <option value="Social">Social</option>
                     <option value="Governance">Governance</option>
@@ -444,6 +447,7 @@ const ComplianceEsgRegistry = () => {
                     onChange={(e) => setFormData({ ...formData, riskLevel: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Risk Rating --</option>
                     <option value="Low">Low Risk</option>
                     <option value="Medium">Medium Watch</option>
                     <option value="High">High Urgency</option>

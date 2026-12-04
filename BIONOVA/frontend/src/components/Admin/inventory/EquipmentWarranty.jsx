@@ -24,6 +24,7 @@ import {
 import { getEquipmentWarranties, saveEquipmentWarranty, deleteEquipmentWarranty } from "./inventoryApi";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { getTodayIso, validateIndianMobile } from "../../../utils/validation";
 
 const STORAGE_KEY = "bionova_equipment_warranty_v1";
 
@@ -66,7 +67,7 @@ const EquipmentWarranty = ({ screenPerm }) => {
     commissionDate: "",
     warrantyStartDate: "",
     warrantyEndDate: "",
-    contractType: "Comprehensive OEM AMC",
+    contractType: "",
     slaResponseHours: "",
     serviceContact: "",
     serviceEmail: "",
@@ -77,7 +78,7 @@ const EquipmentWarranty = ({ screenPerm }) => {
 
   // Claim Form State
   const [claimSubject, setClaimSubject] = useState("");
-  const [claimSeverity, setClaimSeverity] = useState("Major");
+  const [claimSeverity, setClaimSeverity] = useState("");
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(warranties));
@@ -157,7 +158,7 @@ const EquipmentWarranty = ({ screenPerm }) => {
   const handleOpenClaim = (item) => {
     setSelectedMachine(item);
     setClaimSubject("");
-    setClaimSeverity("Major");
+    setClaimSeverity("");
     setIsClaimModalOpen(true);
   };
 
@@ -170,6 +171,24 @@ const EquipmentWarranty = ({ screenPerm }) => {
 
   const handleSaveForm = (e) => {
     e.preventDefault();
+    const todayIso = getTodayIso();
+    if (!formData.commissionDate) {
+      alert("Please select a Commissioning Date.");
+      return;
+    }
+    if (formData.commissionDate > todayIso) {
+      alert("Commissioning Date cannot be a future date. Please select today or a past date.");
+      return;
+    }
+    const phoneCheck = validateIndianMobile(formData.serviceContact, {
+      allowEmbeddedContact: true,
+      required: true
+    });
+    if (!phoneCheck.valid) {
+      alert(phoneCheck.message);
+      return;
+    }
+
     const days = getDaysRemaining(formData.warrantyEndDate);
     let computedStatus = formData.status;
     if (days <= 0) computedStatus = "Expired";
@@ -440,6 +459,7 @@ const EquipmentWarranty = ({ screenPerm }) => {
                   <input
                     type="date"
                     required
+                    max={getTodayIso()}
                     value={formData.commissionDate}
                     onChange={(e) => setFormData({ ...formData, commissionDate: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
@@ -481,6 +501,7 @@ const EquipmentWarranty = ({ screenPerm }) => {
                     onChange={(e) => setFormData({ ...formData, contractType: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Service Contract Type --</option>
                     <option value="Comprehensive OEM AMC">Comprehensive OEM AMC</option>
                     <option value="Non-Comprehensive AMC">Non-Comprehensive AMC</option>
                     <option value="Standard 2-Year OEM Warranty">Standard 2-Year OEM Warranty</option>
@@ -514,8 +535,21 @@ const EquipmentWarranty = ({ screenPerm }) => {
                     placeholder="e.g. Rameshwar Patil (+91 98220 11982)"
                     value={formData.serviceContact}
                     onChange={(e) => setFormData({ ...formData, serviceContact: e.target.value })}
-                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    style={{
+                      width: "100%",
+                      padding: "9px 12px",
+                      borderRadius: "8px",
+                      border: `1px solid ${formData.serviceContact && !validateIndianMobile(formData.serviceContact, { allowEmbeddedContact: true, required: true }).valid ? "#ef4444" : "#cbd5e1"}`,
+                      fontSize: "13.5px",
+                      backgroundColor: "#ffffff",
+                      boxSizing: "border-box"
+                    }}
                   />
+                  {formData.serviceContact && !validateIndianMobile(formData.serviceContact, { allowEmbeddedContact: true, required: true }).valid && (
+                    <span style={{ display: "block", marginTop: "4px", fontSize: "11.5px", color: "#dc2626", fontWeight: "500" }}>
+                      {validateIndianMobile(formData.serviceContact, { allowEmbeddedContact: true, required: true }).message}
+                    </span>
+                  )}
                 </div>
 
                 <div>
@@ -595,251 +629,250 @@ const EquipmentWarranty = ({ screenPerm }) => {
       ) : (
         <>
           {/* Prominent Machinery Warranty Lapse Tracker Banner */}
-      {expiringSoonCount > 0 && (
-        <div style={{
-          background: "linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)",
-          border: "1.5px solid #fde68a",
-          borderRadius: "12px",
-          padding: "16px 20px",
-          marginBottom: "24px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: "14px",
-          boxShadow: "0 2px 8px rgba(217, 119, 6, 0.1)"
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+          {expiringSoonCount > 0 && (
             <div style={{
-              width: "44px",
-              height: "44px",
-              borderRadius: "50%",
-              backgroundColor: "#fef3c7",
-              color: "#d97706",
+              background: "linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)",
+              border: "1.5px solid #fde68a",
+              borderRadius: "12px",
+              padding: "16px 20px",
+              marginBottom: "24px",
               display: "flex",
               alignItems: "center",
-              justifyContent: "center",
-              border: "2px solid #f59e0b"
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: "14px",
+              boxShadow: "0 2px 8px rgba(217, 119, 6, 0.1)"
             }}>
-              <Clock size={24} />
-            </div>
-            <div>
-              <div style={{ fontSize: "16px", fontWeight: "800", color: "#92400e" }}>
-                Machinery Warranty Lapse Alert: {expiringSoonCount} Critical Plant Units Expiring Within 60 Days!
+              <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                <div style={{
+                  width: "44px",
+                  height: "44px",
+                  borderRadius: "50%",
+                  backgroundColor: "#fef3c7",
+                  color: "#d97706",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  border: "2px solid #f59e0b"
+                }}>
+                  <Clock size={24} />
+                </div>
+                <div>
+                  <div style={{ fontSize: "16px", fontWeight: "800", color: "#92400e" }}>
+                    Machinery Warranty Lapse Alert: {expiringSoonCount} Critical Plant Units Expiring Within 60 Days!
+                  </div>
+                  <div style={{ fontSize: "13px", color: "#b45309", marginTop: "2px" }}>
+                    Primary CSTR Agitator Set-A (18 days remaining) and PSA Biomethane Skid (33 days remaining) require urgent OEM AMC renewal or inspection sign-off.
+                  </div>
+                </div>
               </div>
-              <div style={{ fontSize: "13px", color: "#b45309", marginTop: "2px" }}>
-                Primary CSTR Agitator Set-A (18 days remaining) and PSA Biomethane Skid (33 days remaining) require urgent OEM AMC renewal or inspection sign-off.
+              <button
+                className="inv-btn-primary"
+                style={{ backgroundColor: "#d97706", borderColor: "#b45309" }}
+                onClick={() => setStatusFilter("Expiring Soon")}
+              >
+                Review Expiring Equipment
+              </button>
+            </div>
+          )}
+
+          {/* KPI Stats Grid */}
+          <div className="inv-kpi-grid">
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
+                <Building size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Registered Machinery</h3>
+                <div className="inv-kpi-value">{totalCount} Heavy Assets</div>
+                <p className="inv-kpi-subtext">Across 3 Operating Plant Sites</p>
+              </div>
+            </div>
+
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
+                <ShieldCheck size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Active OEM Warranties</h3>
+                <div className="inv-kpi-value">{activeCount} Units</div>
+                <p className="inv-kpi-subtext">Comprehensive Protection</p>
+              </div>
+            </div>
+
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#fef3c7", color: "#d97706" }}>
+                <Clock size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Expiring in &lt;60 Days</h3>
+                <div className="inv-kpi-value" style={{ color: "#d97706" }}>{expiringSoonCount} Units</div>
+                <p className="inv-kpi-subtext">Action Required: Initiate AMC</p>
+              </div>
+            </div>
+
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#fee2e2", color: "#dc2626" }}>
+                <AlertCircle size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Lapsed / Expired AMC</h3>
+                <div className="inv-kpi-value" style={{ color: "#dc2626" }}>{expiredCount} Units</div>
+                <p className="inv-kpi-subtext">Unprotected Machinery Risk</p>
               </div>
             </div>
           </div>
-          <button
-            className="inv-btn-primary"
-            style={{ backgroundColor: "#d97706", borderColor: "#b45309" }}
-            onClick={() => setStatusFilter("Expiring Soon")}
-          >
-            Review Expiring Equipment
-          </button>
-        </div>
-      )}
 
-      {/* KPI Stats Grid */}
-      <div className="inv-kpi-grid">
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
-            <Building size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Registered Machinery</h3>
-            <div className="inv-kpi-value">{totalCount} Heavy Assets</div>
-            <p className="inv-kpi-subtext">Across 3 Operating Plant Sites</p>
-          </div>
-        </div>
+          {/* Filter and Search Bar */}
+          <div className="inv-controls-card">
+            <div className="inv-controls-row">
+              <div className="inv-search-box">
+                <Search size={18} className="inv-search-icon" />
+                <input
+                  type="text"
+                  className="inv-search-input"
+                  placeholder="Search by Asset Tag (EQ-CMP-01), Machine Name, Serial Number, OEM, or Service Contact..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
 
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
-            <ShieldCheck size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Active OEM Warranties</h3>
-            <div className="inv-kpi-value">{activeCount} Units</div>
-            <p className="inv-kpi-subtext">Comprehensive Protection</p>
-          </div>
-        </div>
+              <div className="inv-filter-group">
+                <select
+                  className="inv-select"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <option value="All">All Warranty Statuses</option>
+                  <option value="Active">Active (Protected)</option>
+                  <option value="Expiring Soon">Expiring Soon (&lt;60 Days)</option>
+                  <option value="Claim in Progress">Claim in Progress</option>
+                  <option value="Expired">Expired / Lapsed</option>
+                </select>
 
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#fef3c7", color: "#d97706" }}>
-            <Clock size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Expiring in &lt;60 Days</h3>
-            <div className="inv-kpi-value" style={{ color: "#d97706" }}>{expiringSoonCount} Units</div>
-            <p className="inv-kpi-subtext">Action Required: Initiate AMC</p>
-          </div>
-        </div>
-
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#fee2e2", color: "#dc2626" }}>
-            <AlertCircle size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Lapsed / Expired AMC</h3>
-            <div className="inv-kpi-value" style={{ color: "#dc2626" }}>{expiredCount} Units</div>
-            <p className="inv-kpi-subtext">Unprotected Machinery Risk</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Filter and Search Bar */}
-      <div className="inv-controls-card">
-        <div className="inv-controls-row">
-          <div className="inv-search-box">
-            <Search size={18} className="inv-search-icon" />
-            <input
-              type="text"
-              className="inv-search-input"
-              placeholder="Search by Asset Tag (EQ-CMP-01), Machine Name, Serial Number, OEM, or Service Contact..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+                <select
+                  className="inv-select"
+                  value={oemFilter}
+                  onChange={(e) => setOemFilter(e.target.value)}
+                >
+                  <option value="All">All OEM Manufacturers</option>
+                  <option value="Bauer">Bauer Kompressoren</option>
+                  <option value="Sulzer">Sulzer Pumps</option>
+                  <option value="Thermax">Thermax CleanTech</option>
+                  <option value="Cummins">Cummins Power</option>
+                  <option value="Alfa Laval">Alfa Laval</option>
+                  <option value="Aerzen">Aerzen Blower</option>
+                </select>
+              </div>
+            </div>
           </div>
 
-          <div className="inv-filter-group">
-            <select
-              className="inv-select"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="All">All Warranty Statuses</option>
-              <option value="Active">Active (Protected)</option>
-              <option value="Expiring Soon">Expiring Soon (&lt;60 Days)</option>
-              <option value="Claim in Progress">Claim in Progress</option>
-              <option value="Expired">Expired / Lapsed</option>
-            </select>
-
-            <select
-              className="inv-select"
-              value={oemFilter}
-              onChange={(e) => setOemFilter(e.target.value)}
-            >
-              <option value="All">All OEM Manufacturers</option>
-              <option value="Bauer">Bauer Kompressoren</option>
-              <option value="Sulzer">Sulzer Pumps</option>
-              <option value="Thermax">Thermax CleanTech</option>
-              <option value="Cummins">Cummins Power</option>
-              <option value="Alfa Laval">Alfa Laval</option>
-              <option value="Aerzen">Aerzen Blower</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Equipment Warranty Table */}
-      <div className="inv-table-card">
-        <div className="inv-table-wrapper">
-          <table className="inv-table">
-            <thead>
-              <tr>
-                <th>Machine Name & Asset Tag</th>
-                <th>Serial Number</th>
-                <th>OEM Manufacturer</th>
-                <th>Warranty Expiry Date</th>
-                <th>Days Remaining</th>
-                <th>Service Contract Type</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredWarranties.length === 0 ? (
-                <tr>
-                  <td colSpan="8" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
-                    No machinery matches the selected warranty filters.
-                  </td>
-                </tr>
-              ) : (
-                filteredWarranties.map((item) => {
-                  const days = getDaysRemaining(item.warrantyEndDate);
-                  return (
-                    <tr key={item.id}>
-                      <td>
-                        <div style={{ fontWeight: "700", color: "#0f172a" }}>{item.machineName}</div>
-                        <div style={{ fontSize: "12px", color: "#2563eb", fontWeight: "700", fontFamily: "monospace" }}>{item.assetTag}</div>
-                      </td>
-                      <td>
-                        <span style={{ fontFamily: "monospace", fontSize: "13px", fontWeight: "600", color: "#334155" }}>
-                          {item.serialNo}
-                        </span>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: "600", color: "#1e293b", fontSize: "13px" }}>{item.oem}</div>
-                        <div style={{ fontSize: "11px", color: "#64748b" }}>{item.plantLocation}</div>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: "700", fontSize: "13px" }}>{item.warrantyEndDate}</div>
-                        <div style={{ fontSize: "11px", color: "#64748b" }}>Commissioned: {item.commissionDate}</div>
-                      </td>
-                      <td>
-                        <span style={{
-                          fontWeight: "800",
-                          fontSize: "13px",
-                          color: days <= 0 ? "#dc2626" : days <= 60 ? "#d97706" : "#059669"
-                        }}>
-                          {days <= 0 ? "Lapsed (0 Days)" : `${days} Days Left`}
-                        </span>
-                      </td>
-                      <td>
-                        <div style={{ fontSize: "13px", fontWeight: "600", color: "#334155" }}>{item.contractType}</div>
-                        <div style={{ fontSize: "11px", color: "#64748b" }}>SLA: {item.slaResponseHours}h response</div>
-                      </td>
-                      <td>
-                        <span className={`inv-status-pill ${
-                          item.status === "Active" ? "inv-status-in" :
-                          item.status === "Expiring Soon" ? "inv-status-low" :
-                          item.status === "Claim in Progress" ? "inv-badge-agro" : "inv-status-out"
-                        }`}>
-                          {item.status}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: "center" }}>
-                        <TableActionMenu
-                          actions={[
-                            {
-                              label: "Log Warranty Claim",
-                              icon: AlertCircle,
-                              color: "#d97706",
-                              hidden: !screenPerm.canEdit || item.status === "Expired",
-                              onClick: () => handleOpenClaim(item)
-                            },
-                            {
-                              label: "View Certificate",
-                              icon: Eye,
-                              onClick: () => handleOpenDetail(item)
-                            },
-                            {
-                              label: "Edit Entry",
-                              icon: Edit2,
-                              hidden: !screenPerm.canEdit,
-                              onClick: () => handleOpenEdit(item)
-                            },
-                            {
-                              label: "Delete Entry",
-                              icon: Trash2,
-                              danger: true,
-                              hidden: !screenPerm.canDelete,
-                              onClick: () => handleDelete(item.id)
-                            }
-                          ]}
-                        />
+          {/* Equipment Warranty Table */}
+          <div className="inv-table-card">
+            <div className="inv-table-wrapper">
+              <table className="inv-table">
+                <thead>
+                  <tr>
+                    <th>Machine Name & Asset Tag</th>
+                    <th>Serial Number</th>
+                    <th>OEM Manufacturer</th>
+                    <th>Warranty Expiry Date</th>
+                    <th>Days Remaining</th>
+                    <th>Service Contract Type</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredWarranties.length === 0 ? (
+                    <tr>
+                      <td colSpan="8" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
+                        No machinery matches the selected warranty filters.
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      </>
+                  ) : (
+                    filteredWarranties.map((item) => {
+                      const days = getDaysRemaining(item.warrantyEndDate);
+                      return (
+                        <tr key={item.id}>
+                          <td>
+                            <div style={{ fontWeight: "700", color: "#0f172a" }}>{item.machineName}</div>
+                            <div style={{ fontSize: "12px", color: "#2563eb", fontWeight: "700", fontFamily: "monospace" }}>{item.assetTag}</div>
+                          </td>
+                          <td>
+                            <span style={{ fontFamily: "monospace", fontSize: "13px", fontWeight: "600", color: "#334155" }}>
+                              {item.serialNo}
+                            </span>
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: "600", color: "#1e293b", fontSize: "13px" }}>{item.oem}</div>
+                            <div style={{ fontSize: "11px", color: "#64748b" }}>{item.plantLocation}</div>
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: "700", fontSize: "13px" }}>{item.warrantyEndDate}</div>
+                            <div style={{ fontSize: "11px", color: "#64748b" }}>Commissioned: {item.commissionDate}</div>
+                          </td>
+                          <td>
+                            <span style={{
+                              fontWeight: "800",
+                              fontSize: "13px",
+                              color: days <= 0 ? "#dc2626" : days <= 60 ? "#d97706" : "#059669"
+                            }}>
+                              {days <= 0 ? "Lapsed (0 Days)" : `${days} Days Left`}
+                            </span>
+                          </td>
+                          <td>
+                            <div style={{ fontSize: "13px", fontWeight: "600", color: "#334155" }}>{item.contractType}</div>
+                            <div style={{ fontSize: "11px", color: "#64748b" }}>SLA: {item.slaResponseHours}h response</div>
+                          </td>
+                          <td>
+                            <span className={`inv-status-pill ${item.status === "Active" ? "inv-status-in" :
+                              item.status === "Expiring Soon" ? "inv-status-low" :
+                                item.status === "Claim in Progress" ? "inv-badge-agro" : "inv-status-out"
+                              }`}>
+                              {item.status}
+                            </span>
+                          </td>
+                          <td style={{ textAlign: "center" }}>
+                            <TableActionMenu
+                              actions={[
+                                {
+                                  label: "Log Warranty Claim",
+                                  icon: AlertCircle,
+                                  color: "#d97706",
+                                  hidden: !screenPerm.canEdit || item.status === "Expired",
+                                  onClick: () => handleOpenClaim(item)
+                                },
+                                {
+                                  label: "View Certificate",
+                                  icon: Eye,
+                                  onClick: () => handleOpenDetail(item)
+                                },
+                                {
+                                  label: "Edit Entry",
+                                  icon: Edit2,
+                                  hidden: !screenPerm.canEdit,
+                                  onClick: () => handleOpenEdit(item)
+                                },
+                                {
+                                  label: "Delete Entry",
+                                  icon: Trash2,
+                                  danger: true,
+                                  hidden: !screenPerm.canDelete,
+                                  onClick: () => handleDelete(item.id)
+                                }
+                              ]}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
 
       {/* Log Warranty Claim Modal */}
@@ -868,12 +901,14 @@ const EquipmentWarranty = ({ screenPerm }) => {
                 </div>
 
                 <div className="inv-form-group" style={{ marginBottom: "14px" }}>
-                  <label>Claim Breakdown Severity</label>
+                  <label>Claim Breakdown Severity *</label>
                   <select
                     className="inv-select"
+                    required
                     value={claimSeverity}
                     onChange={(e) => setClaimSeverity(e.target.value)}
                   >
+                    <option value="">-- Select Claim Breakdown Severity --</option>
                     <option value="Critical (Plant Stopped)">Critical (Plant Stopped / Gas Line Isolated)</option>
                     <option value="Major (Performance Degraded)">Major (Performance Degraded / High Vibration)</option>
                     <option value="Minor (Preventive Part Wear)">Minor (Preventive Part Wear / Leakage)</option>

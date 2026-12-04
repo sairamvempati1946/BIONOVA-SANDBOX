@@ -59,7 +59,7 @@ const CapexAnalyticsDashboard = () => {
 
   const [formData, setFormData] = useState({
     id: "",
-    project: "Plant 1 - Hyderabad East CBG",
+    project: "",
     engineeringPackage: "",
     approvedCapex: "",
     actualSpent: "",
@@ -99,7 +99,7 @@ const CapexAnalyticsDashboard = () => {
       const nextId = `ENG-PLANT-0${data.length + 1}`;
       setFormData({
         id: nextId,
-        project: "Plant 1 - Hyderabad East CBG",
+        project: "",
         engineeringPackage: "",
         approvedCapex: "",
         actualSpent: "",
@@ -263,10 +263,12 @@ const CapexAnalyticsDashboard = () => {
                     Plant Facility *
                   </label>
                   <select
+                    required
                     value={formData.project}
                     onChange={(e) => setFormData({ ...formData, project: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Plant Facility --</option>
                     <option value="Plant 1 - Hyderabad East CBG">Plant 1 - Hyderabad East CBG</option>
                     <option value="Plant 2 - Medak Agri Hub">Plant 2 - Medak Agri Hub</option>
                     <option value="Plant 3 - Nalgonda Biomass Facility">Plant 3 - Nalgonda Facility</option>

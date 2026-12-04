@@ -70,16 +70,29 @@ public class AuthController {
             @RequestHeader(value = "User-Agent", required = false) String userAgent,
             @RequestHeader(value = "X-Client-Type", required = false) String clientTypeHeader) {
 
-        String message = passwordResetService.sendResetLink(
-                request.getEmail(),
-                request.getSource(),
-                request.getClient(),
-                request.getPlatform(),
-                request.getRedirectUrl(),
-                userAgent,
-                clientTypeHeader
-        );
-        return ResponseEntity.ok(Map.of("message", message));
+        try {
+            String result = passwordResetService.sendResetLink(
+                    request.getEmail(),
+                    request.getSource(),
+                    request.getClient(),
+                    request.getPlatform(),
+                    request.getRedirectUrl(),
+                    userAgent,
+                    clientTypeHeader
+            );
+            if ("INVALID_EMAIL".equals(result)) {
+                return ResponseEntity.status(404).body(Map.of(
+                        "error", "Invalid Email",
+                        "message", "Invalid Email. This email is not registered."
+                ));
+            }
+            return ResponseEntity.ok(Map.of("message", result));
+        } catch (Exception e) {
+            return ResponseEntity.status(500).body(Map.of(
+                    "error", "Failed to send reset link email. Please check email server configuration.",
+                    "message", e.getMessage() != null ? e.getMessage() : "Email sending failed"
+            ));
+        }
     }
 
     /**

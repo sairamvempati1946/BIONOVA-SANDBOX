@@ -253,6 +253,7 @@ const CompanyCreation = ({ onLogout, userRole }) => {
 
   const fetchCompanies = async () => {
     setLoading(true);
+    let enriched = [];
     try {
       const [compRes, stateRes, plantRes, landRes, empRes, mapRes, draftProjRes, liveProjRes, deptRes] = await Promise.all([
         fetch(`${apiBaseUrl}/api/companies`, { headers: getAuthHeaders() }),
@@ -274,7 +275,7 @@ const CompanyCreation = ({ onLogout, userRole }) => {
         } catch (e) {
           console.error("Error parsing local company data:", e);
         }
-        const enriched = data.map(company => ({
+        enriched = data.map(company => ({
           ...company,
           flatPlotDoor: localData[company.coyId]?.flatPlotDoor || "",
           workingDaysPerWeek: company.wrkDaysPerWk || localData[company.coyId]?.workingDaysPerWeek || ""
@@ -286,7 +287,6 @@ const CompanyCreation = ({ onLogout, userRole }) => {
           }
           return prev;
         });
-        return enriched;
       }
 
       if (stateRes.ok) {
@@ -330,8 +330,10 @@ const CompanyCreation = ({ onLogout, userRole }) => {
       }
       setProjects(allProj);
 
+      return enriched;
     } catch (error) {
       console.error("Error fetching initial data:", error);
+      return enriched;
     } finally {
       setLoading(false);
     }

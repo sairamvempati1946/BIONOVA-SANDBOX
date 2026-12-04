@@ -57,7 +57,7 @@ const AppointmentManagement = ({ onNavigate }) => {
     scheduledDate: new Date().toISOString().slice(0, 10),
     scheduledTime: "",
     venue: "",
-    type: "Technical Meeting",
+    type: "",
     status: "Confirmed",
     sendNotification: true
   });
@@ -74,6 +74,19 @@ const AppointmentManagement = ({ onNavigate }) => {
     const updated = [newApt, ...appointments];
     setAppointments(updated);
     saveStoredData(STORAGE_KEYS.APPOINTMENTS, updated);
+    setFormData({
+      visitorName: "",
+      organization: "",
+      phone: "",
+      hostEmployee: "",
+      plantLocation: defaultPlant,
+      scheduledDate: new Date().toISOString().slice(0, 10),
+      scheduledTime: "",
+      venue: "",
+      type: "",
+      status: "Confirmed",
+      sendNotification: true
+    });
     setIsModalOpen(false);
   };
 
@@ -261,13 +274,15 @@ const AppointmentManagement = ({ onNavigate }) => {
 
               <div>
                 <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                  Appointment Purpose / Type
+                  Appointment Purpose / Type *
                 </label>
                 <select
+                  required
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.type}
                   onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                 >
+                  <option value="">-- Select Appointment Type --</option>
                   <option value="Technical Meeting">Technical Meeting</option>
                   <option value="Vendor Discussion">Vendor Discussion</option>
                   <option value="Executive Review">Executive Review</option>
@@ -361,100 +376,99 @@ const AppointmentManagement = ({ onNavigate }) => {
         <>
           {/* Appointment Cards Grid */}
           <div className="vm-controls-card mb-4">
-        <div className="d-flex justify-content-between align-items-center">
-          <input
-            type="text"
-            placeholder="Search scheduled visitor appointments..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="vm-input-text flex-1"
-            style={{ maxWidth: "380px" }}
-          />
-          <div className="text-xs text-slate-500 font-semibold">
-            Showing {filtered.length} Scheduled Appointment(s)
-          </div>
-        </div>
-      </div>
-
-      <div className="row g-3">
-        {filtered.length === 0 ? (
-          <div className="col-12">
-            <div className="vm-card p-5 text-center text-slate-500">
-              <Calendar size={36} className="text-slate-300 mb-2 mx-auto" />
-              <div className="font-semibold text-slate-700">No scheduled appointments</div>
-              <p className="text-xs text-slate-400 mt-1 mb-0">Use "Book Appointment" above to schedule a visit.</p>
-            </div>
-          </div>
-        ) : (
-          filtered.map((apt) => (
-          <div key={apt.id} className="col-12 col-md-6 col-lg-4">
-            <div className="vm-card h-100 p-4 d-flex flex-column justify-content-between">
-              <div>
-                <div className="d-flex justify-content-between align-items-start mb-2">
-                  <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
-                    {apt.id}
-                  </span>
-                  <span
-                    className={`vm-status-badge ${
-                      apt.status === "Confirmed" ? "badge-cleared" : "badge-pending"
-                    }`}
-                  >
-                    {apt.status}
-                  </span>
-                </div>
-
-                <h4 className="font-bold text-slate-900 m-0 mb-1" style={{ fontSize: "15px" }}>
-                  {apt.visitorName}
-                </h4>
-                <div className="text-xs text-slate-600 mb-3">{apt.organization}</div>
-
-                <div className="d-flex flex-column gap-1.5 text-xs text-slate-700 pt-2 border-t border-slate-100">
-                  <div className="d-flex align-items-center gap-2">
-                    <Calendar size={13} className="text-blue-500 flex-shrink-0" />
-                    <span>{apt.scheduledDate}</span>
-                  </div>
-                  <div className="d-flex align-items-center gap-2">
-                    <Clock size={13} className="text-amber-500 flex-shrink-0" />
-                    <span>{apt.scheduledTime}</span>
-                  </div>
-                  <div className="d-flex align-items-center gap-2">
-                    <MapPin size={13} className="text-emerald-500 flex-shrink-0" />
-                    <span>{apt.venue}</span>
-                  </div>
-                  <div className="d-flex align-items-center gap-2">
-                    <UserCheck size={13} className="text-indigo-500 flex-shrink-0" />
-                    <span>Host: {apt.hostEmployee}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="d-flex justify-content-between align-items-center pt-3 mt-3 border-t border-slate-100">
-                <span className="text-xs font-semibold text-slate-500">{apt.type}</span>
-                <div className="d-flex gap-1">
-                  {apt.status !== "Confirmed" && (
-                    <button
-                      onClick={() => handleStatusChange(apt.id, "Confirmed")}
-                      className="vm-btn-secondary text-xs"
-                      style={{ padding: "4px 8px", borderColor: "#10b981", color: "#047857" }}
-                    >
-                      Confirm
-                    </button>
-                  )}
-                  {apt.status !== "Cancelled" && (
-                    <button
-                      onClick={() => handleStatusChange(apt.id, "Cancelled")}
-                      className="vm-btn-secondary text-xs"
-                      style={{ padding: "4px 8px", color: "#dc2626" }}
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </div>
+            <div className="d-flex justify-content-between align-items-center">
+              <input
+                type="text"
+                placeholder="Search scheduled visitor appointments..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="vm-input-text flex-1"
+                style={{ maxWidth: "380px" }}
+              />
+              <div className="text-xs text-slate-500 font-semibold">
+                Showing {filtered.length} Scheduled Appointment(s)
               </div>
             </div>
           </div>
-        )))}
-      </div>
+
+          <div className="row g-3">
+            {filtered.length === 0 ? (
+              <div className="col-12">
+                <div className="vm-card p-5 text-center text-slate-500">
+                  <Calendar size={36} className="text-slate-300 mb-2 mx-auto" />
+                  <div className="font-semibold text-slate-700">No scheduled appointments</div>
+                  <p className="text-xs text-slate-400 mt-1 mb-0">Use "Book Appointment" above to schedule a visit.</p>
+                </div>
+              </div>
+            ) : (
+              filtered.map((apt) => (
+                <div key={apt.id} className="col-12 col-md-6 col-lg-4">
+                  <div className="vm-card h-100 p-4 d-flex flex-column justify-content-between">
+                    <div>
+                      <div className="d-flex justify-content-between align-items-start mb-2">
+                        <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
+                          {apt.id}
+                        </span>
+                        <span
+                          className={`vm-status-badge ${apt.status === "Confirmed" ? "badge-cleared" : "badge-pending"
+                            }`}
+                        >
+                          {apt.status}
+                        </span>
+                      </div>
+
+                      <h4 className="font-bold text-slate-900 m-0 mb-1" style={{ fontSize: "15px" }}>
+                        {apt.visitorName}
+                      </h4>
+                      <div className="text-xs text-slate-600 mb-3">{apt.organization}</div>
+
+                      <div className="d-flex flex-column gap-1.5 text-xs text-slate-700 pt-2 border-t border-slate-100">
+                        <div className="d-flex align-items-center gap-2">
+                          <Calendar size={13} className="text-blue-500 flex-shrink-0" />
+                          <span>{apt.scheduledDate}</span>
+                        </div>
+                        <div className="d-flex align-items-center gap-2">
+                          <Clock size={13} className="text-amber-500 flex-shrink-0" />
+                          <span>{apt.scheduledTime}</span>
+                        </div>
+                        <div className="d-flex align-items-center gap-2">
+                          <MapPin size={13} className="text-emerald-500 flex-shrink-0" />
+                          <span>{apt.venue}</span>
+                        </div>
+                        <div className="d-flex align-items-center gap-2">
+                          <UserCheck size={13} className="text-indigo-500 flex-shrink-0" />
+                          <span>Host: {apt.hostEmployee}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="d-flex justify-content-between align-items-center pt-3 mt-3 border-t border-slate-100">
+                      <span className="text-xs font-semibold text-slate-500">{apt.type}</span>
+                      <div className="d-flex gap-1">
+                        {apt.status !== "Confirmed" && (
+                          <button
+                            onClick={() => handleStatusChange(apt.id, "Confirmed")}
+                            className="vm-btn-secondary text-xs"
+                            style={{ padding: "4px 8px", borderColor: "#10b981", color: "#047857" }}
+                          >
+                            Confirm
+                          </button>
+                        )}
+                        {apt.status !== "Cancelled" && (
+                          <button
+                            onClick={() => handleStatusChange(apt.id, "Cancelled")}
+                            className="vm-btn-secondary text-xs"
+                            style={{ padding: "4px 8px", color: "#dc2626" }}
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )))}
+          </div>
         </>
       )}
     </div>

@@ -53,7 +53,7 @@ const EscrowFinancing = () => {
     title: "",
     custodian: "",
     plant: "Plant 1 - Hyderabad East CBG",
-    category: "Disbursement Escrow",
+    category: "",
     inflow: "",
     outflow: "",
     balance: "",
@@ -93,7 +93,7 @@ const EscrowFinancing = () => {
         title: "",
         custodian: "",
         plant: "Plant 1 - Hyderabad East CBG",
-        category: "Disbursement Escrow",
+        category: "",
         inflow: "",
         outflow: "",
         balance: "",
@@ -286,10 +286,12 @@ const EscrowFinancing = () => {
                     Account Category
                   </label>
                   <select
+                    required
                     value={formData.category}
                     onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Account Category --</option>
                     <option value="Disbursement Escrow">Disbursement Escrow</option>
                     <option value="DSRA Reserve Account">DSRA Reserve Account</option>
                     <option value="Retention Escrow">Retention Escrow</option>

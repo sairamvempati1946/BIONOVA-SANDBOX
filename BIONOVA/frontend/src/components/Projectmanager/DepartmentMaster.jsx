@@ -79,12 +79,14 @@ const DepartmentCreation = ({ userRole, onLogout }) => {
           }
           return prev;
         });
+        return mapped;
       }
     } catch (err) {
       console.error("Error fetching departments:", err);
     } finally {
       setLoading(false);
     }
+    return departments;
   };
 
   useEffect(() => {
@@ -286,8 +288,8 @@ const DepartmentCreation = ({ userRole, onLogout }) => {
       }
 
       triggerAlert("success", "Success", isEditing ? "Department updated successfully!" : "Department created successfully!");
-      fetchDepartments();
-      handleReset();
+      const latestDepartments = await fetchDepartments();
+      handleReset(latestDepartments);
       setIsEditing(false);
       setEditingId(null);
       setView("list");

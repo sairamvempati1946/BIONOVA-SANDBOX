@@ -51,14 +51,14 @@ const MultiStreamRevenue = () => {
 
   const [formData, setFormData] = useState({
     id: "",
-    stream: "Compressed Biogas (CBG)",
+    stream: "",
     offtaker: "",
     volume: "",
     unitRate: "",
     amount: "",
     invoiceDate: "",
     dueDate: "",
-    paymentStatus: "Pending",
+    paymentStatus: "",
     utr: "",
     plant: "Plant 1 - Hyderabad East"
   });
@@ -99,14 +99,14 @@ const MultiStreamRevenue = () => {
       const nextId = `REV-INV-2026-${transactions.length + 120}`;
       setFormData({
         id: nextId,
-        stream: "Compressed Biogas (CBG)",
+        stream: "",
         offtaker: "",
         volume: "100.0 MT",
         unitRate: "₹76.00 / kg",
         amount: 7600000,
         invoiceDate: new Date().toISOString().split("T")[0],
         dueDate: "2026-12-15",
-        paymentStatus: "Pending",
+        paymentStatus: "",
         utr: "-",
         plant: "Plant 1 - Hyderabad East"
       });
@@ -274,10 +274,12 @@ const MultiStreamRevenue = () => {
                     Revenue Stream *
                   </label>
                   <select
+                    required
                     value={formData.stream}
                     onChange={(e) => setFormData({ ...formData, stream: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Revenue Stream --</option>
                     <option value="Compressed Biogas (CBG)">Compressed Biogas (CBG)</option>
                     <option value="Fermented Organic Manure (FOM)">Fermented Organic Manure (FOM)</option>
                     <option value="Carbon Offset Credits (CERs)">Carbon Offset Credits (CERs)</option>
@@ -398,6 +400,7 @@ const MultiStreamRevenue = () => {
                     onChange={(e) => setFormData({ ...formData, paymentStatus: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Payment Status --</option>
                     <option value="Pending">Pending</option>
                     <option value="Settled">Settled (Received)</option>
                     <option value="Overdue">Overdue</option>

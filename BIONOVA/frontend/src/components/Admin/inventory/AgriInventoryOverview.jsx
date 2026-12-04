@@ -46,8 +46,26 @@ import {
   saveStockAlert
 } from "./inventoryApi";
 import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant, isPlantMatch } from "../../../utils/plantContext";
+import { getTodayIso } from "../../../utils/validation";
 
 const STORAGE_KEY = "bionova_inventory_items_v1";
+
+const CATEGORY_UOM_OPTIONS = {
+  Seeds: ["Kg", "Grams", "Packets", "Bags", "Stems"],
+  Feedstock: ["Kg", "MT", "Quintal", "Bales", "Bags", "Liters", "Stems"],
+  Agrochemicals: ["Liters", "ml", "Kg", "Grams", "Bottles", "Packets"],
+  Equipment: ["Units", "Nos", "Sets", "Pieces", "Meters"]
+};
+
+const DEFAULT_UOM_OPTIONS = ["Kg", "Grams", "Packets", "Liters", "ml", "Units", "Bags", "MT", "Stems", "Meters"];
+
+const getUomOptions = (category, currentUom) => {
+  const base = CATEGORY_UOM_OPTIONS[category] || DEFAULT_UOM_OPTIONS;
+  if (currentUom && !base.includes(currentUom)) {
+    return [currentUom, ...base];
+  }
+  return base;
+};
 
 const AgriInventoryOverview = ({ screenPerm }) => {
   // Inventory state (Live DB Only)
@@ -73,7 +91,7 @@ const AgriInventoryOverview = ({ screenPerm }) => {
   // Adjustment form state
   const [adjustmentQty, setAdjustmentQty] = useState("");
   const [adjustmentType, setAdjustmentType] = useState("add"); // 'add' or 'subtract'
-  const [adjustmentReason, setAdjustmentReason] = useState("Received Shipment");
+  const [adjustmentReason, setAdjustmentReason] = useState("");
 
   // Add/Edit Form State
   const [formData, setFormData] = useState({
@@ -86,7 +104,7 @@ const AgriInventoryOverview = ({ screenPerm }) => {
     batchNo: "",
     currentStock: 0,
     reorderThreshold: 10,
-    uom: "Kg",
+    uom: "",
     plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
     unitCost: 0,
     expiryDate: "",
@@ -273,7 +291,7 @@ const AgriInventoryOverview = ({ screenPerm }) => {
     setSelectedItem(item);
     setAdjustmentQty("");
     setAdjustmentType("add");
-    setAdjustmentReason("Received Shipment");
+    setAdjustmentReason("");
     setIsAdjustModalOpen(true);
   };
 
@@ -296,8 +314,16 @@ const AgriInventoryOverview = ({ screenPerm }) => {
       alert("Please enter reorder minimum threshold.");
       return;
     }
+    if (!formData.uom) {
+      alert("Please select a unit of measure (UOM).");
+      return;
+    }
     if (!formData.expiryDate) {
       alert("Please select an expiry date.");
+      return;
+    }
+    if (formData.expiryDate < getTodayIso()) {
+      alert("Expiry date cannot be in the past. Please select today or a future date.");
       return;
     }
 
@@ -637,7 +663,15 @@ const AgriInventoryOverview = ({ screenPerm }) => {
                   <select
                     required
                     value={formData.category || ""}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                    onChange={(e) => {
+                      const nextCategory = e.target.value;
+                      const allowedUoms = CATEGORY_UOM_OPTIONS[nextCategory] || DEFAULT_UOM_OPTIONS;
+                      setFormData(prev => ({
+                        ...prev,
+                        category: nextCategory,
+                        uom: allowedUoms.includes(prev.uom) ? prev.uom : allowedUoms[0]
+                      }));
+                    }}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
                     <option value="">-- Select Category --</option>
@@ -762,15 +796,15 @@ const AgriInventoryOverview = ({ screenPerm }) => {
                     Unit of Measure (UOM) *
                   </label>
                   <select
-                    value={formData.uom}
+                    required
+                    value={formData.uom || ""}
                     onChange={(e) => setFormData({ ...formData, uom: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
-                    <option value="Kg">Kg</option>
-                    <option value="Liters">Liters</option>
-                    <option value="Units">Units</option>
-                    <option value="Stems">Stems</option>
-                    <option value="Meters">Meters</option>
+                    <option value="">-- Select Unit --</option>
+                    {getUomOptions(formData.category, formData.uom).map(unit => (
+                      <option key={unit} value={unit}>{unit}</option>
+                    ))}
                   </select>
                 </div>
 
@@ -795,6 +829,7 @@ const AgriInventoryOverview = ({ screenPerm }) => {
                   <input
                     type="date"
                     required
+                    min={getTodayIso()}
                     value={formData.expiryDate}
                     onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
@@ -879,339 +914,338 @@ const AgriInventoryOverview = ({ screenPerm }) => {
       ) : (
         <>
           {/* KPI Summary Cards */}
-      <div className="inv-kpi-grid">
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
-            <Boxes size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Total Tracked Items</h3>
-            <div className="inv-kpi-value">{totalItemsCount} SKUs</div>
-            <p className="inv-kpi-subtext">Across 3 Plant Sites</p>
-          </div>
-        </div>
+          <div className="inv-kpi-grid">
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
+                <Boxes size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Total Tracked Items</h3>
+                <div className="inv-kpi-value">{totalItemsCount} SKUs</div>
+                <p className="inv-kpi-subtext">Across 3 Plant Sites</p>
+              </div>
+            </div>
 
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
-            <Layers size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Total Valuation</h3>
-            <div className="inv-kpi-value">₹{totalAssetVal.toLocaleString("en-IN")}</div>
-            <p className="inv-kpi-subtext">Current Stock Asset Value</p>
-          </div>
-        </div>
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
+                <Layers size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Total Valuation</h3>
+                <div className="inv-kpi-value">₹{totalAssetVal.toLocaleString("en-IN")}</div>
+                <p className="inv-kpi-subtext">Current Stock Asset Value</p>
+              </div>
+            </div>
 
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#fef3c7", color: "#d97706" }}>
-            <AlertTriangle size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Low Stock Warnings</h3>
-            <div className="inv-kpi-value">{lowStockCount} Items</div>
-            <p className="inv-kpi-subtext">Below Reorder Threshold</p>
-          </div>
-        </div>
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#fef3c7", color: "#d97706" }}>
+                <AlertTriangle size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Low Stock Warnings</h3>
+                <div className="inv-kpi-value">{lowStockCount} Items</div>
+                <p className="inv-kpi-subtext">Below Reorder Threshold</p>
+              </div>
+            </div>
 
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#fee2e2", color: "#dc2626" }}>
-            <PackageX size={22} />
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#fee2e2", color: "#dc2626" }}>
+                <PackageX size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Depleted Stock</h3>
+                <div className="inv-kpi-value">{outOfStockCount} Items</div>
+                <p className="inv-kpi-subtext">Requires immediate restock</p>
+              </div>
+            </div>
           </div>
-          <div className="inv-kpi-info">
-            <h3>Depleted Stock</h3>
-            <div className="inv-kpi-value">{outOfStockCount} Items</div>
-            <p className="inv-kpi-subtext">Requires immediate restock</p>
-          </div>
-        </div>
-      </div>
 
-      {/* Real-Time Multi-Tier Expiry Notification Banner */}
-      {expiryStats.total > 0 && (
-        <div style={{
-          background: "linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)",
-          border: "1.5px solid #fde68a",
-          borderRadius: "10px",
-          padding: "12px 18px",
-          marginBottom: "16px",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: "12px"
-        }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          {/* Real-Time Multi-Tier Expiry Notification Banner */}
+          {expiryStats.total > 0 && (
             <div style={{
-              width: "36px",
-              height: "36px",
-              borderRadius: "50%",
-              backgroundColor: "#fef3c7",
-              color: "#d97706",
+              background: "linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%)",
+              border: "1.5px solid #fde68a",
+              borderRadius: "10px",
+              padding: "12px 18px",
+              marginBottom: "16px",
               display: "flex",
               alignItems: "center",
-              justifyContent: "center",
-              border: "2px solid #f59e0b",
-              flexShrink: 0
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: "12px"
             }}>
-              <Clock size={18} />
-            </div>
-            <div>
-              <div style={{ fontSize: "13.5px", fontWeight: "800", color: "#92400e" }}>
-                Live Batch Expiry Monitor: {expiryStats.total} Feedstock Batches Expiring / Overdue
+              <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+                <div style={{
+                  width: "36px",
+                  height: "36px",
+                  borderRadius: "50%",
+                  backgroundColor: "#fef3c7",
+                  color: "#d97706",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  border: "2px solid #f59e0b",
+                  flexShrink: 0
+                }}>
+                  <Clock size={18} />
+                </div>
+                <div>
+                  <div style={{ fontSize: "13.5px", fontWeight: "800", color: "#92400e" }}>
+                    Live Batch Expiry Monitor: {expiryStats.total} Feedstock Batches Expiring / Overdue
+                  </div>
+                  <div style={{ fontSize: "12px", color: "#b45309", display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "2px" }}>
+                    {expiryStats.expired > 0 && <span style={{ color: "#dc2626", fontWeight: "700" }}>• {expiryStats.expired} Expired (Daily Overdue)</span>}
+                    {expiryStats.below7 > 0 && <span style={{ color: "#dc2626", fontWeight: "600" }}>• {expiryStats.below7} &lt; 7 Days</span>}
+                    {expiryStats.below15 > 0 && <span style={{ color: "#ea580c", fontWeight: "600" }}>• {expiryStats.below15} &lt; 15 Days</span>}
+                    {expiryStats.below30 > 0 && <span style={{ color: "#d97706", fontWeight: "600" }}>• {expiryStats.below30} &lt; 30 Days</span>}
+                    {expiryStats.below60 > 0 && <span style={{ color: "#ca8a04", fontWeight: "600" }}>• {expiryStats.below60} &lt; 60 Days</span>}
+                    {expiryStats.below90 > 0 && <span style={{ color: "#0284c7", fontWeight: "600" }}>• {expiryStats.below90} &lt; 90 Days</span>}
+                  </div>
+                </div>
               </div>
-              <div style={{ fontSize: "12px", color: "#b45309", display: "flex", gap: "10px", flexWrap: "wrap", marginTop: "2px" }}>
-                {expiryStats.expired > 0 && <span style={{ color: "#dc2626", fontWeight: "700" }}>• {expiryStats.expired} Expired (Daily Overdue)</span>}
-                {expiryStats.below7 > 0 && <span style={{ color: "#dc2626", fontWeight: "600" }}>• {expiryStats.below7} &lt; 7 Days</span>}
-                {expiryStats.below15 > 0 && <span style={{ color: "#ea580c", fontWeight: "600" }}>• {expiryStats.below15} &lt; 15 Days</span>}
-                {expiryStats.below30 > 0 && <span style={{ color: "#d97706", fontWeight: "600" }}>• {expiryStats.below30} &lt; 30 Days</span>}
-                {expiryStats.below60 > 0 && <span style={{ color: "#ca8a04", fontWeight: "600" }}>• {expiryStats.below60} &lt; 60 Days</span>}
-                {expiryStats.below90 > 0 && <span style={{ color: "#0284c7", fontWeight: "600" }}>• {expiryStats.below90} &lt; 90 Days</span>}
+              <div style={{ display: "flex", gap: "8px" }}>
+                <button
+                  type="button"
+                  onClick={() => setExpiryFilter(expiryFilter === "any_expiring" ? "All" : "any_expiring")}
+                  style={{
+                    padding: "6px 14px",
+                    borderRadius: "6px",
+                    fontSize: "12px",
+                    fontWeight: "600",
+                    backgroundColor: expiryFilter === "any_expiring" ? "#92400e" : "#d97706",
+                    color: "#ffffff",
+                    border: "none",
+                    cursor: "pointer",
+                    boxShadow: "0 1px 3px rgba(217, 119, 6, 0.3)"
+                  }}
+                >
+                  {expiryFilter === "any_expiring" ? "Clear Expiry Filter" : "Filter Expiring Batches"}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Search & Filter Controls */}
+          <div className="inv-controls-card">
+            <div className="inv-controls-row">
+              <div className="inv-search-box">
+                <Search size={18} className="inv-search-icon" />
+                <input
+                  type="text"
+                  className="inv-search-input"
+                  placeholder="Search by SKU, item name, batch number, or supplier..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+
+              <div className="inv-filter-group">
+                <select
+                  className="inv-select"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                >
+                  <option value="All">All Categories</option>
+                  <option value="Seeds">🌱 Seeds & Propagation</option>
+                  <option value="Agrochemicals">🧪 Agrochemicals & Nutrients</option>
+                  <option value="Equipment">⚙️ Equipment & Spares</option>
+                </select>
+
+                <select
+                  className="inv-select"
+                  value={expiryFilter}
+                  onChange={(e) => setExpiryFilter(e.target.value)}
+                  style={{ fontWeight: expiryFilter !== "All" ? "700" : "normal" }}
+                >
+                  <option value="All">All Expiry Statuses</option>
+                  <option value="any_expiring">⚠️ All Expiring / Overdue Batches</option>
+                  <option value="expired">🚨 Expired (Daily Overdue)</option>
+                  <option value="below_7">🔴 Below 7 Days (&lt; 7d)</option>
+                  <option value="below_15">🟠 Below 15 Days (&lt; 15d)</option>
+                  <option value="below_30">🟡 Below 30 Days (&lt; 30d)</option>
+                  <option value="below_60">⏳ Below 60 Days (&lt; 60d)</option>
+                  <option value="below_90">📅 Below 90 Days (&lt; 90d)</option>
+                </select>
+
+                <select
+                  className="inv-select"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <option value="All">All Stock Levels</option>
+                  <option value="In Stock">In Stock (Healthy)</option>
+                  <option value="Low Stock">Low Stock Alert</option>
+                  <option value="Out of Stock">Out of Stock</option>
+                </select>
+
+                <select
+                  className="inv-select"
+                  value={plantScope.isPlantRestricted ? plantScope.userPltNm : plantFilter}
+                  disabled={plantScope.isPlantRestricted}
+                  onChange={(e) => setPlantFilter(e.target.value)}
+                >
+                  {!plantScope.isPlantRestricted && <option value="All">All Plant Locations</option>}
+                  {plants.map(p => {
+                    const pName = p.pltNm || p.plantNm || p.name;
+                    const pId = p.pltId || p.plantId || p.id || pName;
+                    return <option key={pId} value={pName}>{pName}</option>;
+                  })}
+                  {plantScope.isPlantRestricted && plantScope.userPltNm && !plants.some(p => (p.pltNm || p.plantNm || p.name) === plantScope.userPltNm) && (
+                    <option value={plantScope.userPltNm}>{plantScope.userPltNm}</option>
+                  )}
+                </select>
               </div>
             </div>
           </div>
-          <div style={{ display: "flex", gap: "8px" }}>
-            <button
-              type="button"
-              onClick={() => setExpiryFilter(expiryFilter === "any_expiring" ? "All" : "any_expiring")}
-              style={{
-                padding: "6px 14px",
-                borderRadius: "6px",
-                fontSize: "12px",
-                fontWeight: "600",
-                backgroundColor: expiryFilter === "any_expiring" ? "#92400e" : "#d97706",
-                color: "#ffffff",
-                border: "none",
-                cursor: "pointer",
-                boxShadow: "0 1px 3px rgba(217, 119, 6, 0.3)"
-              }}
-            >
-              {expiryFilter === "any_expiring" ? "Clear Expiry Filter" : "Filter Expiring Batches"}
-            </button>
-          </div>
-        </div>
-      )}
 
-      {/* Search & Filter Controls */}
-      <div className="inv-controls-card">
-        <div className="inv-controls-row">
-          <div className="inv-search-box">
-            <Search size={18} className="inv-search-icon" />
-            <input
-              type="text"
-              className="inv-search-input"
-              placeholder="Search by SKU, item name, batch number, or supplier..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
-
-          <div className="inv-filter-group">
-            <select
-              className="inv-select"
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-            >
-              <option value="All">All Categories</option>
-              <option value="Seeds">🌱 Seeds & Propagation</option>
-              <option value="Agrochemicals">🧪 Agrochemicals & Nutrients</option>
-              <option value="Equipment">⚙️ Equipment & Spares</option>
-            </select>
-
-            <select
-              className="inv-select"
-              value={expiryFilter}
-              onChange={(e) => setExpiryFilter(e.target.value)}
-              style={{ fontWeight: expiryFilter !== "All" ? "700" : "normal" }}
-            >
-              <option value="All">All Expiry Statuses</option>
-              <option value="any_expiring">⚠️ All Expiring / Overdue Batches</option>
-              <option value="expired">🚨 Expired (Daily Overdue)</option>
-              <option value="below_7">🔴 Below 7 Days (&lt; 7d)</option>
-              <option value="below_15">🟠 Below 15 Days (&lt; 15d)</option>
-              <option value="below_30">🟡 Below 30 Days (&lt; 30d)</option>
-              <option value="below_60">⏳ Below 60 Days (&lt; 60d)</option>
-              <option value="below_90">📅 Below 90 Days (&lt; 90d)</option>
-            </select>
-
-            <select
-              className="inv-select"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="All">All Stock Levels</option>
-              <option value="In Stock">In Stock (Healthy)</option>
-              <option value="Low Stock">Low Stock Alert</option>
-              <option value="Out of Stock">Out of Stock</option>
-            </select>
-
-            <select
-              className="inv-select"
-              value={plantScope.isPlantRestricted ? plantScope.userPltNm : plantFilter}
-              disabled={plantScope.isPlantRestricted}
-              onChange={(e) => setPlantFilter(e.target.value)}
-            >
-              {!plantScope.isPlantRestricted && <option value="All">All Plant Locations</option>}
-              {plants.map(p => {
-                const pName = p.pltNm || p.plantNm || p.name;
-                const pId = p.pltId || p.plantId || p.id || pName;
-                return <option key={pId} value={pName}>{pName}</option>;
-              })}
-              {plantScope.isPlantRestricted && plantScope.userPltNm && !plants.some(p => (p.pltNm || p.plantNm || p.name) === plantScope.userPltNm) && (
-                <option value={plantScope.userPltNm}>{plantScope.userPltNm}</option>
-              )}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Inventory Table */}
-      <div className="inv-table-card">
-        <div className="inv-table-wrapper">
-          <table className="inv-table">
-            <thead>
-              <tr>
-                <th>Item & SKU</th>
-                <th>Category</th>
-                <th>Batch / Lot No</th>
-                <th>Current Stock</th>
-                <th>Reorder Threshold</th>
-                <th>Location</th>
-                <th>Expiry Date</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredItems.length === 0 ? (
-                <tr>
-                  <td colSpan="9" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
-                    No inventory records match the selected filters.
-                  </td>
-                </tr>
-              ) : (
-                filteredItems.map((item) => {
-                  const statusInfo = getStockStatus(item.currentStock, item.reorderThreshold);
-                  return (
-                    <tr key={item.id}>
-                      <td>
-                        <div className="inv-item-name">{item.name}</div>
-                        <div className="inv-item-sku">{item.sku}</div>
-                      </td>
-                      <td>
-                        <span className={getCategoryBadgeClass(item.category)}>
-                          {getCategoryIcon(item.category)}
-                          {item.category}
-                        </span>
-                      </td>
-                      <td>
-                        <span className="inv-batch-text">{item.batchNo}</span>
-                      </td>
-                      <td>
-                        <span className="inv-stock-qty">{(Number(item.currentStock) || 0).toLocaleString()}</span>{" "}
-                        <span className="inv-stock-uom">{item.uom}</span>
-                      </td>
-                      <td>
-                        <span className="inv-threshold-text">
-                          {(Number(item.reorderThreshold) || 0).toLocaleString()} {item.uom}
-                        </span>
-                      </td>
-                      <td>
-                        <span className="inv-location-text">{item.plantLocation}</span>
-                      </td>
-                      <td>
-                        {(() => {
-                          const exp = getExpiryTierDetails(item.expiryDate);
-                          return (
-                            <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
-                              <span className="inv-date-text" style={{ fontWeight: "600", color: "#1e293b" }}>
-                                {item.expiryDate || "N/A"}
-                              </span>
-                              {exp.isAlert && (
-                                <span style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "4px",
-                                  padding: "2px 7px",
-                                  borderRadius: "8px",
-                                  fontSize: "10.5px",
-                                  fontWeight: "700",
-                                  backgroundColor: exp.bg,
-                                  color: exp.color,
-                                  border: `1px solid ${exp.border}`,
-                                  width: "fit-content"
-                                }}>
-                                  <Clock size={10} />
-                                  {exp.badgeText}
-                                </span>
-                              )}
-                              {!exp.isAlert && exp.daysLeft !== null && exp.daysLeft > 90 && (
-                                <span style={{
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  gap: "4px",
-                                  padding: "1px 6px",
-                                  borderRadius: "8px",
-                                  fontSize: "10px",
-                                  fontWeight: "600",
-                                  backgroundColor: "#ecfdf5",
-                                  color: "#059669",
-                                  border: "1px solid #a7f3d0",
-                                  width: "fit-content"
-                                }}>
-                                  Valid ({exp.daysLeft}d left)
-                                </span>
-                              )}
-                            </div>
-                          );
-                        })()}
-                      </td>
-                      <td>
-                        <span className={`inv-status-pill ${
-                          statusInfo.label === "In Stock" ? "inv-status-in" :
-                          statusInfo.label === "Low Stock" ? "inv-status-low" : "inv-status-out"
-                        }`}>
-                          {statusInfo.label}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: "center" }}>
-                        <TableActionMenu
-                          actions={[
-                            {
-                              label: "Adjust Stock (+/-)",
-                              icon: ArrowUpDown,
-                              color: "#2563eb",
-                              hidden: !screenPerm.canEdit,
-                              onClick: () => handleOpenAdjustModal(item)
-                            },
-                            {
-                              label: "View Details",
-                              icon: Eye,
-                              onClick: () => handleOpenDetailModal(item)
-                            },
-                            {
-                              label: "Edit Item",
-                              icon: Edit2,
-                              hidden: !screenPerm.canEdit,
-                              onClick: () => handleOpenEditModal(item)
-                            },
-                            {
-                              label: "Delete Item",
-                              icon: Trash2,
-                              danger: true,
-                              hidden: !screenPerm.canDelete,
-                              onClick: () => handleDeleteItem(item.id)
-                            }
-                          ]}
-                        />
+          {/* Inventory Table */}
+          <div className="inv-table-card">
+            <div className="inv-table-wrapper">
+              <table className="inv-table">
+                <thead>
+                  <tr>
+                    <th>Item & SKU</th>
+                    <th>Category</th>
+                    <th>Batch / Lot No</th>
+                    <th>Current Stock</th>
+                    <th>Reorder Threshold</th>
+                    <th>Location</th>
+                    <th>Expiry Date</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredItems.length === 0 ? (
+                    <tr>
+                      <td colSpan="9" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
+                        No inventory records match the selected filters.
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      </>
+                  ) : (
+                    filteredItems.map((item) => {
+                      const statusInfo = getStockStatus(item.currentStock, item.reorderThreshold);
+                      return (
+                        <tr key={item.id}>
+                          <td>
+                            <div className="inv-item-name">{item.name}</div>
+                            <div className="inv-item-sku">{item.sku}</div>
+                          </td>
+                          <td>
+                            <span className={getCategoryBadgeClass(item.category)}>
+                              {getCategoryIcon(item.category)}
+                              {item.category}
+                            </span>
+                          </td>
+                          <td>
+                            <span className="inv-batch-text">{item.batchNo}</span>
+                          </td>
+                          <td>
+                            <span className="inv-stock-qty">{(Number(item.currentStock) || 0).toLocaleString()}</span>{" "}
+                            <span className="inv-stock-uom">{item.uom}</span>
+                          </td>
+                          <td>
+                            <span className="inv-threshold-text">
+                              {(Number(item.reorderThreshold) || 0).toLocaleString()} {item.uom}
+                            </span>
+                          </td>
+                          <td>
+                            <span className="inv-location-text">{item.plantLocation}</span>
+                          </td>
+                          <td>
+                            {(() => {
+                              const exp = getExpiryTierDetails(item.expiryDate);
+                              return (
+                                <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+                                  <span className="inv-date-text" style={{ fontWeight: "600", color: "#1e293b" }}>
+                                    {item.expiryDate || "N/A"}
+                                  </span>
+                                  {exp.isAlert && (
+                                    <span style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: "4px",
+                                      padding: "2px 7px",
+                                      borderRadius: "8px",
+                                      fontSize: "10.5px",
+                                      fontWeight: "700",
+                                      backgroundColor: exp.bg,
+                                      color: exp.color,
+                                      border: `1px solid ${exp.border}`,
+                                      width: "fit-content"
+                                    }}>
+                                      <Clock size={10} />
+                                      {exp.badgeText}
+                                    </span>
+                                  )}
+                                  {!exp.isAlert && exp.daysLeft !== null && exp.daysLeft > 90 && (
+                                    <span style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: "4px",
+                                      padding: "1px 6px",
+                                      borderRadius: "8px",
+                                      fontSize: "10px",
+                                      fontWeight: "600",
+                                      backgroundColor: "#ecfdf5",
+                                      color: "#059669",
+                                      border: "1px solid #a7f3d0",
+                                      width: "fit-content"
+                                    }}>
+                                      Valid ({exp.daysLeft}d left)
+                                    </span>
+                                  )}
+                                </div>
+                              );
+                            })()}
+                          </td>
+                          <td>
+                            <span className={`inv-status-pill ${statusInfo.label === "In Stock" ? "inv-status-in" :
+                              statusInfo.label === "Low Stock" ? "inv-status-low" : "inv-status-out"
+                              }`}>
+                              {statusInfo.label}
+                            </span>
+                          </td>
+                          <td style={{ textAlign: "center" }}>
+                            <TableActionMenu
+                              actions={[
+                                {
+                                  label: "Adjust Stock (+/-)",
+                                  icon: ArrowUpDown,
+                                  color: "#2563eb",
+                                  hidden: !screenPerm.canEdit,
+                                  onClick: () => handleOpenAdjustModal(item)
+                                },
+                                {
+                                  label: "View Details",
+                                  icon: Eye,
+                                  onClick: () => handleOpenDetailModal(item)
+                                },
+                                {
+                                  label: "Edit Item",
+                                  icon: Edit2,
+                                  hidden: !screenPerm.canEdit,
+                                  onClick: () => handleOpenEditModal(item)
+                                },
+                                {
+                                  label: "Delete Item",
+                                  icon: Trash2,
+                                  danger: true,
+                                  hidden: !screenPerm.canDelete,
+                                  onClick: () => handleDeleteItem(item.id)
+                                }
+                              ]}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
 
       {/* Quick Adjustment Modal */}
@@ -1273,12 +1307,14 @@ const AgriInventoryOverview = ({ screenPerm }) => {
                 </div>
 
                 <div className="inv-form-group">
-                  <label>Reason for Adjustment</label>
+                  <label>Reason for Adjustment *</label>
                   <select
                     className="inv-select"
+                    required
                     value={adjustmentReason}
                     onChange={(e) => setAdjustmentReason(e.target.value)}
                   >
+                    <option value="">-- Select Reason for Adjustment --</option>
                     <option value="Received Shipment">Received Shipment from Vendor</option>
                     <option value="Transferred to Field">Dispatched to Farmland / Digester</option>
                     <option value="Cycle Count Variance">Audit / Physical Count Variance</option>

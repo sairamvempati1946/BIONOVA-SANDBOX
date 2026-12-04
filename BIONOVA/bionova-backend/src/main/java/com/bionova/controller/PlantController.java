@@ -59,6 +59,7 @@ public class PlantController {
         }
 
         PlantMaster savedPlant = plantRepository.save(plant);
+        masterDataService.evictPlantCache();
         return ResponseEntity.ok(savedPlant);
     }
 

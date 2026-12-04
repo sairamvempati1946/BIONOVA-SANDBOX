@@ -17,73 +17,179 @@ import {
 import {
   STORAGE_KEYS,
   INITIAL_SAFETY,
-  INITIAL_VISITORS,
-  getStoredData,
-  saveStoredData
+  isDummyRecord,
+  apiGetSafetyClearances,
+  apiCreateSafetyClearance
 } from "./visitorData";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
+const DEFAULT_PPE_CHECKLIST = {
+  hardHat: true,
+  hiVisVest: true,
+  safetyShoes: true,
+  gasMonitor: false,
+  earPlugs: false
+};
+
+const parsePpeChecklist = (raw) => {
+  if (!raw) return { ...DEFAULT_PPE_CHECKLIST };
+  if (typeof raw === "object") return raw;
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") return parsed;
+    } catch {
+      const lower = raw.toLowerCase();
+      return {
+        hardHat: lower.includes("hardhat") || lower.includes("helmet"),
+        hiVisVest: lower.includes("hivis") || lower.includes("vest"),
+        safetyShoes: lower.includes("shoes") || lower.includes("boots"),
+        gasMonitor: lower.includes("gasmonitor") || lower.includes("h2s"),
+        earPlugs: lower.includes("earplug")
+      };
+    }
+  }
+  return { ...DEFAULT_PPE_CHECKLIST };
+};
+
+const normalizeClearanceRecord = (item) => ({
+  ...item,
+  ppeChecklist: parsePpeChecklist(item?.ppeChecklist)
+});
+
+const getEmptySafetyForm = () => ({
+  visitorName: "",
+  organization: "",
+  inductedBy: "",
+  hazardBriefingCompleted: true,
+  ppeChecklist: { ...DEFAULT_PPE_CHECKLIST },
+  emergencyBriefed: true
+});
+
+const readCachedSafety = () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.SAFETY_CLEARANCE);
+    if (!raw) return INITIAL_SAFETY;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed)
+      ? parsed.filter((entry) => !isDummyRecord(entry)).map(normalizeClearanceRecord)
+      : INITIAL_SAFETY;
+  } catch {
+    return INITIAL_SAFETY;
+  }
+};
+
 const SafetyClearance = ({ onNavigate }) => {
   const plantScope = getUserPlantScope();
-  const [safetyLogs, setSafetyLogs] = useState(() =>
-    getStoredData(STORAGE_KEYS.SAFETY_CLEARANCE, INITIAL_SAFETY)
-  );
+  const [safetyLogs, setSafetyLogs] = useState(() => readCachedSafety());
+  const [isSaving, setIsSaving] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [formKey, setFormKey] = useState(0);
 
   useEffect(() => {
-    const handleUpdate = () => {
-      setSafetyLogs(getStoredData(STORAGE_KEYS.SAFETY_CLEARANCE, INITIAL_SAFETY));
+    let active = true;
+    apiGetSafetyClearances()
+      .then((liveList) => {
+        if (active && Array.isArray(liveList)) {
+          setSafetyLogs(liveList.map(normalizeClearanceRecord));
+        }
+      })
+      .catch((err) => {
+        console.warn("Failed to load safety clearance records:", err);
+      });
+
+    const handleUpdate = (event) => {
+      if (event?.detail?.key === STORAGE_KEYS.SAFETY_CLEARANCE && Array.isArray(event.detail.data)) {
+        setSafetyLogs(event.detail.data.filter((entry) => !isDummyRecord(entry)).map(normalizeClearanceRecord));
+      }
     };
     window.addEventListener("bionova_visitor_updated", handleUpdate);
-    return () => window.removeEventListener("bionova_visitor_updated", handleUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener("bionova_visitor_updated", handleUpdate);
+    };
   }, []);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const [formData, setFormData] = useState({
-    visitorName: "",
-    organization: "",
-    inductedBy: "",
-    hazardBriefingCompleted: true,
-    ppeChecklist: {
-      hardHat: true,
-      hiVisVest: true,
-      safetyShoes: true,
-      gasMonitor: false,
-      earPlugs: false
-    },
-    emergencyBriefed: true
-  });
+  const [formData, setFormData] = useState(() => getEmptySafetyForm());
 
-  const handleCreateInduction = (e) => {
+  const handleOpenNewSafety = () => {
+    setFormData(getEmptySafetyForm());
+    setSubmitError("");
+    setFormKey((k) => k + 1);
+    setIsModalOpen(true);
+  };
+
+  const handleCloseForm = () => {
+    setFormData(getEmptySafetyForm());
+    setSubmitError("");
+    setFormKey((k) => k + 1);
+    setIsModalOpen(false);
+  };
+
+  const handleCreateInduction = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
     if (!formData.visitorName.trim()) return;
+    setSubmitError("");
 
-    const newRec = {
-      id: `SC-2026-${String(safetyLogs.length + 94).padStart(3, "0")}`,
+    const payload = {
+      clearanceCode: `SC-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`,
       inductionDate: new Date().toISOString().slice(0, 10),
       inductionTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      ...formData,
+      visitorName: formData.visitorName.trim(),
+      organization: (formData.organization || "").trim(),
+      inductedBy: (formData.inductedBy || "").trim(),
+      hazardBriefingCompleted: Boolean(formData.hazardBriefingCompleted),
+      ppeChecklist: JSON.stringify(formData.ppeChecklist),
+      emergencyBriefed: Boolean(formData.emergencyBriefed),
       plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       status: "Cleared"
     };
 
-    const updated = [newRec, ...safetyLogs];
-    setSafetyLogs(updated);
-    saveStoredData(STORAGE_KEYS.SAFETY_CLEARANCE, updated);
-    setIsModalOpen(false);
+    try {
+      setIsSaving(true);
+      const saved = await apiCreateSafetyClearance(payload);
+      if (saved && saved.id) {
+        const normalizedSaved = normalizeClearanceRecord(saved);
+        setSafetyLogs((prev) => {
+          const withoutDup = prev.filter((item) => item.id !== normalizedSaved.id);
+          const next = [normalizedSaved, ...withoutDup];
+          try {
+            localStorage.setItem(STORAGE_KEYS.SAFETY_CLEARANCE, JSON.stringify(next));
+          } catch {}
+          return next;
+        });
+      } else {
+        const refreshed = await apiGetSafetyClearances();
+        setSafetyLogs(refreshed.map(normalizeClearanceRecord));
+      }
+      setFormData(getEmptySafetyForm());
+      setFormKey((k) => k + 1);
+      setIsModalOpen(false);
+    } catch (err) {
+      const msg = err?.message || "Failed to issue safety clearance. Please try again.";
+      setSubmitError(msg);
+      alert(msg);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const scopedSafetyLogs = plantScope.isPlantRestricted
     ? filterRecordsByPlant(safetyLogs, (item) => item.plantLocation)
     : safetyLogs;
 
-  const filtered = scopedSafetyLogs.filter(
-    (item) =>
-      item.visitorName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.organization.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.id.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filtered = scopedSafetyLogs.filter((item) => {
+    const q = searchTerm.toLowerCase();
+    return (
+      (item.visitorName || "").toLowerCase().includes(q) ||
+      (item.organization || "").toLowerCase().includes(q) ||
+      String(item.clearanceCode || item.id || "").toLowerCase().includes(q)
+    );
+  });
 
   return (
     <div className="vm-submodule-container">
@@ -92,7 +198,7 @@ const SafetyClearance = ({ onNavigate }) => {
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
           Enforce mandatory industrial safety protocols, toxic gas hazards briefing, PPE gear verification, and emergency evacuation clearance.
         </p>
-        <button onClick={() => setIsModalOpen(true)} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
+        <button onClick={handleOpenNewSafety} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
           <Plus size={16} /> Record Safety Induction
         </button>
       </div>
@@ -127,7 +233,7 @@ const SafetyClearance = ({ onNavigate }) => {
             </div>
             <button
               type="button"
-              onClick={() => setIsModalOpen(false)}
+              onClick={handleCloseForm}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -148,7 +254,21 @@ const SafetyClearance = ({ onNavigate }) => {
           </div>
 
           {/* Form Body */}
-          <form onSubmit={handleCreateInduction} style={{ padding: "28px" }}>
+          <form key={formKey} autoComplete="off" onSubmit={handleCreateInduction} style={{ padding: "28px" }}>
+            {submitError && (
+              <div style={{
+                marginBottom: "16px",
+                padding: "10px 14px",
+                borderRadius: "8px",
+                backgroundColor: "#fef2f2",
+                border: "1px solid #fecaca",
+                color: "#b91c1c",
+                fontSize: "13px",
+                fontWeight: "500"
+              }}>
+                {submitError}
+              </div>
+            )}
             <div style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
@@ -294,7 +414,8 @@ const SafetyClearance = ({ onNavigate }) => {
             }}>
               <button
                 type="button"
-                onClick={() => setIsModalOpen(false)}
+                onClick={handleCloseForm}
+                disabled={isSaving}
                 style={{
                   padding: "10px 20px",
                   borderRadius: "8px",
@@ -302,7 +423,7 @@ const SafetyClearance = ({ onNavigate }) => {
                   backgroundColor: "#ffffff",
                   color: "#475569",
                   fontWeight: "600",
-                  cursor: "pointer",
+                  cursor: isSaving ? "not-allowed" : "pointer",
                   fontSize: "13.5px"
                 }}
               >
@@ -310,14 +431,15 @@ const SafetyClearance = ({ onNavigate }) => {
               </button>
               <button
                 type="submit"
+                disabled={isSaving}
                 style={{
                   padding: "10px 24px",
                   borderRadius: "8px",
                   border: "none",
-                  backgroundColor: "#059669",
+                  backgroundColor: isSaving ? "#6ee7b7" : "#059669",
                   color: "#ffffff",
                   fontWeight: "600",
-                  cursor: "pointer",
+                  cursor: isSaving ? "not-allowed" : "pointer",
                   fontSize: "13.5px",
                   display: "inline-flex",
                   alignItems: "center",
@@ -326,7 +448,7 @@ const SafetyClearance = ({ onNavigate }) => {
                 }}
               >
                 <Save size={16} />
-                Issue Safety Clearance
+                {isSaving ? "Saving..." : "Issue Safety Clearance"}
               </button>
             </div>
           </form>
@@ -356,7 +478,7 @@ const SafetyClearance = ({ onNavigate }) => {
           </div>
           <div className="vm-kpi-info">
             <h3>Safety Clearances Issued</h3>
-            <span className="vm-kpi-value text-emerald-700">{safetyLogs.length}</span>
+            <span className="vm-kpi-value text-emerald-700">{scopedSafetyLogs.length}</span>
           </div>
         </div>
         <div className="vm-kpi-card">
@@ -366,7 +488,7 @@ const SafetyClearance = ({ onNavigate }) => {
           <div className="vm-kpi-info">
             <h3>HSE Inducted Rate</h3>
             <span className="vm-kpi-value text-blue-700">
-              {safetyLogs.length > 0 ? "100%" : "--"}
+              {scopedSafetyLogs.length > 0 ? "100%" : "--"}
             </span>
           </div>
         </div>
@@ -377,7 +499,7 @@ const SafetyClearance = ({ onNavigate }) => {
           <div className="vm-kpi-info">
             <h3>Gas Detectors Deployed</h3>
             <span className="vm-kpi-value text-red-600">
-              {safetyLogs.filter((s) => s.ppeChecklist?.gasMonitor).length} Active Badges
+              {scopedSafetyLogs.filter((s) => s.ppeChecklist?.gasMonitor).length} Active Badges
             </span>
           </div>
         </div>
@@ -423,9 +545,9 @@ const SafetyClearance = ({ onNavigate }) => {
                 </tr>
               ) : (
                 filtered.map((log) => (
-                <tr key={log.id}>
+                <tr key={log.id || log.clearanceCode}>
                   <td>
-                    <span className="font-mono font-bold text-emerald-800 text-xs">{log.id}</span>
+                    <span className="font-mono font-bold text-emerald-800 text-xs">{log.clearanceCode || log.id}</span>
                     <div className="text-xs text-slate-500">{log.inductionDate} {log.inductionTime}</div>
                   </td>
                   <td>

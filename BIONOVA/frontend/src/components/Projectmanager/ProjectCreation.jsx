@@ -703,7 +703,7 @@ const ProjectCreation = ({ userRole, onLogout }) => {
   const [form, setForm] = useState({
     projectCode: "",
     projectName: "",
-    priority: "MEDIUM",
+    priority: "",
     status: "Draft",
     projectDescription: "",
     projectObjective: "",
@@ -948,7 +948,7 @@ const ProjectCreation = ({ userRole, onLogout }) => {
     setForm({
       projectCode: generateNextProjectCode(projectList),
       projectName: "",
-      priority: "MEDIUM",
+      priority: "",
       status: "Draft",
       projectDescription: "",
       projectObjective: "",
@@ -1737,7 +1737,8 @@ const ProjectCreation = ({ userRole, onLogout }) => {
                         </label>
                         <label className="proj-field-item">
                           <span>Project Priority <b style={{ color: '#ef4444' }}>*</b></span>
-                          <select name="priority" value={form.priority} onChange={handleChange}>
+                          <select name="priority" value={form.priority} onChange={handleChange} required>
+                            <option value="">Select Priority</option>
                             <option value="HIGH">🔴 HIGH</option>
                             <option value="NORMAL">🔵 NORMAL</option>
                             <option value="MEDIUM">🟡 MEDIUM</option>

@@ -78,7 +78,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
   const [routeForm, setRouteForm] = useState({
     corridorName: "",
-    corridorCategory: "Agri Substrate",
+    corridorCategory: "",
     origin: "",
     destination: "",
     distanceKm: 120,
@@ -89,7 +89,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     speedKmh: 50,
     etaRemaining: "1h 30m remaining",
     transitProgressPercent: 50,
-    status: "LIVE TRANSIT"
+    status: ""
   });
 
   useEffect(() => {
@@ -114,7 +114,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     destination: "",
     assignedVehicle: "TS 08 UB 7712 (10-Wheeler Tipper)",
     assignedDriver: "",
-    cargoCategory: "Raw Agri Biomass / Napier Grass",
+    cargoCategory: "",
     dispatchQtyMT: 25.5,
     dispatchDateTime: new Date().toISOString().slice(0, 16),
     status: "Dispatched / En Route"
@@ -127,7 +127,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     licenseExpiry: "",
     hazmatCertified: true,
     assignedVehicle: "TS 08 UB 7712",
-    dutyStatus: "Available"
+    dutyStatus: ""
   });
 
   const [wbForm, setWbForm] = useState({
@@ -231,7 +231,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       destination: "",
       assignedVehicle: "",
       assignedDriver: "",
-      cargoCategory: "Raw Agri Biomass / Napier Grass",
+      cargoCategory: "",
       dispatchQtyMT: "",
       dispatchDateTime: new Date().toISOString().slice(0, 16),
       status: "Dispatched / En Route"
@@ -263,7 +263,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       licenseExpiry: new Date(Date.now() + 365 * 86400000 * 2).toISOString().split("T")[0],
       hazmatCertified: true,
       assignedVehicle: "",
-      dutyStatus: "Available"
+      dutyStatus: ""
     });
     setEditingItem(null);
     setFormMode("create_driver");
@@ -359,7 +359,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
   const handleOpenCreateRoute = () => {
     setRouteForm({
       corridorName: "",
-      corridorCategory: "Agri Substrate",
+      corridorCategory: "",
       origin: "",
       destination: plantScope.isPlantRestricted && plantScope.userPltNm ? plantScope.userPltNm : "",
       distanceKm: "",
@@ -370,7 +370,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       speedKmh: "",
       etaRemaining: "",
       transitProgressPercent: "",
-      status: "LIVE TRANSIT"
+      status: ""
     });
     setEditingItem(null);
     setFormMode("create_route");
@@ -679,6 +679,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       value={tripForm.assignedDriver}
                       onChange={(e) => setTripForm({ ...tripForm, assignedDriver: e.target.value })}
                     >
+                      <option value="">-- Select Commercial Driver --</option>
                       {drivers.map(d => <option key={d.id} value={d.name}>{d.name} ({d.dutyStatus})</option>)}
                       {!drivers.length && <option value="Nagaraju Rao">Nagaraju Rao (Available)</option>}
                     </select>
@@ -690,6 +691,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       value={tripForm.cargoCategory}
                       onChange={(e) => setTripForm({ ...tripForm, cargoCategory: e.target.value })}
                     >
+                      <option value="">-- Select Cargo Classification --</option>
                       <option value="Raw Agri Biomass / Napier Grass">Raw Agri Biomass / Napier Grass</option>
                       <option value="Press Mud / Poultry Litter Substrate">Press Mud / Poultry Litter Substrate</option>
                       <option value="Compressed Bio-Gas (CBG) Cascades">Compressed Bio-Gas (CBG) Cascades</option>
@@ -804,6 +806,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       value={driverForm.dutyStatus}
                       onChange={(e) => setDriverForm({ ...driverForm, dutyStatus: e.target.value })}
                     >
+                      <option value="">-- Select Duty Status --</option>
                       <option value="Available">Available in Fleet Yard</option>
                       <option value="On Active Trip">On Active Trip</option>
                       <option value="Resting / Off-Duty">Resting / Off-Duty</option>
@@ -852,9 +855,11 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   <div className="sco-form-group">
                     <label>Linked Trip Sheet # <span className="required">*</span></label>
                     <select
+                      required
                       value={wbForm.tripNumber}
                       onChange={(e) => setWbForm({ ...wbForm, tripNumber: e.target.value })}
                     >
+                      <option value="">-- Select Linked Trip Sheet --</option>
                       {trips.map(t => <option key={t.id} value={t.tripNumber}>{t.tripNumber} ({t.origin})</option>)}
                       {!trips.length && <option value="TRP-2026-0001">TRP-2026-0001</option>}
                     </select>
@@ -956,6 +961,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       value={tempForm.tripNumber}
                       onChange={(e) => setTempForm({ ...tempForm, tripNumber: e.target.value })}
                     >
+                      <option value="">-- Select Linked Trip Sheet --</option>
                       {trips.map(t => <option key={t.id} value={t.tripNumber}>{t.tripNumber}</option>)}
                       {!trips.length && <option value="TRP-2026-0001">TRP-2026-0001</option>}
                     </select>
@@ -1043,9 +1049,11 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   <div className="sco-form-group">
                     <label>Corridor Category <span className="required">*</span></label>
                     <select
+                      required
                       value={routeForm.corridorCategory}
                       onChange={(e) => setRouteForm({ ...routeForm, corridorCategory: e.target.value })}
                     >
+                      <option value="">-- Select Corridor Category --</option>
                       <option value="Agri Substrate">Agri Substrate</option>
                       <option value="CBG Mother Cascade">CBG Mother Cascade</option>
                       <option value="Organic Bio-Fertilizer">Organic Bio-Fertilizer</option>
@@ -1164,6 +1172,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       value={routeForm.status}
                       onChange={(e) => setRouteForm({ ...routeForm, status: e.target.value })}
                     >
+                      <option value="">-- Select Telemetry Status --</option>
                       <option value="LIVE TRANSIT">LIVE TRANSIT</option>
                       <option value="SCHEDULED">SCHEDULED</option>
                       <option value="IN DEPOT / LOADING">IN DEPOT / LOADING</option>

@@ -197,7 +197,7 @@ const PipingInstrumentation = ({ screenPerm }) => {
       operatingTemp: "",
       currentStock: "",
       reorderThreshold: "",
-      uom: "Units",
+      uom: "",
       location: "",
       plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       unitCost: "",
@@ -215,7 +215,7 @@ const PipingInstrumentation = ({ screenPerm }) => {
     const isIns = code.startsWith("INS-") || (item.category && item.category.includes("Instrumentation"));
     const parts = code.split("-");
     const itemCategory = isIns ? "INSTRUMENTATION" : "PIPING";
-    
+
     let pipingType = item.pipingType || "ELB";
     let pipingMaterial = item.pipingMaterial || "CS";
     let pipingSize = item.pipingSize || "050";
@@ -825,10 +825,12 @@ const PipingInstrumentation = ({ screenPerm }) => {
                     Unit of Measurement *
                   </label>
                   <select
+                    required
                     value={formData.uom}
                     onChange={(e) => setFormData({ ...formData, uom: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select UOM --</option>
                     <option value="Units">Units</option>
                     <option value="Meters">Meters</option>
                     <option value="Lengths">Lengths</option>
@@ -938,182 +940,182 @@ const PipingInstrumentation = ({ screenPerm }) => {
       ) : (
         <>
           {/* KPI Stats Grid */}
-      <div className="inv-kpi-grid">
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
-            <Layers size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Total P&ID Line Items</h3>
-            <div className="inv-kpi-value">{spares.length} Spares</div>
-            <p className="inv-kpi-subtext">Pipes, Valves, PRVs & Sensors</p>
-          </div>
-        </div>
-
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
-            <Gauge size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Inventory Valuation</h3>
-            <div className="inv-kpi-value">₹{(totalValuation / 100000).toFixed(2)} Lakhs</div>
-            <p className="inv-kpi-subtext">Capital Mechanical Assets</p>
-          </div>
-        </div>
-
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#fef3c7", color: "#d97706" }}>
-            <Flame size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Safety Critical Units</h3>
-            <div className="inv-kpi-value">{safetyCriticalCount} Items</div>
-            <p className="inv-kpi-subtext">ATEX Flame Arrestors & PRVs</p>
-          </div>
-        </div>
-
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: lowStockCount > 0 ? "#fef2f2" : "#f1f5f9", color: lowStockCount > 0 ? "#dc2626" : "#64748b" }}>
-            <AlertTriangle size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Low Stock Warnings</h3>
-            <div className="inv-kpi-value" style={{ color: lowStockCount > 0 ? "#dc2626" : "#0f172a" }}>
-              {lowStockCount} Spares
+          <div className="inv-kpi-grid">
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
+                <Layers size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Total P&ID Line Items</h3>
+                <div className="inv-kpi-value">{spares.length} Spares</div>
+                <p className="inv-kpi-subtext">Pipes, Valves, PRVs & Sensors</p>
+              </div>
             </div>
-            <p className="inv-kpi-subtext">Below Minimum Stock Level</p>
-          </div>
-        </div>
-      </div>
 
-      {/* Filter and Search Bar */}
-      <div className="inv-controls-card">
-        <div className="inv-controls-row">
-          <div className="inv-search-box">
-            <Search size={18} className="inv-search-icon" />
-            <input
-              type="text"
-              className="inv-search-input"
-              placeholder="Search by P&ID Tag (P-101, BV-601, PRV), Material, Size, Line Ref, or Supplier..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
+                <Gauge size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Inventory Valuation</h3>
+                <div className="inv-kpi-value">₹{(totalValuation / 100000).toFixed(2)} Lakhs</div>
+                <p className="inv-kpi-subtext">Capital Mechanical Assets</p>
+              </div>
+            </div>
+
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#fef3c7", color: "#d97706" }}>
+                <Flame size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Safety Critical Units</h3>
+                <div className="inv-kpi-value">{safetyCriticalCount} Items</div>
+                <p className="inv-kpi-subtext">ATEX Flame Arrestors & PRVs</p>
+              </div>
+            </div>
+
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: lowStockCount > 0 ? "#fef2f2" : "#f1f5f9", color: lowStockCount > 0 ? "#dc2626" : "#64748b" }}>
+                <AlertTriangle size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Low Stock Warnings</h3>
+                <div className="inv-kpi-value" style={{ color: lowStockCount > 0 ? "#dc2626" : "#0f172a" }}>
+                  {lowStockCount} Spares
+                </div>
+                <p className="inv-kpi-subtext">Below Minimum Stock Level</p>
+              </div>
+            </div>
           </div>
 
-          <div className="inv-filter-group">
-            <select
-              className="inv-select"
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-            >
-              <option value="All">All P&ID Categories</option>
-              <option value="Pipes & Tubing">🚰 Pipes & Tubing (HDPE / Carbon / SS316)</option>
-              <option value="Manual Valves">🔘 Manual Valves (Ball / Butterfly)</option>
-              <option value="Pneumatic Valves">⚡ Pneumatic Actuated ESD Valves</option>
-              <option value="Flame Arrestors & PRVs">🔥 Flame Arrestors & Relief Valves</option>
-              <option value="Flow Meters & Instrumentation">📊 Thermal & Coriolis Flow Meters</option>
-            </select>
-          </div>
-        </div>
-      </div>
+          {/* Filter and Search Bar */}
+          <div className="inv-controls-card">
+            <div className="inv-controls-row">
+              <div className="inv-search-box">
+                <Search size={18} className="inv-search-icon" />
+                <input
+                  type="text"
+                  className="inv-search-input"
+                  placeholder="Search by P&ID Tag (P-101, BV-601, PRV), Material, Size, Line Ref, or Supplier..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
 
-      {/* P&ID Spares Table */}
-      <div className="inv-table-card">
-        <div className="inv-table-wrapper">
-          <table className="inv-table">
-            <thead>
-              <tr>
-                <th>P&ID Tag & Description</th>
-                <th>Category</th>
-                <th>Material Metallurgy</th>
-                <th>Size & Pressure Rating</th>
-                <th>End Connection</th>
-                <th>Current Stock</th>
-                <th>P&ID Line Reference</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredSpares.length === 0 ? (
-                <tr>
-                  <td colSpan="8" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
-                    No piping, valves, or instrumentation hardware match your filters.
-                  </td>
-                </tr>
-              ) : (
-                filteredSpares.map((item) => {
-                  const isLow = item.currentStock <= item.reorderThreshold;
-                  return (
-                    <tr key={item.id}>
-                      <td>
-                        <div style={{ fontWeight: "700", color: "#0f172a" }}>{item.name}</div>
-                        <div style={{ fontSize: "12px", color: "#1d4ed8", fontWeight: "700", fontFamily: "monospace" }}>{item.tagNo}</div>
-                      </td>
-                      <td>
-                        <span className="inv-badge-category" style={{
-                          backgroundColor: (item.category && item.category.includes("Flame")) ? "#fee2e2" : (item.category && item.category.includes("Pneumatic")) ? "#fef3c7" : (item.category && item.category.includes("Flow")) ? "#e0e7ff" : "#f1f5f9",
-                          color: (item.category && item.category.includes("Flame")) ? "#b91c1c" : (item.category && item.category.includes("Pneumatic")) ? "#b45309" : (item.category && item.category.includes("Flow")) ? "#4338ca" : "#334155"
-                        }}>
-                          {item.category || "Valves"}
-                        </span>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: "600", fontSize: "13px", color: "#334155" }}>{item.material}</div>
-                        <div style={{ fontSize: "11px", color: "#64748b" }}>Temp: {item.operatingTemp}</div>
-                      </td>
-                      <td>
-                        <span style={{ fontWeight: "700", fontSize: "13px", color: "#0f172a" }}>
-                          {item.sizeRating}
-                        </span>
-                      </td>
-                      <td>
-                        <span style={{ fontSize: "12px", color: "#475569" }}>{item.endConnection}</span>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: "800", color: isLow ? "#dc2626" : "#059669" }}>
-                          {(Number(item.currentStock) || 0).toLocaleString()} {item.uom || "Units"}
-                        </div>
-                        <div style={{ fontSize: "11px", color: "#64748b" }}>
-                          Min: {(Number(item.reorderThreshold) || 0).toLocaleString()} {item.uom || "Units"}
-                        </div>
-                      </td>
-                      <td>
-                        <div style={{ fontSize: "12px", fontWeight: "600", color: "#1e293b" }}>{item.pidLineRef}</div>
-                        <div style={{ fontSize: "11px", color: "#64748b" }}>Loc: {item.location}</div>
-                      </td>
-                      <td style={{ textAlign: "center" }}>
-                        <TableActionMenu
-                          actions={[
-                            {
-                              label: "View Datasheet",
-                              icon: Eye,
-                              onClick: () => handleOpenDetail(item)
-                            },
-                            {
-                              label: "Edit Spare",
-                              icon: Edit2,
-                              hidden: !screenPerm.canEdit,
-                              onClick: () => handleOpenEdit(item)
-                            },
-                            {
-                              label: "Delete Spare",
-                              icon: Trash2,
-                              danger: true,
-                              hidden: !screenPerm.canDelete,
-                              onClick: () => handleDelete(item.id)
-                            }
-                          ]}
-                        />
+              <div className="inv-filter-group">
+                <select
+                  className="inv-select"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                >
+                  <option value="All">All P&ID Categories</option>
+                  <option value="Pipes & Tubing">🚰 Pipes & Tubing (HDPE / Carbon / SS316)</option>
+                  <option value="Manual Valves">🔘 Manual Valves (Ball / Butterfly)</option>
+                  <option value="Pneumatic Valves">⚡ Pneumatic Actuated ESD Valves</option>
+                  <option value="Flame Arrestors & PRVs">🔥 Flame Arrestors & Relief Valves</option>
+                  <option value="Flow Meters & Instrumentation">📊 Thermal & Coriolis Flow Meters</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* P&ID Spares Table */}
+          <div className="inv-table-card">
+            <div className="inv-table-wrapper">
+              <table className="inv-table">
+                <thead>
+                  <tr>
+                    <th>P&ID Tag & Description</th>
+                    <th>Category</th>
+                    <th>Material Metallurgy</th>
+                    <th>Size & Pressure Rating</th>
+                    <th>End Connection</th>
+                    <th>Current Stock</th>
+                    <th>P&ID Line Reference</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredSpares.length === 0 ? (
+                    <tr>
+                      <td colSpan="8" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
+                        No piping, valves, or instrumentation hardware match your filters.
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      </>
+                  ) : (
+                    filteredSpares.map((item) => {
+                      const isLow = item.currentStock <= item.reorderThreshold;
+                      return (
+                        <tr key={item.id}>
+                          <td>
+                            <div style={{ fontWeight: "700", color: "#0f172a" }}>{item.name}</div>
+                            <div style={{ fontSize: "12px", color: "#1d4ed8", fontWeight: "700", fontFamily: "monospace" }}>{item.tagNo}</div>
+                          </td>
+                          <td>
+                            <span className="inv-badge-category" style={{
+                              backgroundColor: (item.category && item.category.includes("Flame")) ? "#fee2e2" : (item.category && item.category.includes("Pneumatic")) ? "#fef3c7" : (item.category && item.category.includes("Flow")) ? "#e0e7ff" : "#f1f5f9",
+                              color: (item.category && item.category.includes("Flame")) ? "#b91c1c" : (item.category && item.category.includes("Pneumatic")) ? "#b45309" : (item.category && item.category.includes("Flow")) ? "#4338ca" : "#334155"
+                            }}>
+                              {item.category || "Valves"}
+                            </span>
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: "600", fontSize: "13px", color: "#334155" }}>{item.material}</div>
+                            <div style={{ fontSize: "11px", color: "#64748b" }}>Temp: {item.operatingTemp}</div>
+                          </td>
+                          <td>
+                            <span style={{ fontWeight: "700", fontSize: "13px", color: "#0f172a" }}>
+                              {item.sizeRating}
+                            </span>
+                          </td>
+                          <td>
+                            <span style={{ fontSize: "12px", color: "#475569" }}>{item.endConnection}</span>
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: "800", color: isLow ? "#dc2626" : "#059669" }}>
+                              {(Number(item.currentStock) || 0).toLocaleString()} {item.uom || "Units"}
+                            </div>
+                            <div style={{ fontSize: "11px", color: "#64748b" }}>
+                              Min: {(Number(item.reorderThreshold) || 0).toLocaleString()} {item.uom || "Units"}
+                            </div>
+                          </td>
+                          <td>
+                            <div style={{ fontSize: "12px", fontWeight: "600", color: "#1e293b" }}>{item.pidLineRef}</div>
+                            <div style={{ fontSize: "11px", color: "#64748b" }}>Loc: {item.location}</div>
+                          </td>
+                          <td style={{ textAlign: "center" }}>
+                            <TableActionMenu
+                              actions={[
+                                {
+                                  label: "View Datasheet",
+                                  icon: Eye,
+                                  onClick: () => handleOpenDetail(item)
+                                },
+                                {
+                                  label: "Edit Spare",
+                                  icon: Edit2,
+                                  hidden: !screenPerm.canEdit,
+                                  onClick: () => handleOpenEdit(item)
+                                },
+                                {
+                                  label: "Delete Spare",
+                                  icon: Trash2,
+                                  danger: true,
+                                  hidden: !screenPerm.canDelete,
+                                  onClick: () => handleDelete(item.id)
+                                }
+                              ]}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
 
       {/* Engineering Datasheet Modal */}

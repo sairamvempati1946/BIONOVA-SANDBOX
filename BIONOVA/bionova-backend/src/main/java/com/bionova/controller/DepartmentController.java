@@ -69,11 +69,12 @@ public class DepartmentController {
                 return ResponseEntity.badRequest().body(Map.of("message", "Department code already exists."));
             }
         }
-        dept.setDeptNm(details.getDeptNm());
-        dept.setDeptCode(details.getDeptCode());
+        dept.setDeptNm(details.getDeptNm() != null ? details.getDeptNm().trim() : dept.getDeptNm());
+        dept.setDeptCode(details.getDeptCode() != null ? details.getDeptCode().trim() : dept.getDeptCode());
         dept.setDescr(details.getDescr());
         dept.setSts(details.getSts());
         DepartmentMaster saved = departmentRepository.save(dept);
+        masterDataService.evictDepartmentCache();
         return ResponseEntity.ok(saved);
     }
 

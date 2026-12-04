@@ -17,67 +17,200 @@ import {
 import {
   STORAGE_KEYS,
   INITIAL_VEHICLES,
-  getStoredData,
-  saveStoredData
+  isDummyRecord,
+  apiGetVisitorVehicles,
+  apiCreateVisitorVehicle,
+  apiUpdateVisitorVehicle
 } from "./visitorData";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import {
+  validateVehiclePlate,
+  validatePersonName,
+  validateDrivingLicense,
+  validateWeighbridgeSlip
+} from "../../../utils/validation";
+
+const getEmptyVehicleForm = () => ({
+  vehicleNo: "",
+  type: "",
+  driverName: "",
+  phone: "",
+  licenseNo: "",
+  purpose: "",
+  consignmentWeight: "",
+  sparkArrestorVerified: true,
+  gateInTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+  parkingBay: "",
+  weighbridgeSlipNo: ""
+});
+
+const isVehicleInside = (status) => status === "Inside Plant" || status === "Inside";
+
+const readCachedVehicles = () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.VEHICLES);
+    if (!raw) return INITIAL_VEHICLES;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((entry) => !isDummyRecord(entry)) : INITIAL_VEHICLES;
+  } catch {
+    return INITIAL_VEHICLES;
+  }
+};
 
 const VehicleManagement = ({ onNavigate }) => {
   const plantScope = getUserPlantScope();
-  const [vehicles, setVehicles] = useState(() =>
-    getStoredData(STORAGE_KEYS.VEHICLES, INITIAL_VEHICLES)
-  );
+  const [vehicles, setVehicles] = useState(() => readCachedVehicles());
+  const [isSaving, setIsSaving] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [formKey, setFormKey] = useState(0);
 
   useEffect(() => {
-    const handleUpdate = () => {
-      setVehicles(getStoredData(STORAGE_KEYS.VEHICLES, INITIAL_VEHICLES));
+    let active = true;
+    apiGetVisitorVehicles()
+      .then((liveList) => {
+        if (active && Array.isArray(liveList)) {
+          setVehicles(liveList);
+        }
+      })
+      .catch((err) => {
+        console.warn("Failed to load vehicles from server:", err);
+      });
+
+    const handleUpdate = (event) => {
+      if (event?.detail?.key === STORAGE_KEYS.VEHICLES && Array.isArray(event.detail.data)) {
+        setVehicles(event.detail.data.filter((entry) => !isDummyRecord(entry)));
+      }
     };
     window.addEventListener("bionova_visitor_updated", handleUpdate);
-    return () => window.removeEventListener("bionova_visitor_updated", handleUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener("bionova_visitor_updated", handleUpdate);
+    };
   }, []);
 
   const [searchTerm, setSearchTerm] = useState("");
   const [filterType, setFilterType] = useState("All");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const [formData, setFormData] = useState({
-    vehicleNo: "",
-    type: "Heavy Commercial Tipper",
-    driverName: "",
-    phone: "",
-    licenseNo: "",
-    purpose: "",
-    consignmentWeight: "",
-    sparkArrestorVerified: true,
-    gateInTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-    parkingBay: "",
-    weighbridgeSlipNo: ""
-  });
+  const [formData, setFormData] = useState(() => getEmptyVehicleForm());
 
-  const handleCreateVehicle = (e) => {
+  const handleOpenNewVehicle = () => {
+    setFormData(getEmptyVehicleForm());
+    setSubmitError("");
+    setFormKey((k) => k + 1);
+    setIsModalOpen(true);
+  };
+
+  const handleCloseForm = () => {
+    setFormData(getEmptyVehicleForm());
+    setSubmitError("");
+    setFormKey((k) => k + 1);
+    setIsModalOpen(false);
+  };
+
+  const handleCreateVehicle = async (e) => {
     e.preventDefault();
-    if (!formData.vehicleNo.trim() || !formData.driverName.trim()) return;
+    if (isSaving) return;
+    setSubmitError("");
 
-    const newRec = {
-      id: Date.now(),
-      ...formData,
+    const plateCheck = validateVehiclePlate(formData.vehicleNo, { required: true });
+    if (!plateCheck.valid) {
+      alert(plateCheck.message);
+      return;
+    }
+
+    const driverCheck = validatePersonName(formData.driverName, {
+      required: true,
+      label: "Driver Full Name"
+    });
+    if (!driverCheck.valid) {
+      alert(driverCheck.message);
+      return;
+    }
+
+    const licenseCheck = validateDrivingLicense(formData.licenseNo, { required: false });
+    if (!licenseCheck.valid) {
+      alert(licenseCheck.message);
+      return;
+    }
+
+    if (formData.parkingBay && formData.parkingBay.trim() && !/^[A-Za-z0-9][A-Za-z0-9\s\-()/]{1,49}$/.test(formData.parkingBay.trim())) {
+      alert("Assigned Parking Bay must be 2 to 50 valid alphanumeric characters (e.g. Bay-4 (Feedstock Yard)).");
+      return;
+    }
+
+    const slipCheck = validateWeighbridgeSlip(formData.weighbridgeSlipNo, { required: false });
+    if (!slipCheck.valid) {
+      alert(slipCheck.message);
+      return;
+    }
+
+    if (formData.purpose && formData.purpose.trim() && (!/[A-Za-z]/.test(formData.purpose) || formData.purpose.trim().length < 3)) {
+      alert("Purpose of Vehicle Movement must be a valid description (at least 3 characters with letters).");
+      return;
+    }
+
+    const payload = {
+      vehicleNo: formData.vehicleNo.trim().toUpperCase(),
+      type: formData.type,
+      driverName: formData.driverName.trim(),
+      phone: (formData.phone || "").trim(),
+      licenseNo: (formData.licenseNo || "").trim().toUpperCase(),
+      parkingBay: (formData.parkingBay || "").trim(),
+      weighbridgeSlipNo: (formData.weighbridgeSlipNo || "").trim().toUpperCase(),
+      purpose: (formData.purpose || "").trim(),
+      consignmentWeight: (formData.consignmentWeight || "").trim(),
+      sparkArrestorVerified: Boolean(formData.sparkArrestorVerified),
+      gateInTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       status: "Inside Plant",
       gateOutTime: null
     };
 
-    const updated = [newRec, ...vehicles];
-    setVehicles(updated);
-    saveStoredData(STORAGE_KEYS.VEHICLES, updated);
-    setIsModalOpen(false);
+    try {
+      setIsSaving(true);
+      const saved = await apiCreateVisitorVehicle(payload);
+      if (saved && saved.id) {
+        setVehicles((prev) => {
+          const withoutDup = prev.filter((item) => item.id !== saved.id);
+          const next = [saved, ...withoutDup];
+          try {
+            localStorage.setItem(STORAGE_KEYS.VEHICLES, JSON.stringify(next));
+          } catch { }
+          return next;
+        });
+      } else {
+        const refreshed = await apiGetVisitorVehicles();
+        setVehicles(refreshed);
+      }
+      setFormData(getEmptyVehicleForm());
+      setFormKey((k) => k + 1);
+      setIsModalOpen(false);
+    } catch (err) {
+      const msg = err?.message || "Failed to save vehicle entry. Please try again.";
+      setSubmitError(msg);
+      alert(msg);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  const handleMarkExit = (id) => {
+  const handleMarkExit = async (vehicle) => {
     const outTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    const updated = vehicles.map((v) => (v.id === id ? { ...v, status: "Exited", gateOutTime: outTime } : v));
-    setVehicles(updated);
-    saveStoredData(STORAGE_KEYS.VEHICLES, updated);
+    const updatedPayload = { ...vehicle, status: "Exited", gateOutTime: outTime };
+    try {
+      const saved = await apiUpdateVisitorVehicle(vehicle.id, updatedPayload);
+      setVehicles((prev) => {
+        const next = prev.map((v) => (v.id === vehicle.id ? (saved || updatedPayload) : v));
+        try {
+          localStorage.setItem(STORAGE_KEYS.VEHICLES, JSON.stringify(next));
+        } catch { }
+        return next;
+      });
+    } catch (err) {
+      alert(err?.message || "Failed to update vehicle gate exit.");
+    }
   };
 
   const scopedVehicles = plantScope.isPlantRestricted
@@ -85,15 +218,18 @@ const VehicleManagement = ({ onNavigate }) => {
     : vehicles;
 
   const filtered = scopedVehicles.filter((v) => {
+    const q = searchTerm.toLowerCase();
     const matchSearch =
-      v.vehicleNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      v.driverName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      v.purpose.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchType = filterType === "All" || (filterType === "Inside" ? v.status === "Inside Plant" : v.status === "Exited");
+      (v.vehicleNo || "").toLowerCase().includes(q) ||
+      (v.driverName || "").toLowerCase().includes(q) ||
+      (v.purpose || "").toLowerCase().includes(q);
+    const matchType =
+      filterType === "All" ||
+      (filterType === "Inside" ? isVehicleInside(v.status) : v.status === "Exited");
     return matchSearch && matchType;
   });
 
-  const insideCount = vehicles.filter((v) => v.status === "Inside Plant").length;
+  const insideCount = scopedVehicles.filter((v) => isVehicleInside(v.status)).length;
 
   return (
     <div className="vm-submodule-container">
@@ -102,7 +238,7 @@ const VehicleManagement = ({ onNavigate }) => {
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
           Monitor feedstock trailers, CBG cascade carriers, visitor sedans, spark arrestor compliance, and parking bays.
         </p>
-        <button onClick={() => setIsModalOpen(true)} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
+        <button onClick={handleOpenNewVehicle} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
           <Plus size={16} /> Register Vehicle Entry
         </button>
       </div>
@@ -137,7 +273,7 @@ const VehicleManagement = ({ onNavigate }) => {
             </div>
             <button
               type="button"
-              onClick={() => setIsModalOpen(false)}
+              onClick={handleCloseForm}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -158,7 +294,21 @@ const VehicleManagement = ({ onNavigate }) => {
           </div>
 
           {/* Form Body */}
-          <form onSubmit={handleCreateVehicle} style={{ padding: "28px" }}>
+          <form key={formKey} autoComplete="off" onSubmit={handleCreateVehicle} style={{ padding: "28px" }}>
+            {submitError && (
+              <div style={{
+                marginBottom: "16px",
+                padding: "10px 14px",
+                borderRadius: "8px",
+                backgroundColor: "#fef2f2",
+                border: "1px solid #fecaca",
+                color: "#b91c1c",
+                fontSize: "13px",
+                fontWeight: "500"
+              }}>
+                {submitError}
+              </div>
+            )}
             <div style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
@@ -167,27 +317,43 @@ const VehicleManagement = ({ onNavigate }) => {
             }}>
               <div>
                 <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                  Vehicle Plate Registration No *
+                  Vehicle Registration No *
                 </label>
                 <input
                   type="text"
-                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  maxLength={15}
+                  style={{
+                    width: "100%",
+                    padding: "9px 12px",
+                    borderRadius: "8px",
+                    border: `1px solid ${formData.vehicleNo && !validateVehiclePlate(formData.vehicleNo, { required: true }).valid ? "#ef4444" : "#cbd5e1"}`,
+                    fontSize: "13.5px",
+                    backgroundColor: "#ffffff",
+                    boxSizing: "border-box"
+                  }}
                   value={formData.vehicleNo}
-                  onChange={(e) => setFormData({ ...formData, vehicleNo: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, vehicleNo: e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, "").slice(0, 15) })}
                   placeholder="e.g. TS 08 UB 7712"
                   required
                 />
+                {formData.vehicleNo && !validateVehiclePlate(formData.vehicleNo, { required: true }).valid && (
+                  <span style={{ display: "block", marginTop: "4px", fontSize: "11.5px", color: "#dc2626", fontWeight: "500" }}>
+                    {validateVehiclePlate(formData.vehicleNo, { required: true }).message}
+                  </span>
+                )}
               </div>
 
               <div>
                 <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                  Vehicle Category
+                  Vehicle Category *
                 </label>
                 <select
+                  required
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.type}
                   onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                 >
+                  <option value="">-- Select Vehicle Category --</option>
                   <option value="Heavy Commercial Tipper">Heavy Commercial Tipper</option>
                   <option value="CBG Cascade Transport Trailer">CBG Cascade Transport Trailer</option>
                   <option value="Maintenance Van / SUV">Maintenance Van / SUV</option>
@@ -201,12 +367,26 @@ const VehicleManagement = ({ onNavigate }) => {
                 </label>
                 <input
                   type="text"
-                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  maxLength={80}
+                  style={{
+                    width: "100%",
+                    padding: "9px 12px",
+                    borderRadius: "8px",
+                    border: `1px solid ${formData.driverName && !validatePersonName(formData.driverName, { required: true, label: "Driver Full Name" }).valid ? "#ef4444" : "#cbd5e1"}`,
+                    fontSize: "13.5px",
+                    backgroundColor: "#ffffff",
+                    boxSizing: "border-box"
+                  }}
                   value={formData.driverName}
-                  onChange={(e) => setFormData({ ...formData, driverName: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, driverName: e.target.value.replace(/[^A-Za-z .'-]/g, "") })}
                   placeholder="e.g. Ramesh Kumar"
                   required
                 />
+                {formData.driverName && !validatePersonName(formData.driverName, { required: true, label: "Driver Full Name" }).valid && (
+                  <span style={{ display: "block", marginTop: "4px", fontSize: "11.5px", color: "#dc2626", fontWeight: "500" }}>
+                    {validatePersonName(formData.driverName, { required: true, label: "Driver Full Name" }).message}
+                  </span>
+                )}
               </div>
 
               <div>
@@ -215,11 +395,25 @@ const VehicleManagement = ({ onNavigate }) => {
                 </label>
                 <input
                   type="text"
-                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  maxLength={22}
+                  style={{
+                    width: "100%",
+                    padding: "9px 12px",
+                    borderRadius: "8px",
+                    border: `1px solid ${formData.licenseNo && !validateDrivingLicense(formData.licenseNo, { required: false }).valid ? "#ef4444" : "#cbd5e1"}`,
+                    fontSize: "13.5px",
+                    backgroundColor: "#ffffff",
+                    boxSizing: "border-box"
+                  }}
                   value={formData.licenseNo}
-                  onChange={(e) => setFormData({ ...formData, licenseNo: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, licenseNo: e.target.value.toUpperCase().replace(/[^A-Z0-9 :-]/g, "").slice(0, 22) })}
                   placeholder="e.g. DL: TS092015099812"
                 />
+                {formData.licenseNo && !validateDrivingLicense(formData.licenseNo, { required: false }).valid && (
+                  <span style={{ display: "block", marginTop: "4px", fontSize: "11.5px", color: "#dc2626", fontWeight: "500" }}>
+                    {validateDrivingLicense(formData.licenseNo, { required: false }).message}
+                  </span>
+                )}
               </div>
 
               <div>
@@ -228,11 +422,25 @@ const VehicleManagement = ({ onNavigate }) => {
                 </label>
                 <input
                   type="text"
-                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  maxLength={50}
+                  style={{
+                    width: "100%",
+                    padding: "9px 12px",
+                    borderRadius: "8px",
+                    border: `1px solid ${formData.parkingBay && !/^[A-Za-z0-9][A-Za-z0-9\s\-()/]{1,49}$/.test(formData.parkingBay.trim()) ? "#ef4444" : "#cbd5e1"}`,
+                    fontSize: "13.5px",
+                    backgroundColor: "#ffffff",
+                    boxSizing: "border-box"
+                  }}
                   value={formData.parkingBay}
-                  onChange={(e) => setFormData({ ...formData, parkingBay: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, parkingBay: e.target.value.replace(/[^A-Za-z0-9\s\-()/]/g, "").slice(0, 50) })}
                   placeholder="e.g. Bay-4 (Feedstock Yard)"
                 />
+                {formData.parkingBay && !/^[A-Za-z0-9][A-Za-z0-9\s\-()/]{1,49}$/.test(formData.parkingBay.trim()) && (
+                  <span style={{ display: "block", marginTop: "4px", fontSize: "11.5px", color: "#dc2626", fontWeight: "500" }}>
+                    Assigned Parking Bay must be 2 to 50 valid alphanumeric characters.
+                  </span>
+                )}
               </div>
 
               <div>
@@ -241,11 +449,25 @@ const VehicleManagement = ({ onNavigate }) => {
                 </label>
                 <input
                   type="text"
-                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  maxLength={15}
+                  style={{
+                    width: "100%",
+                    padding: "9px 12px",
+                    borderRadius: "8px",
+                    border: `1px solid ${formData.weighbridgeSlipNo && !validateWeighbridgeSlip(formData.weighbridgeSlipNo, { required: false }).valid ? "#ef4444" : "#cbd5e1"}`,
+                    fontSize: "13.5px",
+                    backgroundColor: "#ffffff",
+                    boxSizing: "border-box"
+                  }}
                   value={formData.weighbridgeSlipNo}
-                  onChange={(e) => setFormData({ ...formData, weighbridgeSlipNo: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, weighbridgeSlipNo: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 15) })}
                   placeholder="e.g. WB-2026-10492"
                 />
+                {formData.weighbridgeSlipNo && !validateWeighbridgeSlip(formData.weighbridgeSlipNo, { required: false }).valid && (
+                  <span style={{ display: "block", marginTop: "4px", fontSize: "11.5px", color: "#dc2626", fontWeight: "500" }}>
+                    {validateWeighbridgeSlip(formData.weighbridgeSlipNo, { required: false }).message}
+                  </span>
+                )}
               </div>
 
               <div style={{ gridColumn: "1 / -1" }}>
@@ -254,11 +476,25 @@ const VehicleManagement = ({ onNavigate }) => {
                 </label>
                 <input
                   type="text"
-                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  maxLength={150}
+                  style={{
+                    width: "100%",
+                    padding: "9px 12px",
+                    borderRadius: "8px",
+                    border: `1px solid ${formData.purpose && (!/[A-Za-z]/.test(formData.purpose) || formData.purpose.trim().length < 3) ? "#ef4444" : "#cbd5e1"}`,
+                    fontSize: "13.5px",
+                    backgroundColor: "#ffffff",
+                    boxSizing: "border-box"
+                  }}
                   value={formData.purpose}
                   onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
                   placeholder="e.g. Biomass Pressmud Delivery / Gas Bottle Dispatch"
                 />
+                {formData.purpose && (!/[A-Za-z]/.test(formData.purpose) || formData.purpose.trim().length < 3) && (
+                  <span style={{ display: "block", marginTop: "4px", fontSize: "11.5px", color: "#dc2626", fontWeight: "500" }}>
+                    Purpose must be a valid description (at least 3 characters with letters).
+                  </span>
+                )}
               </div>
             </div>
 
@@ -291,7 +527,8 @@ const VehicleManagement = ({ onNavigate }) => {
             }}>
               <button
                 type="button"
-                onClick={() => setIsModalOpen(false)}
+                onClick={handleCloseForm}
+                disabled={isSaving}
                 style={{
                   padding: "10px 20px",
                   borderRadius: "8px",
@@ -299,7 +536,7 @@ const VehicleManagement = ({ onNavigate }) => {
                   backgroundColor: "#ffffff",
                   color: "#475569",
                   fontWeight: "600",
-                  cursor: "pointer",
+                  cursor: isSaving ? "not-allowed" : "pointer",
                   fontSize: "13.5px"
                 }}
               >
@@ -307,14 +544,15 @@ const VehicleManagement = ({ onNavigate }) => {
               </button>
               <button
                 type="submit"
+                disabled={isSaving}
                 style={{
                   padding: "10px 24px",
                   borderRadius: "8px",
                   border: "none",
-                  backgroundColor: "#7c3aed",
+                  backgroundColor: isSaving ? "#a78bfa" : "#7c3aed",
                   color: "#ffffff",
                   fontWeight: "600",
-                  cursor: "pointer",
+                  cursor: isSaving ? "not-allowed" : "pointer",
                   fontSize: "13.5px",
                   display: "inline-flex",
                   alignItems: "center",
@@ -323,7 +561,7 @@ const VehicleManagement = ({ onNavigate }) => {
                 }}
               >
                 <Save size={16} />
-                Authorize Vehicle Entry
+                {isSaving ? "Saving..." : "Authorize Vehicle Entry"}
               </button>
             </div>
           </form>
@@ -332,164 +570,163 @@ const VehicleManagement = ({ onNavigate }) => {
         <>
           {/* KPI Cards */}
           <div className="vm-kpi-grid">
-        <div className="vm-kpi-card">
-          <div className="vm-kpi-icon" style={{ backgroundColor: "#f3e8ff", color: "#7c3aed" }}>
-            <Car size={22} />
-          </div>
-          <div className="vm-kpi-info">
-            <h3>Vehicles Inside Plant</h3>
-            <span className="vm-kpi-value text-purple-700">{insideCount}</span>
-          </div>
-        </div>
+            <div className="vm-kpi-card">
+              <div className="vm-kpi-icon" style={{ backgroundColor: "#f3e8ff", color: "#7c3aed" }}>
+                <Car size={22} />
+              </div>
+              <div className="vm-kpi-info">
+                <h3>Vehicles Inside Plant</h3>
+                <span className="vm-kpi-value text-purple-700">{insideCount}</span>
+              </div>
+            </div>
 
-        <div className="vm-kpi-card">
-          <div className="vm-kpi-icon" style={{ backgroundColor: "#d1fae5", color: "#059669" }}>
-            <ShieldCheck size={22} />
-          </div>
-          <div className="vm-kpi-info">
-            <h3>Spark Arrestor Tested</h3>
-            <span className="vm-kpi-value text-emerald-600">
-              {vehicles.length > 0
-                ? `${Math.round((vehicles.filter((v) => v.sparkArrestorVerified).length / vehicles.length) * 100)}%`
-                : "--"}
-            </span>
-          </div>
-        </div>
+            <div className="vm-kpi-card">
+              <div className="vm-kpi-icon" style={{ backgroundColor: "#d1fae5", color: "#059669" }}>
+                <ShieldCheck size={22} />
+              </div>
+              <div className="vm-kpi-info">
+                <h3>Spark Arrestor Tested</h3>
+                <span className="vm-kpi-value text-emerald-600">
+                  {vehicles.length > 0
+                    ? `${Math.round((vehicles.filter((v) => v.sparkArrestorVerified).length / vehicles.length) * 100)}%`
+                    : "--"}
+                </span>
+              </div>
+            </div>
 
-        <div className="vm-kpi-card">
-          <div className="vm-kpi-icon" style={{ backgroundColor: "#e0e7ff", color: "#3730a3" }}>
-            <Truck size={22} />
+            <div className="vm-kpi-card">
+              <div className="vm-kpi-icon" style={{ backgroundColor: "#e0e7ff", color: "#3730a3" }}>
+                <Truck size={22} />
+              </div>
+              <div className="vm-kpi-info">
+                <h3>Total Vehicle Movements</h3>
+                <span className="vm-kpi-value">{vehicles.length}</span>
+              </div>
+            </div>
           </div>
-          <div className="vm-kpi-info">
-            <h3>Total Vehicle Movements</h3>
-            <span className="vm-kpi-value">{vehicles.length}</span>
-          </div>
-        </div>
-      </div>
 
-      {/* Search & Filter */}
-      <div className="vm-controls-card mb-4">
-        <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
-          <input
-            type="text"
-            placeholder="Search vehicle plate number, driver, or purpose..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="vm-input-text flex-1"
-            style={{ maxWidth: "380px" }}
-          />
-          <div className="d-flex gap-2">
-            {["All", "Inside", "Exited"].map((tab) => (
-              <button
-                key={tab}
-                onClick={() => setFilterType(tab)}
-                className={`vm-filter-pill ${filterType === tab ? "active" : ""}`}
-              >
-                {tab === "Inside" ? `Inside (${insideCount})` : tab}
-              </button>
-            ))}
+          {/* Search & Filter */}
+          <div className="vm-controls-card mb-4">
+            <div className="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <input
+                type="text"
+                placeholder="Search vehicle registration number, driver, or purpose..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="vm-input-text flex-1"
+                style={{ maxWidth: "380px" }}
+              />
+              <div className="d-flex gap-2">
+                {["All", "Inside", "Exited"].map((tab) => (
+                  <button
+                    key={tab}
+                    onClick={() => setFilterType(tab)}
+                    className={`vm-filter-pill ${filterType === tab ? "active" : ""}`}
+                  >
+                    {tab === "Inside" ? `Inside (${insideCount})` : tab}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
-      {/* Table */}
-      <div className="vm-table-card">
-        <div className="vm-table-responsive">
-          <table className="vm-data-table">
-            <thead>
-              <tr>
-                <th>Vehicle Plate No</th>
-                <th>Type & Category</th>
-                <th>Driver & Contact</th>
-                <th>Purpose & Cargo</th>
-                <th>Bay & Weighbridge</th>
-                <th>Spark Arrestor</th>
-                <th>Timings</th>
-                <th>Status</th>
-                <th style={{ textAlign: "right" }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan="9" className="text-center py-6 text-slate-500">
-                    <div className="d-flex flex-column align-items-center justify-content-center py-4">
-                      <Truck size={36} className="text-slate-300 mb-2" />
-                      <div className="font-semibold text-slate-700">No vehicles currently registered or inside plant</div>
-                      <p className="text-xs text-slate-400 mt-1 mb-0">Click "Register Vehicle Entry" above to log a vehicle.</p>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((v) => (
-                <tr key={v.id}>
-                  <td>
-                    <span className="font-mono font-bold text-slate-900 text-sm">{v.vehicleNo}</span>
-                  </td>
-                  <td>
-                    <span className="text-xs font-semibold text-slate-700">{v.type}</span>
-                  </td>
-                  <td>
-                    <div className="text-xs font-bold text-slate-800">{v.driverName}</div>
-                    <div className="text-xs text-slate-500 font-mono">{v.licenseNo}</div>
-                  </td>
-                  <td>
-                    <div className="text-xs font-medium text-slate-900">{v.purpose}</div>
-                    <div className="text-xs text-slate-500">{v.consignmentWeight}</div>
-                  </td>
-                  <td>
-                    <div className="text-xs font-semibold text-indigo-700">{v.parkingBay}</div>
-                    <div className="text-xs text-slate-400 font-mono">{v.weighbridgeSlipNo || "N/A"}</div>
-                  </td>
-                  <td>
-                    {v.sparkArrestorVerified ? (
-                      <span className="vm-status-badge badge-cleared">
-                        <CheckCircle2 size={11} /> Fitted & Passed
-                      </span>
-                    ) : (
-                      <span className="vm-status-badge badge-danger">
-                        <AlertTriangle size={11} /> Missing
-                      </span>
-                    )}
-                  </td>
-                  <td>
-                    <div className="text-xs font-mono">
-                      In: <span className="font-semibold text-slate-800">{v.gateInTime}</span>
-                    </div>
-                    {v.gateOutTime && (
-                      <div className="text-xs font-mono text-slate-500">
-                        Out: <span className="font-semibold text-emerald-700">{v.gateOutTime}</span>
-                      </div>
-                    )}
-                  </td>
-                  <td>
-                    <span
-                      className={`vm-status-badge ${
-                        v.status === "Inside Plant" ? "badge-active" : "badge-closed"
-                      }`}
-                    >
-                      {v.status}
-                    </span>
-                  </td>
-                  <td style={{ textAlign: "right" }}>
-                    <TableActionMenu
-                      actions={[
-                        {
-                          label: "Mark Gate Out",
-                          icon: LogOut,
-                          color: "#d97706",
-                          hidden: v.status !== "Inside Plant",
-                          onClick: () => handleMarkExit(v.id)
-                        }
-                      ]}
-                    />
-                  </td>
-                </tr>
-              )))}
-            </tbody>
-          </table>
-        </div>
-      </div>
+          {/* Table */}
+          <div className="vm-table-card">
+            <div className="vm-table-responsive">
+              <table className="vm-data-table">
+                <thead>
+                  <tr>
+                    <th>Vehicle Registration No</th>
+                    <th>Type & Category</th>
+                    <th>Driver & License</th>
+                    <th>Purpose & Cargo</th>
+                    <th>Bay & Weighbridge</th>
+                    <th>Spark Arrestor</th>
+                    <th>Timings</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: "right" }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan="9" className="text-center py-6 text-slate-500">
+                        <div className="d-flex flex-column align-items-center justify-content-center py-4">
+                          <Truck size={36} className="text-slate-300 mb-2" />
+                          <div className="font-semibold text-slate-700">No vehicles currently registered or inside plant</div>
+                          <p className="text-xs text-slate-400 mt-1 mb-0">Click "Register Vehicle Entry" above to log a vehicle.</p>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    filtered.map((v) => (
+                      <tr key={v.id}>
+                        <td>
+                          <span className="font-mono font-bold text-slate-900 text-sm">{v.vehicleNo}</span>
+                        </td>
+                        <td>
+                          <span className="text-xs font-semibold text-slate-700">{v.type}</span>
+                        </td>
+                        <td>
+                          <div className="text-xs font-bold text-slate-800">{v.driverName}</div>
+                          <div className="text-xs text-slate-500 font-mono">{v.licenseNo}</div>
+                        </td>
+                        <td>
+                          <div className="text-xs font-medium text-slate-900">{v.purpose}</div>
+                          <div className="text-xs text-slate-500">{v.consignmentWeight}</div>
+                        </td>
+                        <td>
+                          <div className="text-xs font-semibold text-indigo-700">{v.parkingBay}</div>
+                          <div className="text-xs text-slate-400 font-mono">{v.weighbridgeSlipNo || "N/A"}</div>
+                        </td>
+                        <td>
+                          {v.sparkArrestorVerified ? (
+                            <span className="vm-status-badge badge-cleared">
+                              <CheckCircle2 size={11} /> Fitted & Passed
+                            </span>
+                          ) : (
+                            <span className="vm-status-badge badge-danger">
+                              <AlertTriangle size={11} /> Missing
+                            </span>
+                          )}
+                        </td>
+                        <td>
+                          <div className="text-xs font-mono">
+                            In: <span className="font-semibold text-slate-800">{v.gateInTime}</span>
+                          </div>
+                          {v.gateOutTime && (
+                            <div className="text-xs font-mono text-slate-500">
+                              Out: <span className="font-semibold text-emerald-700">{v.gateOutTime}</span>
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <span
+                            className={`vm-status-badge ${isVehicleInside(v.status) ? "badge-active" : "badge-closed"
+                              }`}
+                          >
+                            {v.status === "Inside" ? "Inside Plant" : v.status}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: "right" }}>
+                          <TableActionMenu
+                            actions={[
+                              {
+                                label: "Mark Gate Out",
+                                icon: LogOut,
+                                color: "#d97706",
+                                hidden: !isVehicleInside(v.status),
+                                onClick: () => handleMarkExit(v)
+                              }
+                            ]}
+                          />
+                        </td>
+                      </tr>
+                    )))}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </>
       )}
     </div>

@@ -63,13 +63,13 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
   // Form State
   const [formData, setFormData] = useState({
     code: "",
-    discipline: "CIV",
-    item: "CON",
-    specification: "001",
+    discipline: "",
+    item: "",
+    specification: "",
     name: "",
-    category: "Concrete Grades",
+    category: "",
     gradeSpec: "",
-    uom: "MT",
+    uom: "",
     bomRequiredQty: 0,
     procuredQty: 0,
     currentStock: 0,
@@ -170,7 +170,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
       name: "",
       category: "",
       gradeSpec: "",
-      uom: "Cu.m",
+      uom: "",
       bomRequiredQty: "",
       procuredQty: "",
       currentStock: "",
@@ -210,7 +210,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
   const handleOpenUsageModal = (item) => {
     setSelectedMaterial(item);
     setUsageQty("");
-    setUsageStructure(item.allocatedStructure || "CSTR Digester 1 Foundation");
+    setUsageStructure(item.allocatedStructure || "");
     setIsUsageModalOpen(true);
   };
 
@@ -600,10 +600,12 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                     Unit of Measurement (UOM) *
                   </label>
                   <select
+                    required
                     value={formData.uom}
                     onChange={(e) => setFormData({ ...formData, uom: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select UOM --</option>
                     <option value="MT">MT (Metric Ton)</option>
                     <option value="Cu.m">Cu.m (Cubic Meter)</option>
                     <option value="Bags (50Kg)">Bags (50Kg)</option>
@@ -792,219 +794,218 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
       ) : (
         <>
           {/* KPI Stats Grid */}
-      <div className="inv-kpi-grid">
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
-            <Layers size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Total BOM Civil Items</h3>
-            <div className="inv-kpi-value">{materials.length} Materials</div>
-            <p className="inv-kpi-subtext">Across Concrete, Steel & Rebars</p>
-          </div>
-        </div>
-
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
-            <Building2 size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Procured Capital Value</h3>
-            <div className="inv-kpi-value">₹{(totalBOMValue / 100000).toFixed(2)} Lakhs</div>
-            <p className="inv-kpi-subtext">Cumulative Civil Procurement</p>
-          </div>
-        </div>
-
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#fef3c7", color: "#d97706" }}>
-            <ArrowUpDown size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Yard Stock Available</h3>
-            <div className="inv-kpi-value">₹{(totalStockValue / 100000).toFixed(2)} Lakhs</div>
-            <p className="inv-kpi-subtext">Unallocated Material on Site</p>
-          </div>
-        </div>
-
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: criticalCount > 0 ? "#fee2e2" : "#f1f5f9", color: criticalCount > 0 ? "#dc2626" : "#64748b" }}>
-            <AlertTriangle size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Critical / Low Alerts</h3>
-            <div className="inv-kpi-value" style={{ color: criticalCount > 0 ? "#dc2626" : "#0f172a" }}>
-              {criticalCount + reorderCount} Items
+          <div className="inv-kpi-grid">
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
+                <Layers size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Total BOM Civil Items</h3>
+                <div className="inv-kpi-value">{materials.length} Materials</div>
+                <p className="inv-kpi-subtext">Across Concrete, Steel & Rebars</p>
+              </div>
             </div>
-            <p className="inv-kpi-subtext">{criticalCount} Critical Shortage, {reorderCount} Reorder</p>
+
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
+                <Building2 size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Procured Capital Value</h3>
+                <div className="inv-kpi-value">₹{(totalBOMValue / 100000).toFixed(2)} Lakhs</div>
+                <p className="inv-kpi-subtext">Cumulative Civil Procurement</p>
+              </div>
+            </div>
+
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#fef3c7", color: "#d97706" }}>
+                <ArrowUpDown size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Yard Stock Available</h3>
+                <div className="inv-kpi-value">₹{(totalStockValue / 100000).toFixed(2)} Lakhs</div>
+                <p className="inv-kpi-subtext">Unallocated Material on Site</p>
+              </div>
+            </div>
+
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: criticalCount > 0 ? "#fee2e2" : "#f1f5f9", color: criticalCount > 0 ? "#dc2626" : "#64748b" }}>
+                <AlertTriangle size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Critical / Low Alerts</h3>
+                <div className="inv-kpi-value" style={{ color: criticalCount > 0 ? "#dc2626" : "#0f172a" }}>
+                  {criticalCount + reorderCount} Items
+                </div>
+                <p className="inv-kpi-subtext">{criticalCount} Critical Shortage, {reorderCount} Reorder</p>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
-      {/* Filter and Search Bar */}
-      <div className="inv-controls-card">
-        <div className="inv-controls-row">
-          <div className="inv-search-box">
-            <Search size={18} className="inv-search-icon" />
-            <input
-              type="text"
-              className="inv-search-input"
-              placeholder="Search by Code, Material Name, Spec (IS 456, Fe 500D), Structure or Supplier..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+          {/* Filter and Search Bar */}
+          <div className="inv-controls-card">
+            <div className="inv-controls-row">
+              <div className="inv-search-box">
+                <Search size={18} className="inv-search-icon" />
+                <input
+                  type="text"
+                  className="inv-search-input"
+                  placeholder="Search by Code, Material Name, Spec (IS 456, Fe 500D), Structure or Supplier..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+
+              <div className="inv-filter-group">
+                <select
+                  className="inv-select"
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                >
+                  <option value="All">All Categories</option>
+                  <option value="Concrete Grades">🧱 Concrete Grades (M25 to M50)</option>
+                  <option value="TMT Rebars">🔩 TMT Rebars (Fe 500D / 550D)</option>
+                  <option value="Structural Steel">🏗️ Structural Steel (Beams / Channels / Columns)</option>
+                  <option value="Cement & Aggregates">🧪 Cement & Aggregates</option>
+                </select>
+
+                <select
+                  className="inv-select"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <option value="All">All Stock Statuses</option>
+                  <option value="Adequate">Adequate Stock</option>
+                  <option value="Reorder Needed">Reorder Needed</option>
+                  <option value="Critical Shortage">Critical Shortage</option>
+                </select>
+              </div>
+            </div>
           </div>
 
-          <div className="inv-filter-group">
-            <select
-              className="inv-select"
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-            >
-              <option value="All">All Categories</option>
-              <option value="Concrete Grades">🧱 Concrete Grades (M25 to M50)</option>
-              <option value="TMT Rebars">🔩 TMT Rebars (Fe 500D / 550D)</option>
-              <option value="Structural Steel">🏗️ Structural Steel (Beams / Channels / Columns)</option>
-              <option value="Cement & Aggregates">🧪 Cement & Aggregates</option>
-            </select>
-
-            <select
-              className="inv-select"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="All">All Stock Statuses</option>
-              <option value="Adequate">Adequate Stock</option>
-              <option value="Reorder Needed">Reorder Needed</option>
-              <option value="Critical Shortage">Critical Shortage</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Main BOM Ledger Table */}
-      <div className="inv-table-card">
-        <div className="inv-table-wrapper">
-          <table className="inv-table">
-            <thead>
-              <tr>
-                <th>Code & Material Description</th>
-                <th>Category</th>
-                <th>Specification / Grade</th>
-                <th>BOM Required</th>
-                <th>Procured / Received</th>
-                <th>Available Yard Stock</th>
-                <th>Allocated Structure</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredMaterials.length === 0 ? (
-                <tr>
-                  <td colSpan="9" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
-                    No civil construction materials match your filter criteria.
-                  </td>
-                </tr>
-              ) : (
-                filteredMaterials.map((mat) => {
-                  const percentUsed = mat.bomRequiredQty > 0 ? Math.min(100, Math.round((mat.allocatedQty / mat.bomRequiredQty) * 100)) : 0;
-                  return (
-                    <tr key={mat.id}>
-                      <td>
-                        <div style={{ fontWeight: "700", color: "#0f172a" }}>{mat.name}</div>
-                        <div style={{ fontSize: "12px", color: "#64748b", fontFamily: "monospace" }}>{mat.code}</div>
-                      </td>
-                      <td>
-                        <span className="inv-badge-category inv-badge-seeds" style={{ backgroundColor: "#eff6ff", color: "#1d4ed8" }}>
-                          {mat.category}
-                        </span>
-                      </td>
-                      <td>
-                        <span style={{ fontSize: "13px", fontWeight: "600", color: "#334155" }}>
-                          {mat.gradeSpec}
-                        </span>
-                      </td>
-                      <td>
-                        <span style={{ fontWeight: "700" }}>{(Number(mat.bomRequiredQty) || 0).toLocaleString()}</span> {mat.uom}
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: "600", color: "#0f172a" }}>
-                          {(Number(mat.procuredQty) || 0).toLocaleString()} {mat.uom}
-                        </div>
-                        <div style={{ fontSize: "11px", color: "#64748b" }}>
-                          ₹{((Number(mat.procuredQty) || 0) * (Number(mat.unitCost) || 0)).toLocaleString("en-IN")}
-                        </div>
-                      </td>
-                      <td>
-                        <div style={{
-                          fontWeight: "800",
-                          color: (Number(mat.currentStock) || 0) <= 0 ? "#dc2626" : (Number(mat.currentStock) || 0) < ((Number(mat.bomRequiredQty) || 0) * 0.15) ? "#d97706" : "#059669"
-                        }}>
-                          {(Number(mat.currentStock) || 0).toLocaleString()} {mat.uom}
-                        </div>
-                        <div style={{ fontSize: "11px", color: "#64748b" }}>
-                          {mat.yardLocation}
-                        </div>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: "600", color: "#1e293b", fontSize: "13px" }}>
-                          {mat.allocatedStructure}
-                        </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "4px" }}>
-                          <div style={{ flex: 1, backgroundColor: "#e2e8f0", height: "5px", borderRadius: "3px", overflow: "hidden", minWidth: "60px" }}>
-                            <div style={{ width: `${percentUsed}%`, backgroundColor: percentUsed >= 90 ? "#059669" : "#2563eb", height: "100%" }} />
-                          </div>
-                          <span style={{ fontSize: "11px", color: "#64748b", fontWeight: "600" }}>{percentUsed}%</span>
-                        </div>
-                      </td>
-                      <td>
-                        <span className={`inv-status-pill ${
-                          mat.status === "Adequate" ? "inv-status-in" :
-                          mat.status === "Reorder Needed" ? "inv-status-low" : "inv-status-out"
-                        }`}>
-                          {mat.status}
-                        </span>
-                      </td>
-                      <td style={{ textAlign: "center" }}>
-                        <TableActionMenu
-                          actions={[
-                            {
-                              label: "Record Usage (+/-)",
-                              icon: ArrowUpDown,
-                              color: "#2563eb",
-                              hidden: !screenPerm.canEdit,
-                              onClick: () => handleOpenUsageModal(mat)
-                            },
-                            {
-                              label: "View Specification",
-                              icon: Eye,
-                              onClick: () => handleOpenDetailModal(mat)
-                            },
-                            {
-                              label: "Edit Material",
-                              icon: Edit2,
-                              hidden: !screenPerm.canEdit,
-                              onClick: () => handleOpenEditModal(mat)
-                            },
-                            {
-                              label: "Delete Material",
-                              icon: Trash2,
-                              danger: true,
-                              hidden: !screenPerm.canDelete,
-                              onClick: () => handleDelete(mat.id)
-                            }
-                          ]}
-                        />
+          {/* Main BOM Ledger Table */}
+          <div className="inv-table-card">
+            <div className="inv-table-wrapper">
+              <table className="inv-table">
+                <thead>
+                  <tr>
+                    <th>Code & Material Description</th>
+                    <th>Category</th>
+                    <th>Specification / Grade</th>
+                    <th>BOM Required</th>
+                    <th>Procured / Received</th>
+                    <th>Available Yard Stock</th>
+                    <th>Allocated Structure</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredMaterials.length === 0 ? (
+                    <tr>
+                      <td colSpan="9" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
+                        No civil construction materials match your filter criteria.
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      </>
+                  ) : (
+                    filteredMaterials.map((mat) => {
+                      const percentUsed = mat.bomRequiredQty > 0 ? Math.min(100, Math.round((mat.allocatedQty / mat.bomRequiredQty) * 100)) : 0;
+                      return (
+                        <tr key={mat.id}>
+                          <td>
+                            <div style={{ fontWeight: "700", color: "#0f172a" }}>{mat.name}</div>
+                            <div style={{ fontSize: "12px", color: "#64748b", fontFamily: "monospace" }}>{mat.code}</div>
+                          </td>
+                          <td>
+                            <span className="inv-badge-category inv-badge-seeds" style={{ backgroundColor: "#eff6ff", color: "#1d4ed8" }}>
+                              {mat.category}
+                            </span>
+                          </td>
+                          <td>
+                            <span style={{ fontSize: "13px", fontWeight: "600", color: "#334155" }}>
+                              {mat.gradeSpec}
+                            </span>
+                          </td>
+                          <td>
+                            <span style={{ fontWeight: "700" }}>{(Number(mat.bomRequiredQty) || 0).toLocaleString()}</span> {mat.uom}
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: "600", color: "#0f172a" }}>
+                              {(Number(mat.procuredQty) || 0).toLocaleString()} {mat.uom}
+                            </div>
+                            <div style={{ fontSize: "11px", color: "#64748b" }}>
+                              ₹{((Number(mat.procuredQty) || 0) * (Number(mat.unitCost) || 0)).toLocaleString("en-IN")}
+                            </div>
+                          </td>
+                          <td>
+                            <div style={{
+                              fontWeight: "800",
+                              color: (Number(mat.currentStock) || 0) <= 0 ? "#dc2626" : (Number(mat.currentStock) || 0) < ((Number(mat.bomRequiredQty) || 0) * 0.15) ? "#d97706" : "#059669"
+                            }}>
+                              {(Number(mat.currentStock) || 0).toLocaleString()} {mat.uom}
+                            </div>
+                            <div style={{ fontSize: "11px", color: "#64748b" }}>
+                              {mat.yardLocation}
+                            </div>
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: "600", color: "#1e293b", fontSize: "13px" }}>
+                              {mat.allocatedStructure}
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "4px" }}>
+                              <div style={{ flex: 1, backgroundColor: "#e2e8f0", height: "5px", borderRadius: "3px", overflow: "hidden", minWidth: "60px" }}>
+                                <div style={{ width: `${percentUsed}%`, backgroundColor: percentUsed >= 90 ? "#059669" : "#2563eb", height: "100%" }} />
+                              </div>
+                              <span style={{ fontSize: "11px", color: "#64748b", fontWeight: "600" }}>{percentUsed}%</span>
+                            </div>
+                          </td>
+                          <td>
+                            <span className={`inv-status-pill ${mat.status === "Adequate" ? "inv-status-in" :
+                              mat.status === "Reorder Needed" ? "inv-status-low" : "inv-status-out"
+                              }`}>
+                              {mat.status}
+                            </span>
+                          </td>
+                          <td style={{ textAlign: "center" }}>
+                            <TableActionMenu
+                              actions={[
+                                {
+                                  label: "Record Usage (+/-)",
+                                  icon: ArrowUpDown,
+                                  color: "#2563eb",
+                                  hidden: !screenPerm.canEdit,
+                                  onClick: () => handleOpenUsageModal(mat)
+                                },
+                                {
+                                  label: "View Specification",
+                                  icon: Eye,
+                                  onClick: () => handleOpenDetailModal(mat)
+                                },
+                                {
+                                  label: "Edit Material",
+                                  icon: Edit2,
+                                  hidden: !screenPerm.canEdit,
+                                  onClick: () => handleOpenEditModal(mat)
+                                },
+                                {
+                                  label: "Delete Material",
+                                  icon: Trash2,
+                                  danger: true,
+                                  hidden: !screenPerm.canDelete,
+                                  onClick: () => handleDelete(mat.id)
+                                }
+                              ]}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
 
       {/* Record Usage / Allocation Modal */}
@@ -1041,12 +1042,14 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                 </div>
 
                 <div className="inv-form-group">
-                  <label>Plant Structure / Pour Zone</label>
+                  <label>Plant Structure / Pour Zone *</label>
                   <select
                     className="inv-select"
+                    required
                     value={usageStructure}
                     onChange={(e) => setUsageStructure(e.target.value)}
                   >
+                    <option value="">-- Select Plant Structure / Pour Zone --</option>
                     <option value="CSTR Digester 1 Raft Foundation">CSTR Digester 1 Raft Foundation</option>
                     <option value="CSTR Digester 2 Cylindrical Shell">CSTR Digester 2 Cylindrical Shell</option>
                     <option value="High-Pressure Gas Compressor Plinth">High-Pressure Gas Compressor Plinth</option>

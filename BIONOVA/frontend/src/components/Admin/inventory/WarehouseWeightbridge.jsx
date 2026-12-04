@@ -27,6 +27,7 @@ import {
 import { getWeighbridgeSlips, saveWeighbridgeSlip, deleteWeighbridgeSlip } from "./inventoryApi";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { validateIndianMobile } from "../../../utils/validation";
 
 const STORAGE_KEY = "bionova_weightbridge_portal_v1";
 
@@ -72,7 +73,7 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
     driverPhone: "",
     supplier: "",
     materialName: "",
-    warehouseZone: "Zone 1 - Raw Biomass Silo Yard",
+    warehouseZone: "",
     grossWeightKg: "",
     moisturePercent: "",
     weighbridgeOperator: "",
@@ -140,7 +141,7 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
       driverPhone: "",
       supplier: "",
       materialName: "",
-      warehouseZone: "Zone 1 - Raw Biomass Silo Yard",
+      warehouseZone: "",
       grossWeightKg: "",
       moisturePercent: "",
       weighbridgeOperator: "",
@@ -151,6 +152,11 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
 
   const handleSaveInward = (e) => {
     e.preventDefault();
+    const phoneCheck = validateIndianMobile(formData.driverPhone, { required: true });
+    if (!phoneCheck.valid) {
+      alert(phoneCheck.message);
+      return;
+    }
     const newSlip = {
       id: Date.now(),
       slipNo: `WB-2026-${String(Date.now()).slice(-4)}`,
@@ -384,12 +390,30 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
                   Driver Phone Number *
                 </label>
                 <input
-                  type="text"
-                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  pattern="[6-9][0-9]{9}"
+                  placeholder="e.g. 9876543210"
+                  title="Phone number must be 10 digits starting with 6, 7, 8, or 9"
+                  style={{
+                    width: "100%",
+                    padding: "9px 12px",
+                    borderRadius: "8px",
+                    border: `1px solid ${formData.driverPhone && !validateIndianMobile(formData.driverPhone, { required: true }).valid ? "#ef4444" : "#cbd5e1"}`,
+                    fontSize: "13.5px",
+                    backgroundColor: "#ffffff",
+                    boxSizing: "border-box"
+                  }}
                   value={formData.driverPhone}
-                  onChange={(e) => setFormData({ ...formData, driverPhone: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, driverPhone: e.target.value.replace(/\D/g, "").slice(0, 10) })}
                   required
                 />
+                {formData.driverPhone && !validateIndianMobile(formData.driverPhone, { required: true }).valid && (
+                  <span style={{ display: "block", marginTop: "4px", fontSize: "11.5px", color: "#dc2626", fontWeight: "500" }}>
+                    {validateIndianMobile(formData.driverPhone, { required: true }).message}
+                  </span>
+                )}
               </div>
 
               <div style={{ gridColumn: "1 / -1" }}>
@@ -408,13 +432,15 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
 
               <div>
                 <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                  Material Feedstock Type
+                  Material Feedstock Type *
                 </label>
                 <select
+                  required
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.materialName}
                   onChange={(e) => setFormData({ ...formData, materialName: e.target.value })}
                 >
+                  <option value="">-- Select Material Feedstock Type --</option>
                   <option value="Napier Grass Stems (Fresh Harvest Feedstock)">Napier Grass Stems (Fresh Harvest)</option>
                   <option value="Press Mud / Organic Filter Cake">Press Mud / Filter Cake</option>
                   <option value="Raw Cattle Dung Inoculum Slurry">Raw Cattle Dung Inoculum Slurry</option>
@@ -425,13 +451,15 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
 
               <div>
                 <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                  Unloading Destination Zone
+                  Unloading Destination Zone *
                 </label>
                 <select
+                  required
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.warehouseZone}
                   onChange={(e) => setFormData({ ...formData, warehouseZone: e.target.value })}
                 >
+                  <option value="">-- Select Unloading Destination Zone --</option>
                   <option value="Zone 1 - Raw Biomass Silo Yard">Zone 1 - Raw Biomass Silo Yard</option>
                   <option value="Pre-treatment Bunker Pit A">Pre-treatment Bunker Pit A</option>
                   <option value="Covered Straw Storage Shed 2">Covered Straw Storage Shed 2</option>
@@ -534,307 +562,306 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
         <>
           {/* KPI Stats Grid */}
           <div className="inv-kpi-grid">
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
-            <Scale size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Net Biomass Today</h3>
-            <div className="inv-kpi-value">{totalBiomassMT.toFixed(2)} MT</div>
-            <p className="inv-kpi-subtext">Received & Passed QA</p>
-          </div>
-        </div>
-
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
-            <Truck size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Trucks Processed</h3>
-            <div className="inv-kpi-value">{totalTrucksToday} Vehicles</div>
-            <p className="inv-kpi-subtext">Across 2 Gate Scales</p>
-          </div>
-        </div>
-
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: activeOnScale > 0 ? "#fef3c7" : "#f1f5f9", color: activeOnScale > 0 ? "#d97706" : "#64748b" }}>
-            <Clock size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Pending Tare Weigh-Out</h3>
-            <div className="inv-kpi-value" style={{ color: activeOnScale > 0 ? "#d97706" : "#0f172a" }}>
-              {activeOnScale} Trucks
-            </div>
-            <p className="inv-kpi-subtext">Currently Unloading in Bays</p>
-          </div>
-        </div>
-
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: rejectedCount > 0 ? "#fee2e2" : "#f1f5f9", color: rejectedCount > 0 ? "#dc2626" : "#64748b" }}>
-            <AlertTriangle size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Quality Rejections</h3>
-            <div className="inv-kpi-value" style={{ color: rejectedCount > 0 ? "#dc2626" : "#0f172a" }}>
-              {rejectedCount} Consignments
-            </div>
-            <p className="inv-kpi-subtext">Contaminated Biomass Rejected</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Two Column Layout: Barcode/RFID Scanner Terminal + Warehouse Storage Zones */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: "20px", marginBottom: "24px" }}>
-        {/* Barcode & RFID Scanner Simulator Card */}
-        <div style={{ backgroundColor: "#ffffff", borderRadius: "12px", padding: "20px", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "12px" }}>
-            <Barcode size={22} color="#1677ff" />
-            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700" }}>Barcode & RFID Scanner Terminal</h3>
-          </div>
-          <p style={{ fontSize: "13px", color: "#64748b", margin: "0 0 14px 0" }}>
-            Simulate or scan handheld RFID pallet tags or material barcodes for instant warehouse location verification and stock updates.
-          </p>
-
-          <div style={{ display: "flex", gap: "8px", marginBottom: "12px" }}>
-            <input
-              type="text"
-              className="inv-input"
-              placeholder="Scan or enter barcode / RFID tag..."
-              value={scannedCode}
-              onChange={(e) => setScannedCode(e.target.value)}
-              onKeyDown={(e) => { if (e.key === "Enter") handleScanTrigger(); }}
-            />
-            <button className="inv-btn-primary" style={{ padding: "8px 16px" }} onClick={() => handleScanTrigger()}>
-              Scan
-            </button>
-          </div>
-
-          {SAMPLE_SCAN_TAGS.length > 0 && (
-            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "14px" }}>
-              <span style={{ fontSize: "11px", color: "#64748b", fontWeight: "600", alignSelf: "center" }}>Quick Test Tags:</span>
-              {SAMPLE_SCAN_TAGS.map(t => (
-                <button
-                  key={t.code}
-                  type="button"
-                  className="inv-btn-secondary"
-                  style={{ padding: "3px 8px", fontSize: "11px" }}
-                  onClick={() => { setScannedCode(t.code); handleScanTrigger(t.code); }}
-                >
-                  {t.code}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {scanResult && (
-            <div style={{ backgroundColor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "8px", padding: "12px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
-                <div>
-                  <div style={{ fontWeight: "700", color: "#166534", fontSize: "14px" }}>{scanResult.name}</div>
-                  <div style={{ fontSize: "12px", color: "#15803d", marginTop: "2px" }}>
-                    Warehouse Location: <strong>{scanResult.zone}</strong>
-                  </div>
-                  <div style={{ fontSize: "12px", color: "#15803d" }}>
-                    Verified Stock: <strong>{scanResult.stock}</strong> ({scanResult.status})
-                  </div>
-                </div>
-                <QrCode size={32} color="#15803d" />
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
+                <Scale size={22} />
               </div>
-              <div style={{ display: "flex", gap: "8px", marginTop: "10px" }}>
-                <button
-                  type="button"
-                  className="inv-btn-primary"
-                  style={{ padding: "4px 10px", fontSize: "11px", backgroundColor: "#059669" }}
-                  onClick={() => alert(`Material ${scanResult.name} checked in successfully!`)}
-                >
-                  Quick Check-In (+)
-                </button>
-                <button
-                  type="button"
-                  className="inv-btn-secondary"
-                  style={{ padding: "4px 10px", fontSize: "11px" }}
-                  onClick={() => alert(`Material ${scanResult.name} checked out for production!`)}
-                >
-                  Quick Check-Out (-)
-                </button>
+              <div className="inv-kpi-info">
+                <h3>Net Biomass Today</h3>
+                <div className="inv-kpi-value">{totalBiomassMT.toFixed(2)} MT</div>
+                <p className="inv-kpi-subtext">Received & Passed QA</p>
               </div>
             </div>
-          )}
-        </div>
 
-        {/* Warehouse Storage Zones Capacity Card */}
-        <div style={{ backgroundColor: "#ffffff", borderRadius: "12px", padding: "20px", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "12px" }}>
-            <Building size={22} color="#1677ff" />
-            <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700" }}>Warehouse Storage Zones & Silo Capacities</h3>
-          </div>
-          <p style={{ fontSize: "13px", color: "#64748b", margin: "0 0 14px 0" }}>
-            Live volumetric utilization across plant feedstock yards, chemical storage bays, and pressurized cylinder banks.
-          </p>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-            {WAREHOUSE_ZONES.map((zone, idx) => (
-              <div key={idx} style={{ backgroundColor: "#f8fafc", padding: "10px 14px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}>
-                  <span>{zone.name}</span>
-                  <span style={{ color: zone.occupancyPct >= 80 ? "#dc2626" : zone.color }}>
-                    {zone.currentStockMT.toLocaleString()} / {zone.capacityMT.toLocaleString()} {zone.name.includes("Cascade") ? "Cascades" : zone.name.includes("P&ID") ? "Bins" : "MT"} ({zone.occupancyPct}%)
-                  </span>
-                </div>
-                <div style={{ backgroundColor: "#e2e8f0", height: "6px", borderRadius: "3px", overflow: "hidden" }}>
-                  <div style={{ width: `${zone.occupancyPct}%`, backgroundColor: zone.occupancyPct >= 80 ? "#dc2626" : zone.color, height: "100%" }} />
-                </div>
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
+                <Truck size={22} />
               </div>
-            ))}
-          </div>
-        </div>
-      </div>
+              <div className="inv-kpi-info">
+                <h3>Trucks Processed</h3>
+                <div className="inv-kpi-value">{totalTrucksToday} Vehicles</div>
+                <p className="inv-kpi-subtext">Across 2 Gate Scales</p>
+              </div>
+            </div>
 
-      {/* Filter and Search Bar for Weightbridge Ledger */}
-      <div className="inv-controls-card">
-        <div className="inv-controls-row">
-          <div className="inv-search-box">
-            <Search size={18} className="inv-search-icon" />
-            <input
-              type="text"
-              className="inv-search-input"
-              placeholder="Search by slip number, vehicle plate, driver, supplier, or material..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: activeOnScale > 0 ? "#fef3c7" : "#f1f5f9", color: activeOnScale > 0 ? "#d97706" : "#64748b" }}>
+                <Clock size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Pending Tare Weigh-Out</h3>
+                <div className="inv-kpi-value" style={{ color: activeOnScale > 0 ? "#d97706" : "#0f172a" }}>
+                  {activeOnScale} Trucks
+                </div>
+                <p className="inv-kpi-subtext">Currently Unloading in Bays</p>
+              </div>
+            </div>
+
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: rejectedCount > 0 ? "#fee2e2" : "#f1f5f9", color: rejectedCount > 0 ? "#dc2626" : "#64748b" }}>
+                <AlertTriangle size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Quality Rejections</h3>
+                <div className="inv-kpi-value" style={{ color: rejectedCount > 0 ? "#dc2626" : "#0f172a" }}>
+                  {rejectedCount} Consignments
+                </div>
+                <p className="inv-kpi-subtext">Contaminated Biomass Rejected</p>
+              </div>
+            </div>
           </div>
 
-          <div className="inv-filter-group">
-            <select
-              className="inv-select"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-            >
-              <option value="All">All Weighbridge Statuses</option>
-              <option value="Completed">Completed (Tare & Gross Verified)</option>
-              <option value="Weighed-In (Gross Pending Tare)">Weighed-In (Pending Unloading)</option>
-              <option value="Quality Rejected">Quality Rejected at Gate</option>
-            </select>
-          </div>
-        </div>
-      </div>
+          {/* Two Column Layout: Barcode/RFID Scanner Terminal + Warehouse Storage Zones */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px, 1fr))", gap: "20px", marginBottom: "24px" }}>
+            {/* Barcode & RFID Scanner Simulator Card */}
+            <div style={{ backgroundColor: "#ffffff", borderRadius: "12px", padding: "20px", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "12px" }}>
+                <Barcode size={22} color="#1677ff" />
+                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700" }}>Barcode & RFID Scanner Terminal</h3>
+              </div>
+              <p style={{ fontSize: "13px", color: "#64748b", margin: "0 0 14px 0" }}>
+                Simulate or scan handheld RFID pallet tags or material barcodes for instant warehouse location verification and stock updates.
+              </p>
 
-      {/* Main Weightbridge Log Table */}
-      <div className="inv-table-card">
-        <div className="inv-table-wrapper">
-          <table className="inv-table">
-            <thead>
-              <tr>
-                <th>Slip No & Vehicle Plate</th>
-                <th>Supplier & Farm Source</th>
-                <th>Material Feedstock</th>
-                <th>Gross Weight (Kg)</th>
-                <th>Tare Weight (Kg)</th>
-                <th>Net Biomass (Kg / MT)</th>
-                <th>Moisture %</th>
-                <th>Status</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredSlips.length === 0 ? (
-                <tr>
-                  <td colSpan="9" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
-                    No truck weighbridge records match your search criteria.
-                  </td>
-                </tr>
-              ) : (
-                filteredSlips.map((item) => (
-                  <tr key={item.id}>
-                    <td>
-                      <div style={{ fontWeight: "700", color: "#0f172a" }}>{item.slipNo}</div>
-                      <div style={{ fontSize: "12px", color: "#2563eb", fontWeight: "700", fontFamily: "monospace" }}>{item.vehicleNo}</div>
-                    </td>
-                    <td>
-                      <div style={{ fontWeight: "600", fontSize: "13px", color: "#1e293b" }}>{item.supplier}</div>
-                      <div style={{ fontSize: "11px", color: "#64748b" }}>Driver: {item.driverName} ({item.driverPhone})</div>
-                    </td>
-                    <td>
-                      <span style={{ fontSize: "13px", fontWeight: "600", color: "#334155" }}>
-                        {item.materialName}
-                      </span>
-                    </td>
-                    <td>
-                      <span style={{ fontWeight: "700" }}>{item.grossWeightKg.toLocaleString()} Kg</span>
-                      <div style={{ fontSize: "11px", color: "#64748b" }}>In: {item.inTime}</div>
-                    </td>
-                    <td>
-                      {item.tareWeightKg > 0 ? (
-                        <div>
-                          <span style={{ fontWeight: "600" }}>{item.tareWeightKg.toLocaleString()} Kg</span>
-                          <div style={{ fontSize: "11px", color: "#64748b" }}>Out: {item.outTime}</div>
-                        </div>
-                      ) : (
-                        <span style={{ color: "#d97706", fontWeight: "600", fontSize: "12px" }}>Pending Weigh-Out</span>
-                      )}
-                    </td>
-                    <td>
-                      {item.netWeightKg > 0 ? (
-                        <div>
-                          <div style={{ fontWeight: "800", color: "#059669", fontSize: "14px" }}>
-                            {item.netWeightKg.toLocaleString()} Kg
-                          </div>
-                          <div style={{ fontSize: "11px", color: "#64748b" }}>
-                            ({(item.netWeightKg / 1000).toFixed(2)} MT)
-                          </div>
-                        </div>
-                      ) : (
-                        <span style={{ color: "#94a3b8" }}>—</span>
-                      )}
-                    </td>
-                    <td>
-                      <span style={{ fontWeight: "600" }}>{item.moisturePercent}%</span>
-                      {item.netDryWeightKg > 0 && (
-                        <div style={{ fontSize: "11px", color: "#64748b" }}>
-                          Dry: {item.netDryWeightKg.toLocaleString()} Kg
-                        </div>
-                      )}
-                    </td>
-                    <td>
-                      <span className={`inv-status-pill ${
-                        item.status === "Completed" ? "inv-status-in" :
-                        item.status.includes("Pending") ? "inv-status-low" : "inv-status-out"
-                      }`}>
-                        {item.status}
-                      </span>
-                    </td>
-                    <td style={{ textAlign: "center" }}>
-                      <TableActionMenu
-                        actions={[
-                          {
-                            label: "Record Tare Weight",
-                            icon: Scale,
-                            color: "#d97706",
-                            hidden: !item.status.includes("Pending") || !screenPerm.canEdit,
-                            onClick: () => handleOpenTare(item)
-                          },
-                          {
-                            label: "View / Print Slip",
-                            icon: Printer,
-                            onClick: () => handleOpenSlipModal(item)
-                          },
-                          {
-                            label: "Delete Slip",
-                            icon: Trash2,
-                            danger: true,
-                            hidden: !screenPerm.canDelete,
-                            onClick: () => handleDelete(item.id)
-                          }
-                        ]}
-                      />
-                    </td>
-                  </tr>
-                ))
+              <div style={{ display: "flex", gap: "8px", marginBottom: "12px" }}>
+                <input
+                  type="text"
+                  className="inv-input"
+                  placeholder="Scan or enter barcode / RFID tag..."
+                  value={scannedCode}
+                  onChange={(e) => setScannedCode(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleScanTrigger(); }}
+                />
+                <button className="inv-btn-primary" style={{ padding: "8px 16px" }} onClick={() => handleScanTrigger()}>
+                  Scan
+                </button>
+              </div>
+
+              {SAMPLE_SCAN_TAGS.length > 0 && (
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "14px" }}>
+                  <span style={{ fontSize: "11px", color: "#64748b", fontWeight: "600", alignSelf: "center" }}>Quick Test Tags:</span>
+                  {SAMPLE_SCAN_TAGS.map(t => (
+                    <button
+                      key={t.code}
+                      type="button"
+                      className="inv-btn-secondary"
+                      style={{ padding: "3px 8px", fontSize: "11px" }}
+                      onClick={() => { setScannedCode(t.code); handleScanTrigger(t.code); }}
+                    >
+                      {t.code}
+                    </button>
+                  ))}
+                </div>
               )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+
+              {scanResult && (
+                <div style={{ backgroundColor: "#f0fdf4", border: "1px solid #bbf7d0", borderRadius: "8px", padding: "12px" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                    <div>
+                      <div style={{ fontWeight: "700", color: "#166534", fontSize: "14px" }}>{scanResult.name}</div>
+                      <div style={{ fontSize: "12px", color: "#15803d", marginTop: "2px" }}>
+                        Warehouse Location: <strong>{scanResult.zone}</strong>
+                      </div>
+                      <div style={{ fontSize: "12px", color: "#15803d" }}>
+                        Verified Stock: <strong>{scanResult.stock}</strong> ({scanResult.status})
+                      </div>
+                    </div>
+                    <QrCode size={32} color="#15803d" />
+                  </div>
+                  <div style={{ display: "flex", gap: "8px", marginTop: "10px" }}>
+                    <button
+                      type="button"
+                      className="inv-btn-primary"
+                      style={{ padding: "4px 10px", fontSize: "11px", backgroundColor: "#059669" }}
+                      onClick={() => alert(`Material ${scanResult.name} checked in successfully!`)}
+                    >
+                      Quick Check-In (+)
+                    </button>
+                    <button
+                      type="button"
+                      className="inv-btn-secondary"
+                      style={{ padding: "4px 10px", fontSize: "11px" }}
+                      onClick={() => alert(`Material ${scanResult.name} checked out for production!`)}
+                    >
+                      Quick Check-Out (-)
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Warehouse Storage Zones Capacity Card */}
+            <div style={{ backgroundColor: "#ffffff", borderRadius: "12px", padding: "20px", border: "1px solid #e2e8f0", boxShadow: "0 1px 3px rgba(0,0,0,0.05)" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "12px" }}>
+                <Building size={22} color="#1677ff" />
+                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700" }}>Warehouse Storage Zones & Silo Capacities</h3>
+              </div>
+              <p style={{ fontSize: "13px", color: "#64748b", margin: "0 0 14px 0" }}>
+                Live volumetric utilization across plant feedstock yards, chemical storage bays, and pressurized cylinder banks.
+              </p>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                {WAREHOUSE_ZONES.map((zone, idx) => (
+                  <div key={idx} style={{ backgroundColor: "#f8fafc", padding: "10px 14px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: "13px", fontWeight: "600", marginBottom: "4px" }}>
+                      <span>{zone.name}</span>
+                      <span style={{ color: zone.occupancyPct >= 80 ? "#dc2626" : zone.color }}>
+                        {zone.currentStockMT.toLocaleString()} / {zone.capacityMT.toLocaleString()} {zone.name.includes("Cascade") ? "Cascades" : zone.name.includes("P&ID") ? "Bins" : "MT"} ({zone.occupancyPct}%)
+                      </span>
+                    </div>
+                    <div style={{ backgroundColor: "#e2e8f0", height: "6px", borderRadius: "3px", overflow: "hidden" }}>
+                      <div style={{ width: `${zone.occupancyPct}%`, backgroundColor: zone.occupancyPct >= 80 ? "#dc2626" : zone.color, height: "100%" }} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Filter and Search Bar for Weightbridge Ledger */}
+          <div className="inv-controls-card">
+            <div className="inv-controls-row">
+              <div className="inv-search-box">
+                <Search size={18} className="inv-search-icon" />
+                <input
+                  type="text"
+                  className="inv-search-input"
+                  placeholder="Search by slip number, vehicle plate, driver, supplier, or material..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+
+              <div className="inv-filter-group">
+                <select
+                  className="inv-select"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <option value="All">All Weighbridge Statuses</option>
+                  <option value="Completed">Completed (Tare & Gross Verified)</option>
+                  <option value="Weighed-In (Gross Pending Tare)">Weighed-In (Pending Unloading)</option>
+                  <option value="Quality Rejected">Quality Rejected at Gate</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Main Weightbridge Log Table */}
+          <div className="inv-table-card">
+            <div className="inv-table-wrapper">
+              <table className="inv-table">
+                <thead>
+                  <tr>
+                    <th>Slip No & Vehicle Plate</th>
+                    <th>Supplier & Farm Source</th>
+                    <th>Material Feedstock</th>
+                    <th>Gross Weight (Kg)</th>
+                    <th>Tare Weight (Kg)</th>
+                    <th>Net Biomass (Kg / MT)</th>
+                    <th>Moisture %</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredSlips.length === 0 ? (
+                    <tr>
+                      <td colSpan="9" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
+                        No truck weighbridge records match your search criteria.
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredSlips.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          <div style={{ fontWeight: "700", color: "#0f172a" }}>{item.slipNo}</div>
+                          <div style={{ fontSize: "12px", color: "#2563eb", fontWeight: "700", fontFamily: "monospace" }}>{item.vehicleNo}</div>
+                        </td>
+                        <td>
+                          <div style={{ fontWeight: "600", fontSize: "13px", color: "#1e293b" }}>{item.supplier}</div>
+                          <div style={{ fontSize: "11px", color: "#64748b" }}>Driver: {item.driverName} ({item.driverPhone})</div>
+                        </td>
+                        <td>
+                          <span style={{ fontSize: "13px", fontWeight: "600", color: "#334155" }}>
+                            {item.materialName}
+                          </span>
+                        </td>
+                        <td>
+                          <span style={{ fontWeight: "700" }}>{item.grossWeightKg.toLocaleString()} Kg</span>
+                          <div style={{ fontSize: "11px", color: "#64748b" }}>In: {item.inTime}</div>
+                        </td>
+                        <td>
+                          {item.tareWeightKg > 0 ? (
+                            <div>
+                              <span style={{ fontWeight: "600" }}>{item.tareWeightKg.toLocaleString()} Kg</span>
+                              <div style={{ fontSize: "11px", color: "#64748b" }}>Out: {item.outTime}</div>
+                            </div>
+                          ) : (
+                            <span style={{ color: "#d97706", fontWeight: "600", fontSize: "12px" }}>Pending Weigh-Out</span>
+                          )}
+                        </td>
+                        <td>
+                          {item.netWeightKg > 0 ? (
+                            <div>
+                              <div style={{ fontWeight: "800", color: "#059669", fontSize: "14px" }}>
+                                {item.netWeightKg.toLocaleString()} Kg
+                              </div>
+                              <div style={{ fontSize: "11px", color: "#64748b" }}>
+                                ({(item.netWeightKg / 1000).toFixed(2)} MT)
+                              </div>
+                            </div>
+                          ) : (
+                            <span style={{ color: "#94a3b8" }}>—</span>
+                          )}
+                        </td>
+                        <td>
+                          <span style={{ fontWeight: "600" }}>{item.moisturePercent}%</span>
+                          {item.netDryWeightKg > 0 && (
+                            <div style={{ fontSize: "11px", color: "#64748b" }}>
+                              Dry: {item.netDryWeightKg.toLocaleString()} Kg
+                            </div>
+                          )}
+                        </td>
+                        <td>
+                          <span className={`inv-status-pill ${item.status === "Completed" ? "inv-status-in" :
+                            item.status.includes("Pending") ? "inv-status-low" : "inv-status-out"
+                            }`}>
+                            {item.status}
+                          </span>
+                        </td>
+                        <td style={{ textAlign: "center" }}>
+                          <TableActionMenu
+                            actions={[
+                              {
+                                label: "Record Tare Weight",
+                                icon: Scale,
+                                color: "#d97706",
+                                hidden: !item.status.includes("Pending") || !screenPerm.canEdit,
+                                onClick: () => handleOpenTare(item)
+                              },
+                              {
+                                label: "View / Print Slip",
+                                icon: Printer,
+                                onClick: () => handleOpenSlipModal(item)
+                              },
+                              {
+                                label: "Delete Slip",
+                                icon: Trash2,
+                                danger: true,
+                                hidden: !screenPerm.canDelete,
+                                onClick: () => handleDelete(item.id)
+                              }
+                            ]}
+                          />
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </>
       )}
 

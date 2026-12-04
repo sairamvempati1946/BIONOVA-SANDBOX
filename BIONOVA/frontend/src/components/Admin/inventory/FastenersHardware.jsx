@@ -178,7 +178,7 @@ const FastenersHardware = ({ screenPerm }) => {
       category: "",
       grade: "",
       threadSpec: "",
-      coating: "Passivated / Natural Finish",
+      coating: "",
       batchNo: "",
       heatNo: "",
       mtcCertNo: "",
@@ -635,6 +635,7 @@ const FastenersHardware = ({ screenPerm }) => {
                     onChange={(e) => setFormData({ ...formData, coating: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
+                    <option value="">-- Select Anti-Corrosion Coating --</option>
                     <option value="Hot-Dip Galvanized (HDG 65µm)">Hot-Dip Galvanized (HDG 65µm)</option>
                     <option value="PTFE / Teflon (FluoroKote#1)">PTFE / Teflon (FluoroKote#1)</option>
                     <option value="Geomet 500 (Non-Electrolytic)">Geomet 500 (Zinc Flake)</option>
@@ -825,207 +826,207 @@ const FastenersHardware = ({ screenPerm }) => {
       ) : (
         <>
           {/* KPI Stats Grid */}
-      <div className="inv-kpi-grid">
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
-            <Layers size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Fastener SKUs Tracked</h3>
-            <div className="inv-kpi-value">{fasteners.length} SKUs</div>
-            <p className="inv-kpi-subtext">Bolts, Nuts, Rods & Screws</p>
-          </div>
-        </div>
-
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
-            <Wrench size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Total Physical Units</h3>
-            <div className="inv-kpi-value">{totalStockCount.toLocaleString()} Pcs</div>
-            <p className="inv-kpi-subtext">₹{(totalValuation / 100000).toFixed(2)} Lakhs Valuation</p>
-          </div>
-        </div>
-
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: "#e0e7ff", color: "#4f46e5" }}>
-            <FileCheck size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>MTC Verified Batches</h3>
-            <div className="inv-kpi-value">{mtcVerifiedCount} / {fasteners.length}</div>
-            <p className="inv-kpi-subtext">EN 10204 3.1 Digital Certificates</p>
-          </div>
-        </div>
-
-        <div className="inv-kpi-card">
-          <div className="inv-kpi-icon" style={{ backgroundColor: lowStockCount > 0 ? "#fef2f2" : "#f1f5f9", color: lowStockCount > 0 ? "#dc2626" : "#64748b" }}>
-            <AlertTriangle size={22} />
-          </div>
-          <div className="inv-kpi-info">
-            <h3>Low Stock Warnings</h3>
-            <div className="inv-kpi-value" style={{ color: lowStockCount > 0 ? "#dc2626" : "#0f172a" }}>
-              {lowStockCount} Fasteners
+          <div className="inv-kpi-grid">
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#eff6ff", color: "#2563eb" }}>
+                <Layers size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Fastener SKUs Tracked</h3>
+                <div className="inv-kpi-value">{fasteners.length} SKUs</div>
+                <p className="inv-kpi-subtext">Bolts, Nuts, Rods & Screws</p>
+              </div>
             </div>
-            <p className="inv-kpi-subtext">Under Safety Reorder Level</p>
+
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
+                <Wrench size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Total Physical Units</h3>
+                <div className="inv-kpi-value">{totalStockCount.toLocaleString()} Pcs</div>
+                <p className="inv-kpi-subtext">₹{(totalValuation / 100000).toFixed(2)} Lakhs Valuation</p>
+              </div>
+            </div>
+
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: "#e0e7ff", color: "#4f46e5" }}>
+                <FileCheck size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>MTC Verified Batches</h3>
+                <div className="inv-kpi-value">{mtcVerifiedCount} / {fasteners.length}</div>
+                <p className="inv-kpi-subtext">EN 10204 3.1 Digital Certificates</p>
+              </div>
+            </div>
+
+            <div className="inv-kpi-card">
+              <div className="inv-kpi-icon" style={{ backgroundColor: lowStockCount > 0 ? "#fef2f2" : "#f1f5f9", color: lowStockCount > 0 ? "#dc2626" : "#64748b" }}>
+                <AlertTriangle size={22} />
+              </div>
+              <div className="inv-kpi-info">
+                <h3>Low Stock Warnings</h3>
+                <div className="inv-kpi-value" style={{ color: lowStockCount > 0 ? "#dc2626" : "#0f172a" }}>
+                  {lowStockCount} Fasteners
+                </div>
+                <p className="inv-kpi-subtext">Under Safety Reorder Level</p>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
-      {/* Filter and Search Bar */}
-      <div className="inv-controls-card">
-        <div className="inv-controls-row">
-          <div className="inv-search-box">
-            <Search size={18} className="inv-search-icon" />
-            <input
-              type="text"
-              className="inv-search-input"
-              placeholder="Search by SKU, Name, Thread (M20x2.5), Batch No, MTC Cert, or Application..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
+          {/* Filter and Search Bar */}
+          <div className="inv-controls-card">
+            <div className="inv-controls-row">
+              <div className="inv-search-box">
+                <Search size={18} className="inv-search-icon" />
+                <input
+                  type="text"
+                  className="inv-search-input"
+                  placeholder="Search by SKU, Name, Thread (M20x2.5), Batch No, MTC Cert, or Application..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+
+              <div className="inv-filter-group">
+                <select
+                  className="inv-select"
+                  value={gradeFilter}
+                  onChange={(e) => setGradeFilter(e.target.value)}
+                >
+                  <option value="All">All Material Grades</option>
+                  <option value="10.9">Grade 10.9 (High-Tensile)</option>
+                  <option value="8.8">Grade 8.8 (Structural)</option>
+                  <option value="12.9">Grade 12.9 (Alloy Steel)</option>
+                  <option value="316">SS 316 (Acid/Slurry Grade)</option>
+                  <option value="304">SS 304 (General Stainless)</option>
+                </select>
+
+                <select
+                  className="inv-select"
+                  value={coatingFilter}
+                  onChange={(e) => setCoatingFilter(e.target.value)}
+                >
+                  <option value="All">All Anti-Corrosion Coatings</option>
+                  <option value="PTFE">PTFE / Teflon Coating</option>
+                  <option value="Galvanized">Hot-Dip Galvanized (HDG)</option>
+                  <option value="Geomet">Geomet 500 Zinc-Flake</option>
+                  <option value="Passivated">Passivated Stainless Steel</option>
+                </select>
+              </div>
+            </div>
           </div>
 
-          <div className="inv-filter-group">
-            <select
-              className="inv-select"
-              value={gradeFilter}
-              onChange={(e) => setGradeFilter(e.target.value)}
-            >
-              <option value="All">All Material Grades</option>
-              <option value="10.9">Grade 10.9 (High-Tensile)</option>
-              <option value="8.8">Grade 8.8 (Structural)</option>
-              <option value="12.9">Grade 12.9 (Alloy Steel)</option>
-              <option value="316">SS 316 (Acid/Slurry Grade)</option>
-              <option value="304">SS 304 (General Stainless)</option>
-            </select>
-
-            <select
-              className="inv-select"
-              value={coatingFilter}
-              onChange={(e) => setCoatingFilter(e.target.value)}
-            >
-              <option value="All">All Anti-Corrosion Coatings</option>
-              <option value="PTFE">PTFE / Teflon Coating</option>
-              <option value="Galvanized">Hot-Dip Galvanized (HDG)</option>
-              <option value="Geomet">Geomet 500 Zinc-Flake</option>
-              <option value="Passivated">Passivated Stainless Steel</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Fasteners Table */}
-      <div className="inv-table-card">
-        <div className="inv-table-wrapper">
-          <table className="inv-table">
-            <thead>
-              <tr>
-                <th>Fastener Description & SKU</th>
-                <th>Grade / Material</th>
-                <th>Thread Specification</th>
-                <th>Anti-Corrosion Coating</th>
-                <th>Batch & Heat No</th>
-                <th>Current Stock</th>
-                <th>Digital MTC Certificate</th>
-                <th>Storage Bin</th>
-                <th>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredFasteners.length === 0 ? (
-                <tr>
-                  <td colSpan="9" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
-                    No fasteners or hardware items match the selected filter.
-                  </td>
-                </tr>
-              ) : (
-                filteredFasteners.map((item) => {
-                  const isLow = item.currentStock <= item.reorderThreshold;
-                  return (
-                    <tr key={item.id}>
-                      <td>
-                        <div style={{ fontWeight: "700", color: "#0f172a" }}>{item.name}</div>
-                        <div style={{ fontSize: "12px", color: "#64748b", fontFamily: "monospace" }}>{item.sku}</div>
-                      </td>
-                      <td>
-                        <span className="inv-badge-category" style={{
-                          backgroundColor: (item.grade && (item.grade.includes("10.9") || item.grade.includes("12.9"))) ? "#fef3c7" : (item.grade && item.grade.includes("316")) ? "#ecfdf5" : "#eff6ff",
-                          color: (item.grade && (item.grade.includes("10.9") || item.grade.includes("12.9"))) ? "#b45309" : (item.grade && item.grade.includes("316")) ? "#047857" : "#1d4ed8"
-                        }}>
-                          {item.grade || "Standard"}
-                        </span>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: "600", fontSize: "13px" }}>{item.threadSpec}</div>
-                        <div style={{ fontSize: "11px", color: "#64748b" }}>{item.category}</div>
-                      </td>
-                      <td>
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                          <ShieldCheck size={14} color="#059669" />
-                          <span style={{ fontSize: "13px", fontWeight: "600", color: "#334155" }}>{item.coating}</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div style={{ fontSize: "12px", fontWeight: "600" }}>Lot: {item.batchNo}</div>
-                        <div style={{ fontSize: "11px", color: "#64748b" }}>Heat: {item.heatNo}</div>
-                      </td>
-                      <td>
-                        <div style={{ fontWeight: "800", color: isLow ? "#dc2626" : "#059669" }}>
-                          {(Number(item.currentStock) || 0).toLocaleString()} {item.uom}
-                        </div>
-                        <div style={{ fontSize: "11px", color: "#64748b" }}>
-                          Min: {(Number(item.reorderThreshold) || 0).toLocaleString()}
-                        </div>
-                      </td>
-                      <td>
-                        <button
-                          className="inv-btn-secondary"
-                          style={{ padding: "4px 8px", fontSize: "11px", display: "inline-flex", gap: "4px" }}
-                          onClick={() => handleOpenMtc(item)}
-                        >
-                          <FileCheck size={13} color="#2563eb" />
-                          {item.mtcCertNo}
-                        </button>
-                      </td>
-                      <td>
-                        <span style={{ fontSize: "12px", color: "#475569" }}>{item.location}</span>
-                      </td>
-                      <td style={{ textAlign: "center" }}>
-                        <TableActionMenu
-                          actions={[
-                            {
-                              label: "View MTC Certificate",
-                              icon: FileCheck,
-                              color: "#2563eb",
-                              onClick: () => handleOpenMtc(item)
-                            },
-                            {
-                              label: "Edit Fastener",
-                              icon: Edit2,
-                              hidden: !screenPerm.canEdit,
-                              onClick: () => handleOpenEdit(item)
-                            },
-                            {
-                              label: "Delete Fastener",
-                              icon: Trash2,
-                              danger: true,
-                              hidden: !screenPerm.canDelete,
-                              onClick: () => handleDelete(item.id)
-                            }
-                          ]}
-                        />
+          {/* Fasteners Table */}
+          <div className="inv-table-card">
+            <div className="inv-table-wrapper">
+              <table className="inv-table">
+                <thead>
+                  <tr>
+                    <th>Fastener Description & SKU</th>
+                    <th>Grade / Material</th>
+                    <th>Thread Specification</th>
+                    <th>Anti-Corrosion Coating</th>
+                    <th>Batch & Heat No</th>
+                    <th>Current Stock</th>
+                    <th>Digital MTC Certificate</th>
+                    <th>Storage Bin</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredFasteners.length === 0 ? (
+                    <tr>
+                      <td colSpan="9" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
+                        No fasteners or hardware items match the selected filter.
                       </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-      </>
+                  ) : (
+                    filteredFasteners.map((item) => {
+                      const isLow = item.currentStock <= item.reorderThreshold;
+                      return (
+                        <tr key={item.id}>
+                          <td>
+                            <div style={{ fontWeight: "700", color: "#0f172a" }}>{item.name}</div>
+                            <div style={{ fontSize: "12px", color: "#64748b", fontFamily: "monospace" }}>{item.sku}</div>
+                          </td>
+                          <td>
+                            <span className="inv-badge-category" style={{
+                              backgroundColor: (item.grade && (item.grade.includes("10.9") || item.grade.includes("12.9"))) ? "#fef3c7" : (item.grade && item.grade.includes("316")) ? "#ecfdf5" : "#eff6ff",
+                              color: (item.grade && (item.grade.includes("10.9") || item.grade.includes("12.9"))) ? "#b45309" : (item.grade && item.grade.includes("316")) ? "#047857" : "#1d4ed8"
+                            }}>
+                              {item.grade || "Standard"}
+                            </span>
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: "600", fontSize: "13px" }}>{item.threadSpec}</div>
+                            <div style={{ fontSize: "11px", color: "#64748b" }}>{item.category}</div>
+                          </td>
+                          <td>
+                            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                              <ShieldCheck size={14} color="#059669" />
+                              <span style={{ fontSize: "13px", fontWeight: "600", color: "#334155" }}>{item.coating}</span>
+                            </div>
+                          </td>
+                          <td>
+                            <div style={{ fontSize: "12px", fontWeight: "600" }}>Lot: {item.batchNo}</div>
+                            <div style={{ fontSize: "11px", color: "#64748b" }}>Heat: {item.heatNo}</div>
+                          </td>
+                          <td>
+                            <div style={{ fontWeight: "800", color: isLow ? "#dc2626" : "#059669" }}>
+                              {(Number(item.currentStock) || 0).toLocaleString()} {item.uom}
+                            </div>
+                            <div style={{ fontSize: "11px", color: "#64748b" }}>
+                              Min: {(Number(item.reorderThreshold) || 0).toLocaleString()}
+                            </div>
+                          </td>
+                          <td>
+                            <button
+                              className="inv-btn-secondary"
+                              style={{ padding: "4px 8px", fontSize: "11px", display: "inline-flex", gap: "4px" }}
+                              onClick={() => handleOpenMtc(item)}
+                            >
+                              <FileCheck size={13} color="#2563eb" />
+                              {item.mtcCertNo}
+                            </button>
+                          </td>
+                          <td>
+                            <span style={{ fontSize: "12px", color: "#475569" }}>{item.location}</span>
+                          </td>
+                          <td style={{ textAlign: "center" }}>
+                            <TableActionMenu
+                              actions={[
+                                {
+                                  label: "View MTC Certificate",
+                                  icon: FileCheck,
+                                  color: "#2563eb",
+                                  onClick: () => handleOpenMtc(item)
+                                },
+                                {
+                                  label: "Edit Fastener",
+                                  icon: Edit2,
+                                  hidden: !screenPerm.canEdit,
+                                  onClick: () => handleOpenEdit(item)
+                                },
+                                {
+                                  label: "Delete Fastener",
+                                  icon: Trash2,
+                                  danger: true,
+                                  hidden: !screenPerm.canDelete,
+                                  onClick: () => handleDelete(item.id)
+                                }
+                              ]}
+                            />
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </>
       )}
 
       {/* Digital Mill Test Certificate (MTC) Modal */}

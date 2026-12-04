@@ -124,6 +124,7 @@ public class CompanyController {
         company.setAddlRem(details.getAddlRem());
         company.setSts(details.getSts());
         CompanyMaster saved = companyRepository.save(company);
+        masterDataService.evictCompanyCache();
         return ResponseEntity.ok(saved);
     }
 

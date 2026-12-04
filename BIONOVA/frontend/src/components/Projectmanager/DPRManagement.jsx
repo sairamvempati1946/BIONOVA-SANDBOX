@@ -90,7 +90,7 @@ const getStatusBadgeClass = (status) => {
 const createEmptyDPR = (defaultProject) => ({
   id: "",
   date: new Date().toISOString().slice(0, 10),
-  shift: "Day Shift (08:00 - 18:00)",
+  shift: "",
   projectName: defaultProject || "",
   contractor: "",
   engineer: "",
@@ -110,11 +110,11 @@ const createEmptyDPR = (defaultProject) => ({
     { id: `mat-${Date.now()}-1`, name: "", unit: "", consumedToday: "", closingStock: "" }
   ],
   hse: {
-    toolboxTalk: true,
+    toolboxTalk: "",
     ppeCompliancePercent: "",
     incidentsCount: "",
     nearMissCount: "",
-    hindranceCategory: "None",
+    hindranceCategory: "",
     lostHours: "",
     remarks: ""
   },
@@ -855,9 +855,11 @@ export default function DPRManagement({ userRole, onLogout }) {
                       <div className="dpr-field">
                         <label>Shift *</label>
                         <select
+                          required
                           value={formData.shift}
                           onChange={e => setFormData(prev => ({ ...prev, shift: e.target.value }))}
                         >
+                          <option value="">-- Select Shift --</option>
                           <option value="Day Shift (08:00 - 18:00)">Day Shift (08:00 - 18:00)</option>
                           <option value="Night Shift (20:00 - 06:00)">Night Shift (20:00 - 06:00)</option>
                           <option value="General Shift (09:00 - 17:30)">General Shift (09:00 - 17:30)</option>
@@ -1310,14 +1312,15 @@ export default function DPRManagement({ userRole, onLogout }) {
                         <div className="dpr-field">
                           <label>Daily Toolbox Talk Done?</label>
                           <select
-                            value={formData.hse.toolboxTalk ? "YES" : "NO"}
+                            value={formData.hse.toolboxTalk === true ? "YES" : formData.hse.toolboxTalk === false ? "NO" : ""}
                             onChange={e =>
                               setFormData(prev => ({
                                 ...prev,
-                                hse: { ...prev.hse, toolboxTalk: e.target.value === "YES" }
+                                hse: { ...prev.hse, toolboxTalk: e.target.value === "" ? "" : e.target.value === "YES" }
                               }))
                             }
                           >
+                            <option value="">-- Select --</option>
                             <option value="YES">Yes — Completed</option>
                             <option value="NO">No</option>
                           </select>
@@ -1349,6 +1352,7 @@ export default function DPRManagement({ userRole, onLogout }) {
                               }))
                             }
                           >
+                            <option value="">-- Select Hindrance / Delay Type --</option>
                             <option value="None">None</option>
                             <option value="Weather / Rain">Weather / Rain</option>
                             <option value="Material Shortage">Material Shortage</option>

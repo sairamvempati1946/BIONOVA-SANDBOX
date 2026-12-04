@@ -292,7 +292,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
 
     setHarvestBatches(updatedList);
     if (targetBatch) {
-      saveHarvestBatch(targetBatch).catch(() => {});
+      saveHarvestBatch(targetBatch).catch(() => { });
     }
     setIsScheduleModalOpen(false);
 
@@ -305,7 +305,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     if (window.confirm(`Are you sure you want to remove harvest cut schedule "${id}"?`)) {
       const updated = harvestBatches.filter(b => b.id !== id);
       setHarvestBatches(updated);
-      deleteHarvestBatch(id).catch(() => {});
+      deleteHarvestBatch(id).catch(() => { });
       setFeedbackMsg(`Harvest cut ${id} removed.`);
       setTimeout(() => setFeedbackMsg(null), 3000);
     }
@@ -345,7 +345,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     fuelConsumption: '20 L/Hour',
     activeLocation: 'Plant Staging Yard',
     operator: '',
-    maintenanceStatus: 'Operating Normal'
+    maintenanceStatus: ''
   });
 
   const [isBunkerModalOpen, setIsBunkerModalOpen] = useState(false);
@@ -388,7 +388,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     };
     const updated = [newParcel, ...plantationParcels.filter(p => p.id !== newParcel.id)];
     setPlantationParcels(updated);
-    savePlantationParcel(newParcel).catch(() => {});
+    savePlantationParcel(newParcel).catch(() => { });
     setIsParcelModalOpen(false);
     setFeedbackMsg(`Plantation block ${newParcel.id} (${newParcel.name}) saved successfully.`);
     setTimeout(() => setFeedbackMsg(null), 4000);
@@ -397,7 +397,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
   const handleDeleteParcel = (id) => {
     if (window.confirm(`Delete plantation block "${id}"?`)) {
       setPlantationParcels(prev => prev.filter(p => p.id !== id));
-      deletePlantationParcel(id).catch(() => {});
+      deletePlantationParcel(id).catch(() => { });
       setFeedbackMsg(`Plantation block ${id} deleted.`);
       setTimeout(() => setFeedbackMsg(null), 3000);
     }
@@ -414,7 +414,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
       fuelConsumption: '',
       activeLocation: '',
       operator: '',
-      maintenanceStatus: 'Operating Normal'
+      maintenanceStatus: ''
     });
     setIsFleetModalOpen(true);
   };
@@ -427,7 +427,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     };
     const updated = [newUnit, ...machineryFleet.filter(f => f.id !== newUnit.id)];
     setMachineryFleet(updated);
-    saveHarvestFleet(newUnit).catch(() => {});
+    saveHarvestFleet(newUnit).catch(() => { });
     setIsFleetModalOpen(false);
     setFeedbackMsg(`Machinery unit ${newUnit.id} (${newUnit.machine}) registered.`);
     setTimeout(() => setFeedbackMsg(null), 4000);
@@ -436,7 +436,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
   const handleDeleteFleet = (id) => {
     if (window.confirm(`Delete machinery unit "${id}"?`)) {
       setMachineryFleet(prev => prev.filter(f => f.id !== id));
-      deleteHarvestFleet(id).catch(() => {});
+      deleteHarvestFleet(id).catch(() => { });
       setFeedbackMsg(`Machinery unit ${id} deleted.`);
       setTimeout(() => setFeedbackMsg(null), 3000);
     }
@@ -471,7 +471,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     };
     const updated = [newBunker, ...silageBunkers.filter(b => b.id !== newBunker.id)];
     setSilageBunkers(updated);
-    saveSilageBunker(newBunker).catch(() => {});
+    saveSilageBunker(newBunker).catch(() => { });
     setIsBunkerModalOpen(false);
     setFeedbackMsg(`Silage bunker ${newBunker.id} (${newBunker.name}) saved.`);
     setTimeout(() => setFeedbackMsg(null), 4000);
@@ -480,7 +480,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
   const handleDeleteBunker = (id) => {
     if (window.confirm(`Delete silage bunker "${id}"?`)) {
       setSilageBunkers(prev => prev.filter(b => b.id !== id));
-      deleteSilageBunker(id).catch(() => {});
+      deleteSilageBunker(id).catch(() => { });
       setFeedbackMsg(`Silage bunker ${id} deleted.`);
       setTimeout(() => setFeedbackMsg(null), 3000);
     }
@@ -540,127 +540,127 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     <div className="harvest-container">
       {/* Top Banner (Displayed on Harvesting Dashboard only) */}
       {activeTab === 'dashboard' && (
-      <div className="harvest-hero">
-        <div className="harvest-hero-header">
-          <div className="harvest-hero-title-group">
-            <div className="harvest-pills-row">
-              <span className="harvest-pill-green">
-                <Wheat size={14} />
-                <span>BIOMASS CULTIVATION &amp; HARVESTING OPERATIONS</span>
-              </span>
-              <span className="harvest-pill-teal">
-                1,200 Contracted Acres
-              </span>
-              <span className="harvest-pill-amber">
-                6 - 8 Cuts Per Year
-              </span>
+        <div className="harvest-hero">
+          <div className="harvest-hero-header">
+            <div className="harvest-hero-title-group">
+              <div className="harvest-pills-row">
+                <span className="harvest-pill-green">
+                  <Wheat size={14} />
+                  <span>BIOMASS CULTIVATION &amp; HARVESTING OPERATIONS</span>
+                </span>
+                <span className="harvest-pill-teal">
+                  1,200 Contracted Acres
+                </span>
+                <span className="harvest-pill-amber">
+                  6 - 8 Cuts Per Year
+                </span>
+              </div>
+              <h1>
+                <span>Super Napier &amp; Agri-Residue Harvesting</span>
+                <span className="harvest-plant-tag">
+                  {plantName}
+                </span>
+              </h1>
+              <p>
+                Precision mechanical forage harvesting, moisture-controlled ensiling, and guaranteed 180 TPD continuous
+                green biomass supply to primary CSTR anaerobic digesters.
+              </p>
             </div>
-            <h1>
-              <span>Super Napier &amp; Agri-Residue Harvesting</span>
-              <span className="harvest-plant-tag">
-                {plantName}
-              </span>
-            </h1>
-            <p>
-              Precision mechanical forage harvesting, moisture-controlled ensiling, and guaranteed 180 TPD continuous
-              green biomass supply to primary CSTR anaerobic digesters.
-            </p>
-          </div>
 
-          <div className="harvest-hero-actions">
-            <button
-              onClick={() => setIsGuideOpen(!isGuideOpen)}
-              className={`harvest-btn-guide ${isGuideOpen ? 'active' : ''}`}
-              title="Toggle Systematic Operations Flowchart"
-            >
-              <BookOpen size={15} />
-              <span>{isGuideOpen ? 'Close Flowchart' : '📘 Operations Flowchart'}</span>
-            </button>
-
-            <button
-              onClick={handleExportCSV}
-              className="harvest-btn-export"
-            >
-              <Download size={15} />
-              <span>Export Harvest CSV</span>
-            </button>
-
-            {screenPerm.canCreate && (
+            <div className="harvest-hero-actions">
               <button
-                type="button"
-                onClick={() => handleOpenScheduleModal()}
-                className="harvest-btn-add"
+                onClick={() => setIsGuideOpen(!isGuideOpen)}
+                className={`harvest-btn-guide ${isGuideOpen ? 'active' : ''}`}
+                title="Toggle Systematic Operations Flowchart"
               >
-                <Plus size={15} />
-                <span>Schedule Harvest Cut</span>
+                <BookOpen size={15} />
+                <span>{isGuideOpen ? 'Close Flowchart' : '📘 Operations Flowchart'}</span>
               </button>
-            )}
+
+              <button
+                onClick={handleExportCSV}
+                className="harvest-btn-export"
+              >
+                <Download size={15} />
+                <span>Export Harvest CSV</span>
+              </button>
+
+              {screenPerm.canCreate && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenScheduleModal()}
+                  className="harvest-btn-add"
+                >
+                  <Plus size={15} />
+                  <span>Schedule Harvest Cut</span>
+                </button>
+              )}
+            </div>
           </div>
+
+          {/* Expandable Systematic Operations Flowchart */}
+          {isGuideOpen && (
+            <div className="harvest-flowchart-card">
+              <div className="harvest-flowchart-header">
+                <div className="harvest-flowchart-title-wrap">
+                  <span className="harvest-flowchart-dot" />
+                  <h4 className="harvest-flowchart-title">
+                    Field-to-Digester Biomass Lifecycle: How Harvesting Connects
+                  </h4>
+                </div>
+                <button
+                  onClick={() => setIsGuideOpen(false)}
+                  className="harvest-flowchart-close"
+                  aria-label="Close flowchart"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+
+              <div className="harvest-flowchart-grid">
+                <div className="harvest-flowchart-step">
+                  <span className="harvest-step-number">1. Land &amp; FPO Agronomy</span>
+                  <div className="harvest-step-title">1,200 Contracted Acres</div>
+                  <p className="harvest-step-desc">
+                    Land Module registers survey parcels. Agronomists monitor ratoon cutting intervals (55–65 days).
+                  </p>
+                </div>
+
+                <div className="harvest-flowchart-step">
+                  <span className="harvest-step-number">2. Precision Harvesting</span>
+                  <div className="harvest-step-title">40 MT/hr Mechanical Chop</div>
+                  <p className="harvest-step-desc">
+                    Claas &amp; New Holland harvesters shred forage to 6–10mm, accelerating enzyme digestion by 35%.
+                  </p>
+                </div>
+
+                <div className="harvest-flowchart-step">
+                  <span className="harvest-step-number">3. Gate &amp; Weighbridge</span>
+                  <div className="harvest-step-title">Moisture QC (65–70%)</div>
+                  <p className="harvest-step-desc">
+                    Weighbridge logs Gross, Tare &amp; Net MT. Moisture core probes clear biomass for plant entry.
+                  </p>
+                </div>
+
+                <div className="harvest-flowchart-step">
+                  <span className="harvest-step-number">4. Silo Reserve &amp; Infeed</span>
+                  <div className="harvest-step-title">6,720 MT Ensiled Buffer</div>
+                  <p className="harvest-step-desc">
+                    Daily stream goes to M-101 Macerator; buffer is packed into anaerobic lactic bunkers (pH 4.0).
+                  </p>
+                </div>
+
+                <div className="harvest-flowchart-step">
+                  <span className="harvest-step-number">5. SCADA &amp; Circular Loop</span>
+                  <div className="harvest-step-title">C:N Lab &amp; LFOM Return</div>
+                  <p className="harvest-step-desc">
+                    Feeds SCADA Tab 3 &amp; 4. Digester centrate (LFOM) returns via solar drip to fertilize next crop!
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
-
-        {/* Expandable Systematic Operations Flowchart */}
-        {isGuideOpen && (
-          <div className="harvest-flowchart-card">
-            <div className="harvest-flowchart-header">
-              <div className="harvest-flowchart-title-wrap">
-                <span className="harvest-flowchart-dot" />
-                <h4 className="harvest-flowchart-title">
-                  Field-to-Digester Biomass Lifecycle: How Harvesting Connects
-                </h4>
-              </div>
-              <button
-                onClick={() => setIsGuideOpen(false)}
-                className="harvest-flowchart-close"
-                aria-label="Close flowchart"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="harvest-flowchart-grid">
-              <div className="harvest-flowchart-step">
-                <span className="harvest-step-number">1. Land &amp; FPO Agronomy</span>
-                <div className="harvest-step-title">1,200 Contracted Acres</div>
-                <p className="harvest-step-desc">
-                  Land Module registers survey parcels. Agronomists monitor ratoon cutting intervals (55–65 days).
-                </p>
-              </div>
-
-              <div className="harvest-flowchart-step">
-                <span className="harvest-step-number">2. Precision Harvesting</span>
-                <div className="harvest-step-title">40 MT/hr Mechanical Chop</div>
-                <p className="harvest-step-desc">
-                  Claas &amp; New Holland harvesters shred forage to 6–10mm, accelerating enzyme digestion by 35%.
-                </p>
-              </div>
-
-              <div className="harvest-flowchart-step">
-                <span className="harvest-step-number">3. Gate &amp; Weighbridge</span>
-                <div className="harvest-step-title">Moisture QC (65–70%)</div>
-                <p className="harvest-step-desc">
-                  Weighbridge logs Gross, Tare &amp; Net MT. Moisture core probes clear biomass for plant entry.
-                </p>
-              </div>
-
-              <div className="harvest-flowchart-step">
-                <span className="harvest-step-number">4. Silo Reserve &amp; Infeed</span>
-                <div className="harvest-step-title">6,720 MT Ensiled Buffer</div>
-                <p className="harvest-step-desc">
-                  Daily stream goes to M-101 Macerator; buffer is packed into anaerobic lactic bunkers (pH 4.0).
-                </p>
-              </div>
-
-              <div className="harvest-flowchart-step">
-                <span className="harvest-step-number">5. SCADA &amp; Circular Loop</span>
-                <div className="harvest-step-title">C:N Lab &amp; LFOM Return</div>
-                <p className="harvest-step-desc">
-                  Feeds SCADA Tab 3 &amp; 4. Digester centrate (LFOM) returns via solar drip to fertilize next crop!
-                </p>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
       )}
 
       {/* Toast Feedback Notification */}
@@ -683,43 +683,43 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
 
       {/* KPI Cards Row (shown on Dashboard only; removed from individual pages) */}
       {activeTab === 'dashboard' && (
-      <div className="harvest-kpi-grid">
-        <div className="harvest-kpi-card">
-          <div className="harvest-kpi-title">
-            <span>Cumulative Harvested</span>
-            <Wheat size={16} className="harvest-icon-green" />
+        <div className="harvest-kpi-grid">
+          <div className="harvest-kpi-card">
+            <div className="harvest-kpi-title">
+              <span>Cumulative Harvested</span>
+              <Wheat size={16} className="harvest-icon-green" />
+            </div>
+            <div className="harvest-kpi-value">{(totalActualHarvestMT || totalEstHarvestMT).toLocaleString()} MT</div>
+            <span className="harvest-kpi-badge harvest-kpi-badge-green">{scopedBatches.length} active harvest batches</span>
           </div>
-          <div className="harvest-kpi-value">{(totalActualHarvestMT || totalEstHarvestMT).toLocaleString()} MT</div>
-          <span className="harvest-kpi-badge harvest-kpi-badge-green">{scopedBatches.length} active harvest batches</span>
-        </div>
 
-        <div className="harvest-kpi-card">
-          <div className="harvest-kpi-title">
-            <span>Avg Moisture at Cut</span>
-            <Droplets size={16} className="harvest-icon-blue" />
+          <div className="harvest-kpi-card">
+            <div className="harvest-kpi-title">
+              <span>Avg Moisture at Cut</span>
+              <Droplets size={16} className="harvest-icon-blue" />
+            </div>
+            <div className="harvest-kpi-value">{avgMoisturePct}%</div>
+            <span className="harvest-kpi-badge harvest-kpi-badge-blue">Ideal for wet digestion</span>
           </div>
-          <div className="harvest-kpi-value">{avgMoisturePct}%</div>
-          <span className="harvest-kpi-badge harvest-kpi-badge-blue">Ideal for wet digestion</span>
-        </div>
 
-        <div className="harvest-kpi-card">
-          <div className="harvest-kpi-title">
-            <span>Ensiled Silage Buffer</span>
-            <Layers size={16} className="harvest-icon-purple" />
+          <div className="harvest-kpi-card">
+            <div className="harvest-kpi-title">
+              <span>Ensiled Silage Buffer</span>
+              <Layers size={16} className="harvest-icon-purple" />
+            </div>
+            <div className="harvest-kpi-value">{totalBunkerReserveMT.toLocaleString()} MT</div>
+            <span className="harvest-kpi-badge harvest-kpi-badge-purple">{scopedBunkers.length} storage bunkers tracked</span>
           </div>
-          <div className="harvest-kpi-value">{totalBunkerReserveMT.toLocaleString()} MT</div>
-          <span className="harvest-kpi-badge harvest-kpi-badge-purple">{scopedBunkers.length} storage bunkers tracked</span>
-        </div>
 
-        <div className="harvest-kpi-card">
-          <div className="harvest-kpi-title">
-            <span>Harvester Machinery Fleet</span>
-            <Tractor size={16} className="harvest-icon-amber" />
+          <div className="harvest-kpi-card">
+            <div className="harvest-kpi-title">
+              <span>Harvester Machinery Fleet</span>
+              <Tractor size={16} className="harvest-icon-amber" />
+            </div>
+            <div className="harvest-kpi-value">{scopedFleet.length} Active Units</div>
+            <span className="harvest-kpi-badge harvest-kpi-badge-amber">100% mechanical cutting</span>
           </div>
-          <div className="harvest-kpi-value">{scopedFleet.length} Active Units</div>
-          <span className="harvest-kpi-badge harvest-kpi-badge-amber">100% mechanical cutting</span>
         </div>
-      </div>
       )}
 
       {/* ========================================================================= */}
@@ -758,116 +758,116 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
             </div>
           </div>
 
-        <div className="harvest-table-wrapper">
-          <div className="harvest-table-toolbar">
-            <div className="harvest-toolbar-title-group">
-              <Calendar size={16} className="harvest-icon-green" />
-              <h3 className="harvest-toolbar-title">Harvest Batches &amp; Field Cutting Log</h3>
-            </div>
-
-            <div className="harvest-toolbar-controls">
-              <div className="harvest-search-box">
-                <Search size={14} className="harvest-search-icon" />
-                <input
-                  type="text"
-                  placeholder="Search farm, crop, batch..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="harvest-search-input"
-                />
+          <div className="harvest-table-wrapper">
+            <div className="harvest-table-toolbar">
+              <div className="harvest-toolbar-title-group">
+                <Calendar size={16} className="harvest-icon-green" />
+                <h3 className="harvest-toolbar-title">Harvest Batches &amp; Field Cutting Log</h3>
               </div>
 
-              <select
-                value={cropFilter}
-                onChange={(e) => setCropFilter(e.target.value)}
-                className="harvest-select"
-              >
-                <option value="ALL">All Biomass Crops</option>
-                <option value="Napier">Super Napier</option>
-                <option value="Cane">Energy Cane</option>
-                <option value="Straw">Paddy Straw</option>
-              </select>
-            </div>
-          </div>
+              <div className="harvest-toolbar-controls">
+                <div className="harvest-search-box">
+                  <Search size={14} className="harvest-search-icon" />
+                  <input
+                    type="text"
+                    placeholder="Search farm, crop, batch..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="harvest-search-input"
+                  />
+                </div>
 
-          <div className="harvest-table-container">
-            <table className="harvest-table">
-              <thead>
-                <tr className="harvest-table-header">
-                  <th>BATCH ID &amp; FARM</th>
-                  <th>CROP &amp; CUT NUMBER</th>
-                  <th>ACREAGE</th>
-                  <th>HARVEST DATE</th>
-                  <th>EST. YIELD / ACTUAL</th>
-                  <th>MOISTURE (%)</th>
-                  <th>STATUS</th>
-                  <th>DESTINATION BUNKER</th>
-                  <th style={{ textAlign: 'center', width: '90px' }}>ACTIONS</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredBatches.map((b) => (
-                  <tr key={b.id} className="harvest-table-row">
-                    <td>
-                      <div className="harvest-cell-primary">{b.farmName}</div>
-                      <div className="harvest-cell-code-sub">{b.id} • {b.parcelId}</div>
-                    </td>
-                    <td>
-                      <div className="harvest-cell-strong">{b.crop}</div>
-                      <div className="harvest-cell-muted-sub">{b.cutNumber}</div>
-                    </td>
-                    <td className="harvest-cell-acreage">{b.acreage}</td>
-                    <td className="harvest-cell-mono">{b.plannedHarvestDate}</td>
-                    <td>
-                      <div className="harvest-cell-yield">
-                        {b.actualHarvestedMT > 0 ? `${b.actualHarvestedMT} MT` : `${b.estimatedYieldMT} MT (Est)`}
-                      </div>
-                      <div className="harvest-cell-muted-sub">Target: {b.estimatedYieldMT} MT</div>
-                    </td>
-                    <td className="harvest-cell-mono">
-                      <span className="harvest-cell-moisture">{b.moisturePercent}%</span>
-                      <div className="harvest-cell-muted-sub">{b.targetMoisture}</div>
-                    </td>
-                    <td>
-                      <span className={`harvest-status-badge ${b.status === 'Completed'
+                <select
+                  value={cropFilter}
+                  onChange={(e) => setCropFilter(e.target.value)}
+                  className="harvest-select"
+                >
+                  <option value="ALL">All Biomass Crops</option>
+                  <option value="Napier">Super Napier</option>
+                  <option value="Cane">Energy Cane</option>
+                  <option value="Straw">Paddy Straw</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="harvest-table-container">
+              <table className="harvest-table">
+                <thead>
+                  <tr className="harvest-table-header">
+                    <th>BATCH ID &amp; FARM</th>
+                    <th>CROP &amp; CUT NUMBER</th>
+                    <th>ACREAGE</th>
+                    <th>HARVEST DATE</th>
+                    <th>EST. YIELD / ACTUAL</th>
+                    <th>MOISTURE (%)</th>
+                    <th>STATUS</th>
+                    <th>DESTINATION BUNKER</th>
+                    <th style={{ textAlign: 'center', width: '90px' }}>ACTIONS</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredBatches.map((b) => (
+                    <tr key={b.id} className="harvest-table-row">
+                      <td>
+                        <div className="harvest-cell-primary">{b.farmName}</div>
+                        <div className="harvest-cell-code-sub">{b.id} • {b.parcelId}</div>
+                      </td>
+                      <td>
+                        <div className="harvest-cell-strong">{b.crop}</div>
+                        <div className="harvest-cell-muted-sub">{b.cutNumber}</div>
+                      </td>
+                      <td className="harvest-cell-acreage">{b.acreage}</td>
+                      <td className="harvest-cell-mono">{b.plannedHarvestDate}</td>
+                      <td>
+                        <div className="harvest-cell-yield">
+                          {b.actualHarvestedMT > 0 ? `${b.actualHarvestedMT} MT` : `${b.estimatedYieldMT} MT (Est)`}
+                        </div>
+                        <div className="harvest-cell-muted-sub">Target: {b.estimatedYieldMT} MT</div>
+                      </td>
+                      <td className="harvest-cell-mono">
+                        <span className="harvest-cell-moisture">{b.moisturePercent}%</span>
+                        <div className="harvest-cell-muted-sub">{b.targetMoisture}</div>
+                      </td>
+                      <td>
+                        <span className={`harvest-status-badge ${b.status === 'Completed'
                           ? 'harvest-status-completed'
                           : b.status === 'Harvest In-Progress'
                             ? 'harvest-status-progress'
                             : 'harvest-status-scheduled'
-                        }`}>
-                        {b.status}
-                      </span>
-                    </td>
-                    <td className="harvest-cell-bunker">
-                      {b.silageBunker}
-                    </td>
-                    <td className="harvest-actions-cell" data-label="Actions" style={{ textAlign: 'center' }}>
-                      {(screenPerm.canEdit || screenPerm.canDelete) && (
-                        <TableActionMenu
-                          actions={[
-                            {
-                              label: 'Edit Harvest Cut',
-                              icon: Edit3,
-                              hidden: !screenPerm.canEdit,
-                              onClick: () => handleOpenEditModal(b)
-                            },
-                            {
-                              label: 'Delete Harvest Cut',
-                              icon: Trash2,
-                              danger: true,
-                              hidden: !screenPerm.canDelete,
-                              onClick: () => handleDeleteCut(b.id)
-                            }
-                          ]}
-                        />
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                          }`}>
+                          {b.status}
+                        </span>
+                      </td>
+                      <td className="harvest-cell-bunker">
+                        {b.silageBunker}
+                      </td>
+                      <td className="harvest-actions-cell" data-label="Actions" style={{ textAlign: 'center' }}>
+                        {(screenPerm.canEdit || screenPerm.canDelete) && (
+                          <TableActionMenu
+                            actions={[
+                              {
+                                label: 'Edit Harvest Cut',
+                                icon: Edit3,
+                                hidden: !screenPerm.canEdit,
+                                onClick: () => handleOpenEditModal(b)
+                              },
+                              {
+                                label: 'Delete Harvest Cut',
+                                icon: Trash2,
+                                danger: true,
+                                hidden: !screenPerm.canDelete,
+                                onClick: () => handleDeleteCut(b.id)
+                              }
+                            ]}
+                          />
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
-        </div>
         </>
       )}
 
@@ -889,83 +889,83 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
             </div>
           </div>
 
-        <div className="harvest-parcels-grid">
-          {scopedParcels.map((p) => (
-            <div key={p.id} className="parcel-card">
-              <div className="harvest-card-top-row">
-                <span className="parcel-id-chip">
-                  {p.id}
-                </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span className="parcel-area-badge">{p.areaAcres} Acres</span>
-                  {(screenPerm.canCreate || screenPerm.canDelete) && (
-                    <TableActionMenu
-                      actions={[
-                        { label: 'Schedule Cut', icon: Plus, hidden: !screenPerm.canCreate, onClick: () => handleOpenScheduleModal(p) },
-                        { label: 'Delete Block', icon: Trash2, danger: true, hidden: !screenPerm.canDelete, onClick: () => handleDeleteParcel(p.id) }
-                      ]}
-                    />
-                  )}
+          <div className="harvest-parcels-grid">
+            {scopedParcels.map((p) => (
+              <div key={p.id} className="parcel-card">
+                <div className="harvest-card-top-row">
+                  <span className="parcel-id-chip">
+                    {p.id}
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span className="parcel-area-badge">{p.areaAcres} Acres</span>
+                    {(screenPerm.canCreate || screenPerm.canDelete) && (
+                      <TableActionMenu
+                        actions={[
+                          { label: 'Schedule Cut', icon: Plus, hidden: !screenPerm.canCreate, onClick: () => handleOpenScheduleModal(p) },
+                          { label: 'Delete Block', icon: Trash2, danger: true, hidden: !screenPerm.canDelete, onClick: () => handleDeleteParcel(p.id) }
+                        ]}
+                      />
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <h4 className="harvest-card-title">{p.name}</h4>
-                <div className="harvest-card-subtitle">{p.variety}</div>
-              </div>
+                <div>
+                  <h4 className="harvest-card-title">{p.name}</h4>
+                  <div className="harvest-card-subtitle">{p.variety}</div>
+                </div>
 
-              <div className="harvest-kv-list">
-                <div className="harvest-kv-row">
-                  <span className="harvest-kv-label">Cutting Cycle:</span>
-                  <span className="harvest-kv-val">Every {p.cuttingIntervalDays} Days</span>
+                <div className="harvest-kv-list">
+                  <div className="harvest-kv-row">
+                    <span className="harvest-kv-label">Cutting Cycle:</span>
+                    <span className="harvest-kv-val">Every {p.cuttingIntervalDays} Days</span>
+                  </div>
+                  <div className="harvest-kv-row">
+                    <span className="harvest-kv-label">Annual Biomass Yield:</span>
+                    <span className="harvest-kv-val-green">{p.annualYieldMT}</span>
+                  </div>
+                  <div className="harvest-kv-row">
+                    <span className="harvest-kv-label">Soil pH:</span>
+                    <span className="harvest-kv-val-mono">{p.soilHealthPH} (Optimal Neutral)</span>
+                  </div>
+                  <div className="harvest-kv-row">
+                    <span className="harvest-kv-label">Fertigation Closed-Loop:</span>
+                    <span className="harvest-kv-val-blue">{p.fertigationSource}</span>
+                  </div>
                 </div>
-                <div className="harvest-kv-row">
-                  <span className="harvest-kv-label">Annual Biomass Yield:</span>
-                  <span className="harvest-kv-val-green">{p.annualYieldMT}</span>
-                </div>
-                <div className="harvest-kv-row">
-                  <span className="harvest-kv-label">Soil pH:</span>
-                  <span className="harvest-kv-val-mono">{p.soilHealthPH} (Optimal Neutral)</span>
-                </div>
-                <div className="harvest-kv-row">
-                  <span className="harvest-kv-label">Fertigation Closed-Loop:</span>
-                  <span className="harvest-kv-val-blue">{p.fertigationSource}</span>
-                </div>
-              </div>
 
-              <div className="parcel-contract-box">
-                <strong>Contract:</strong> {p.farmerContract}
-              </div>
+                <div className="parcel-contract-box">
+                  <strong>Contract:</strong> {p.farmerContract}
+                </div>
 
-              {screenPerm.canCreate && (
-                <button
-                  type="button"
-                  onClick={() => handleOpenScheduleModal(p)}
-                  style={{
-                    marginTop: '12px',
-                    width: '100%',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px',
-                    padding: '8px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid #bfdbfe',
-                    background: '#eff6ff',
-                    color: '#1d4ed8',
-                    fontSize: '12px',
-                    fontWeight: '600',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease'
-                  }}
-                >
-                  <Plus size={14} />
-                  <span>Schedule Harvest for this Block</span>
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
+                {screenPerm.canCreate && (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenScheduleModal(p)}
+                    style={{
+                      marginTop: '12px',
+                      width: '100%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '6px',
+                      padding: '8px 12px',
+                      borderRadius: '8px',
+                      border: '1px solid #bfdbfe',
+                      background: '#eff6ff',
+                      color: '#1d4ed8',
+                      fontSize: '12px',
+                      fontWeight: '600',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease'
+                    }}
+                  >
+                    <Plus size={14} />
+                    <span>Schedule Harvest for this Block</span>
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
         </>
       )}
 
@@ -987,51 +987,51 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
             </div>
           </div>
 
-        <div className="harvest-fleet-grid">
-          {scopedFleet.map((m) => (
-            <div key={m.id} className="fleet-card">
-              <div className="harvest-card-top-row">
-                <span className="fleet-id-text">{m.id}</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span className="fleet-status-pill">
-                    {m.maintenanceStatus}
-                  </span>
-                  {screenPerm.canDelete && (
-                    <TableActionMenu
-                      actions={[
-                        { label: 'Delete Unit', icon: Trash2, danger: true, onClick: () => handleDeleteFleet(m.id) }
-                      ]}
-                    />
-                  )}
+          <div className="harvest-fleet-grid">
+            {scopedFleet.map((m) => (
+              <div key={m.id} className="fleet-card">
+                <div className="harvest-card-top-row">
+                  <span className="fleet-id-text">{m.id}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span className="fleet-status-pill">
+                      {m.maintenanceStatus}
+                    </span>
+                    {screenPerm.canDelete && (
+                      <TableActionMenu
+                        actions={[
+                          { label: 'Delete Unit', icon: Trash2, danger: true, onClick: () => handleDeleteFleet(m.id) }
+                        ]}
+                      />
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <h4 className="harvest-card-title-lg">{m.machine}</h4>
-                <div className="harvest-card-subtitle">{m.type}</div>
-              </div>
+                <div>
+                  <h4 className="harvest-card-title-lg">{m.machine}</h4>
+                  <div className="harvest-card-subtitle">{m.type}</div>
+                </div>
 
-              <div className="fleet-telemetry-strip">
-                <div className="fleet-telemetry-item">
-                  <span className="fleet-telemetry-label">Harvesting Capacity</span>
-                  <span className="fleet-telemetry-val">{m.capacity}</span>
-                </div>
-                <div className="fleet-telemetry-item">
-                  <span className="fleet-telemetry-label">Chop Length</span>
-                  <span className="fleet-telemetry-val-green">{m.cuttingLength}</span>
-                </div>
-                <div className="fleet-telemetry-item">
-                  <span className="fleet-telemetry-label">Assigned Operator</span>
-                  <span className="fleet-telemetry-val">{m.operator}</span>
-                </div>
-                <div className="fleet-telemetry-item">
-                  <span className="fleet-telemetry-label">Current Location</span>
-                  <span className="fleet-telemetry-val">{m.activeLocation}</span>
+                <div className="fleet-telemetry-strip">
+                  <div className="fleet-telemetry-item">
+                    <span className="fleet-telemetry-label">Harvesting Capacity</span>
+                    <span className="fleet-telemetry-val">{m.capacity}</span>
+                  </div>
+                  <div className="fleet-telemetry-item">
+                    <span className="fleet-telemetry-label">Chop Length</span>
+                    <span className="fleet-telemetry-val-green">{m.cuttingLength}</span>
+                  </div>
+                  <div className="fleet-telemetry-item">
+                    <span className="fleet-telemetry-label">Assigned Operator</span>
+                    <span className="fleet-telemetry-val">{m.operator}</span>
+                  </div>
+                  <div className="fleet-telemetry-item">
+                    <span className="fleet-telemetry-label">Current Location</span>
+                    <span className="fleet-telemetry-val">{m.activeLocation}</span>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
         </>
       )}
 
@@ -1053,59 +1053,59 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
             </div>
           </div>
 
-        <div className="harvest-bunkers-grid">
-          {scopedBunkers.map((b) => (
-            <div key={b.id} className="bunker-card">
-              <div className="harvest-card-top-row">
-                <span className="bunker-id-badge">
-                  {b.id}
-                </span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span className="bunker-capacity-text">{b.fillingPercent}% Capacity</span>
-                  {screenPerm.canDelete && (
-                    <TableActionMenu
-                      actions={[
-                        { label: 'Delete Bunker', icon: Trash2, danger: true, onClick: () => handleDeleteBunker(b.id) }
-                      ]}
-                    />
-                  )}
+          <div className="harvest-bunkers-grid">
+            {scopedBunkers.map((b) => (
+              <div key={b.id} className="bunker-card">
+                <div className="harvest-card-top-row">
+                  <span className="bunker-id-badge">
+                    {b.id}
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span className="bunker-capacity-text">{b.fillingPercent}% Capacity</span>
+                    {screenPerm.canDelete && (
+                      <TableActionMenu
+                        actions={[
+                          { label: 'Delete Bunker', icon: Trash2, danger: true, onClick: () => handleDeleteBunker(b.id) }
+                        ]}
+                      />
+                    )}
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <h4 className="harvest-card-title">{b.name}</h4>
-                <div className="harvest-card-subtitle">{b.feedstockType}</div>
-              </div>
+                <div>
+                  <h4 className="harvest-card-title">{b.name}</h4>
+                  <div className="harvest-card-subtitle">{b.feedstockType}</div>
+                </div>
 
-              {/* Capacity Progress Bar */}
-              <div className="bunker-progress-track">
-                <div
-                  className={`bunker-progress-fill ${b.fillingPercent > 85 ? 'fill-high' : b.fillingPercent < 50 ? 'fill-warning' : 'fill-optimal'}`}
-                  style={{ width: `${b.fillingPercent}%` }}
-                ></div>
-              </div>
+                {/* Capacity Progress Bar */}
+                <div className="bunker-progress-track">
+                  <div
+                    className={`bunker-progress-fill ${b.fillingPercent > 85 ? 'fill-high' : b.fillingPercent < 50 ? 'fill-warning' : 'fill-optimal'}`}
+                    style={{ width: `${b.fillingPercent}%` }}
+                  ></div>
+                </div>
 
-              <div className="harvest-kv-list">
-                <div className="harvest-kv-row">
-                  <span className="harvest-kv-label">Current Biomass Stock:</span>
-                  <span className="harvest-kv-val-mono">{b.currentStockMT.toLocaleString()} MT / {b.capacityMT.toLocaleString()} MT</span>
-                </div>
-                <div className="harvest-kv-row">
-                  <span className="harvest-kv-label">Ensiling Preservation:</span>
-                  <span className="harvest-kv-val-green">{b.ensilingType}</span>
-                </div>
-                <div className="harvest-kv-row">
-                  <span className="harvest-kv-label">Core Bunker Temp:</span>
-                  <span className="harvest-kv-val-mono">{b.temperatureC}°C (Anaerobic Active)</span>
-                </div>
-                <div className="harvest-kv-row">
-                  <span className="harvest-kv-label">Feedstock Security:</span>
-                  <span className="harvest-kv-val-purple">{b.retentionDays}</span>
+                <div className="harvest-kv-list">
+                  <div className="harvest-kv-row">
+                    <span className="harvest-kv-label">Current Biomass Stock:</span>
+                    <span className="harvest-kv-val-mono">{b.currentStockMT.toLocaleString()} MT / {b.capacityMT.toLocaleString()} MT</span>
+                  </div>
+                  <div className="harvest-kv-row">
+                    <span className="harvest-kv-label">Ensiling Preservation:</span>
+                    <span className="harvest-kv-val-green">{b.ensilingType}</span>
+                  </div>
+                  <div className="harvest-kv-row">
+                    <span className="harvest-kv-label">Core Bunker Temp:</span>
+                    <span className="harvest-kv-val-mono">{b.temperatureC}°C (Anaerobic Active)</span>
+                  </div>
+                  <div className="harvest-kv-row">
+                    <span className="harvest-kv-label">Feedstock Security:</span>
+                    <span className="harvest-kv-val-purple">{b.retentionDays}</span>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
         </>
       )}
 
@@ -1228,6 +1228,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                         onChange={(e) => handleFormChange('cutNumber', e.target.value)}
                         className="harvest-form-select"
                       >
+                        <option value="">-- Select Cut / Ratoon Cycle --</option>
                         <option value="Cut #1 of 7">Cut #1 of 7 (Virgin Harvest)</option>
                         <option value="Cut #2 of 7">Cut #2 of 7 (Ratoon 1)</option>
                         <option value="Cut #3 of 7">Cut #3 of 7 (Ratoon 2)</option>
@@ -1552,6 +1553,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                   <div className="harvest-form-group">
                     <label className="harvest-form-label">Maintenance Status</label>
                     <select className="harvest-form-select" value={fleetForm.maintenanceStatus} onChange={(e) => setFleetForm({ ...fleetForm, maintenanceStatus: e.target.value })}>
+                      <option value="">-- Select Maintenance Status --</option>
                       <option value="Operating Normal">Operating Normal</option>
                       <option value="Standby Ready">Standby Ready</option>
                       <option value="Active Hauling">Active Hauling</option>

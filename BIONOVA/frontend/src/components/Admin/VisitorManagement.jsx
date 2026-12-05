@@ -1,7 +1,8 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 import Sidebar from "../Sidebar.jsx";
 import Header from "../Header.jsx";
+import { STORAGE_KEYS, fetchLiveVisitorData } from "./visitors/visitorData";
 import {
   ShieldCheck,
   UserCheck,
@@ -173,6 +174,20 @@ const VisitorManagement = ({ onLogout }) => {
   const { submodule } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => {
+    if (!screenPerm.canView) return;
+    Promise.allSettled([
+      fetchLiveVisitorData(STORAGE_KEYS.VISITORS),
+      fetchLiveVisitorData(STORAGE_KEYS.REQUESTS),
+      fetchLiveVisitorData(STORAGE_KEYS.APPOINTMENTS),
+      fetchLiveVisitorData(STORAGE_KEYS.VEHICLES),
+      fetchLiveVisitorData(STORAGE_KEYS.MATERIAL_INWARD),
+      fetchLiveVisitorData(STORAGE_KEYS.MATERIAL_OUTWARD),
+      fetchLiveVisitorData(STORAGE_KEYS.SAFETY_CLEARANCE),
+      fetchLiveVisitorData(STORAGE_KEYS.CONFIG)
+    ]);
+  }, [screenPerm.canView]);
 
   // If unauthorized
   if (!screenPerm.canView) {

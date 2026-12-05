@@ -111,27 +111,30 @@ const ExpansionPipeline = () => {
     setIsModalOpen(true);
   };
 
-  const handleSaveProject = (e) => {
+  const handleSaveProject = async (e) => {
     e.preventDefault();
     if (!formData.name || !formData.location) {
       alert("Please provide Project Name and Location.");
       return;
     }
 
-    if (editingProject) {
-      savePipelineProject(formData, editingProject.id).then(res => {
+    try {
+      const payload = { ...formData };
+      if (!editingProject && typeof payload.id !== "number") {
+        delete payload.id;
+      }
+      if (editingProject) {
+        const res = await savePipelineProject(payload, editingProject.id);
         if (res) setProjects(prev => prev.map(p => p.id === editingProject.id ? res : p));
-      }).catch(err => console.warn(err));
-      setProjects((prev) =>
-        prev.map((p) => (p.id === editingProject.id ? { ...formData } : p))
-      );
-    } else {
-      savePipelineProject(formData).then(res => {
-        setProjects(prev => [res || formData, ...prev.filter(p => p.id !== formData.id)]);
-      }).catch(err => console.warn(err));
-      setProjects((prev) => [formData, ...prev]);
+      } else {
+        const res = await savePipelineProject(payload);
+        if (res) setProjects(prev => [res, ...prev]);
+      }
+      setIsModalOpen(false);
+    } catch (err) {
+      console.error("Failed to save pipeline project:", err);
+      alert("Failed to save project to database. Please try again.");
     }
-    setIsModalOpen(false);
   };
 
   const handleDelete = (id) => {

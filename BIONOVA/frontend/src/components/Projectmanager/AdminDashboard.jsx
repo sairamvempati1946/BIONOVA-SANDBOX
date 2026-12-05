@@ -457,14 +457,26 @@ const AdminDashboard = ({ userRole, onLogout }) => {
 
   const wipStatuses = ["WIP", "IN_PROGRESS", "IN PROGRESS", "SUBMIT_REVIEW", "UNDER_REVIEW", "UNDER REVIEW"];
   
-  const isTaskInactive = (t) => {
+  const isTaskClosed = (t) => {
     const s = ((t.taskSts?.statusNm || t.taskSts || t.status || "").toString()).toUpperCase().trim();
-    return s === "COMPLETED" || s === "CLOSED" || s === "HOLD" || s === "ON_HOLD" || s === "ON HOLD" || s === "INACTIVE" || s === "4" || s === "5" || t.sts === false || t.sts === "Inactive";
+    return s === "COMPLETED" || s === "CLOSED" || s === "4";
+  };
+
+  const isTaskHold = (t) => {
+    const s = ((t.taskSts?.statusNm || t.taskSts || t.status || "").toString()).toUpperCase().trim();
+    return s === "HOLD" || s === "ON_HOLD" || s === "ON HOLD" || s === "5";
+  };
+
+  const isTaskInactive = (t) => {
+    if (isTaskClosed(t)) return false;
+    const s = ((t.taskSts?.statusNm || t.taskSts || t.status || "").toString()).toUpperCase().trim();
+    const stsStr = (t.sts ?? "").toString().toUpperCase().trim();
+    return s === "INACTIVE" || t.sts === false || stsStr === "INACTIVE" || stsStr === "FALSE";
   };
 
   const td = {
     total: filteredTasks.length,
-    active: filteredTasks.filter(t => !isTaskInactive(t)).length,
+    active: filteredTasks.filter(t => !isTaskClosed(t) && !isTaskHold(t) && !isTaskInactive(t)).length,
     inactive: filteredTasks.filter(t => isTaskInactive(t)).length,
     completed: filteredTasks.filter(t => { const s = (t.taskSts || "").toUpperCase(); return s === "COMPLETED" || s === "CLOSED"; }).length,
     progress: filteredTasks.filter(t => wipStatuses.includes((t.taskSts || "").toUpperCase())).length,

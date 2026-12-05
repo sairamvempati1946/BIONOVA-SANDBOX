@@ -120,7 +120,7 @@ const BudgetVarianceTracker = () => {
     setIsModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.name) {
       alert("Please provide Cost Center Name.");
@@ -132,21 +132,23 @@ const BudgetVarianceTracker = () => {
       actualIncurred: Number(formData.actualIncurred),
       committedPO: Number(formData.committedPO || 0)
     };
-
-    if (editingItem) {
-      saveBudgetItem(cleanItem, editingItem.id).then(res => {
-        if (res) setCostCenters(prev => prev.map(c => c.id === editingItem.id ? res : c));
-      }).catch(err => console.warn(err));
-      setCostCenters((prev) =>
-        prev.map((c) => (c.id === editingItem.id ? cleanItem : c))
-      );
-    } else {
-      saveBudgetItem(cleanItem).then(res => {
-        if (res) setCostCenters(prev => [res, ...prev.filter(c => c.id !== cleanItem.id)]);
-      }).catch(err => console.warn(err));
-      setCostCenters((prev) => [cleanItem, ...prev]);
+    if (!editingItem && typeof cleanItem.id !== "number") {
+      delete cleanItem.id;
     }
-    setIsModalOpen(false);
+
+    try {
+      if (editingItem) {
+        const res = await saveBudgetItem(cleanItem, editingItem.id);
+        if (res) setCostCenters(prev => prev.map(c => c.id === editingItem.id ? res : c));
+      } else {
+        const res = await saveBudgetItem(cleanItem);
+        if (res) setCostCenters(prev => [res, ...prev]);
+      }
+      setIsModalOpen(false);
+    } catch (err) {
+      console.error("Failed to save budget item:", err);
+      alert("Failed to save budget item to database. Please try again.");
+    }
   };
 
   const handleDelete = (id) => {

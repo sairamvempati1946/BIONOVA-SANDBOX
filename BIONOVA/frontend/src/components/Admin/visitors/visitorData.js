@@ -202,9 +202,13 @@ export function saveStoredData(key, data) {
           const itemsToPost = newItems.length > 0 ? newItems : [data[0]];
           itemsToPost.forEach(item => {
             if (item) {
-              apiPost(endpoint, item).then(saved => {
-                if (saved && saved.id) item.id = saved.id;
-              }).catch(() => {});
+              const payload = { ...item };
+              if (typeof payload.id !== "number") {
+                delete payload.id;
+              }
+              apiPost(endpoint, payload).then(() => {
+                fetchLiveVisitorData(key).catch(() => {});
+              }).catch(err => console.warn(`DB create failed for ${key}:`, err));
             }
           });
         } else if (data.length < prev.length) {
@@ -212,7 +216,9 @@ export function saveStoredData(key, data) {
           const deletedItems = prev.filter(p => p.id && !data.some(d => d.id === p.id));
           deletedItems.forEach(item => {
             if (typeof item.id === 'number') {
-              apiDelete(`${endpoint}/${item.id}`).catch(() => {});
+              apiDelete(`${endpoint}/${item.id}`).then(() => {
+                fetchLiveVisitorData(key).catch(() => {});
+              }).catch(err => console.warn(`DB delete failed for ${key}:`, err));
             }
           });
         } else if (data.length === prev.length) {
@@ -220,11 +226,15 @@ export function saveStoredData(key, data) {
           const changed = data.find((item, idx) => JSON.stringify(item) !== JSON.stringify(prev[idx]));
           if (changed) {
             if (typeof changed.id === 'number') {
-              apiPut(`${endpoint}/${changed.id}`, changed).catch(() => {});
+              apiPut(`${endpoint}/${changed.id}`, changed).then(() => {
+                fetchLiveVisitorData(key).catch(() => {});
+              }).catch(err => console.warn(`DB update failed for ${key}:`, err));
             } else {
-              apiPost(endpoint, changed).then(saved => {
-                if (saved && saved.id) changed.id = saved.id;
-              }).catch(() => {});
+              const payload = { ...changed };
+              delete payload.id;
+              apiPost(endpoint, payload).then(() => {
+                fetchLiveVisitorData(key).catch(() => {});
+              }).catch(err => console.warn(`DB create failed for ${key}:`, err));
             }
           }
         }

@@ -472,6 +472,61 @@ const DepartmentMapping = ({ onLogout, userRole }) => {
     sts: true
   });
 
+  // Natural sequence comparison for Department Codes (e.g. DEPT-001, DEPT-002, ..., DEPT-010)
+  const compareDeptCodes = (codeA = "", codeB = "", nameA = "", nameB = "") => {
+    const a = String(codeA || "").trim();
+    const b = String(codeB || "").trim();
+
+    const matchA = a.match(/^(?:DEPT|DEP)-?(\d+)$/i);
+    const matchB = b.match(/^(?:DEPT|DEP)-?(\d+)$/i);
+
+    if (matchA && !matchB) return -1;
+    if (!matchA && matchB) return 1;
+
+    if (matchA && matchB) {
+      const numA = parseInt(matchA[1], 10);
+      const numB = parseInt(matchB[1], 10);
+      if (numA !== numB) return numA - numB;
+      return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+    }
+
+    if (a && b) {
+      const diff = a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+      if (diff !== 0) return diff;
+    } else if (a) {
+      return -1;
+    } else if (b) {
+      return 1;
+    }
+
+    return String(nameA || "").localeCompare(String(nameB || ""), undefined, { numeric: true, sensitivity: "base" });
+  };
+
+  const sortDepartmentsByCode = (list = []) =>
+    [...list].sort((a, b) =>
+      compareDeptCodes(
+        a?.deptCd || a?.deptCode || a?.code || "",
+        b?.deptCd || b?.deptCode || b?.code || "",
+        a?.deptNm,
+        b?.deptNm
+      )
+    );
+
+  const generateDepartmentCode = (dList = departments) => {
+    let maxNum = 0;
+    if (Array.isArray(dList)) {
+      dList.forEach(d => {
+        const code = d.deptCd || d.deptCode || d.code || "";
+        const match = code.match(/^DEPT-(\d+)$/i);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (!isNaN(num) && num > maxNum) maxNum = num;
+        }
+      });
+    }
+    return `DEPT-${String(maxNum + 1).padStart(3, "0")}`;
+  };
+
   // Fetch all mappings from backend
   const fetchMappings = async () => {
     try {
@@ -497,7 +552,7 @@ const DepartmentMapping = ({ onLogout, userRole }) => {
 
       if (compRes.ok) setCompanies(await compRes.json());
       if (plantRes.ok) setPlants(await plantRes.json());
-      if (deptRes.ok) setDepartments(await deptRes.json());
+      if (deptRes.ok) setDepartments(sortDepartmentsByCode(await deptRes.json()));
     } catch (err) {
       console.error("Error fetching metadata:", err);
     } finally {
@@ -599,10 +654,10 @@ const DepartmentMapping = ({ onLogout, userRole }) => {
         body: JSON.stringify(payload)
       });
       if (res.ok) {
-        // Re-fetch all departments
+        // Re-fetch all departments and keep them ordered by department code
         const deptRes = await fetch(`${API_BASE}/departments`, { headers: authHeaders() });
         if (deptRes.ok) {
-          const freshDepts = await deptRes.json();
+          const freshDepts = sortDepartmentsByCode(await deptRes.json());
           setDepartments(freshDepts);
           const newlyCreated = freshDepts.find(d => {
             const apiCode = d.deptCd || d.deptCode || "";
@@ -882,21 +937,38 @@ const DepartmentMapping = ({ onLogout, userRole }) => {
     return found ? found.descr : "N/A";
   };
 
-  const filteredMappings = mappings.filter(mapping => {
-    if (!tableSearchQuery) return true;
-    const searchLower = tableSearchQuery.toLowerCase();
-    const coyNmStr = getCompanyName(mapping.coyId).toLowerCase();
-    const pltNmStr = getPlantName(mapping.pltId).toLowerCase();
-    const deptCodeStr = getDeptCode(mapping.deptId).toLowerCase();
-    const deptNmStr = getDeptName(mapping.deptId).toLowerCase();
-    
-    return (
-      deptCodeStr.includes(searchLower) ||
-      coyNmStr.includes(searchLower) ||
-      pltNmStr.includes(searchLower) ||
-      deptNmStr.includes(searchLower)
-    );
-  });
+  const filteredMappings = mappings
+    .filter(mapping => {
+      if (!tableSearchQuery) return true;
+      const searchLower = tableSearchQuery.toLowerCase();
+      const coyNmStr = getCompanyName(mapping.coyId).toLowerCase();
+      const pltNmStr = getPlantName(mapping.pltId).toLowerCase();
+      const deptCodeStr = getDeptCode(mapping.deptId).toLowerCase();
+      const deptNmStr = getDeptName(mapping.deptId).toLowerCase();
+      
+      return (
+        deptCodeStr.includes(searchLower) ||
+        coyNmStr.includes(searchLower) ||
+        pltNmStr.includes(searchLower) ||
+        deptNmStr.includes(searchLower)
+      );
+    })
+    .sort((a, b) => {
+      const rawA = getDeptCode(a.deptId);
+      const rawB = getDeptCode(b.deptId);
+      const codeA = rawA === "N/A" ? "" : rawA;
+      const codeB = rawB === "N/A" ? "" : rawB;
+      const deptDiff = compareDeptCodes(codeA, codeB, getDeptName(a.deptId), getDeptName(b.deptId));
+      if (deptDiff !== 0) return deptDiff;
+
+      const coyDiff = getCompanyName(a.coyId).localeCompare(getCompanyName(b.coyId), undefined, { numeric: true, sensitivity: "base" });
+      if (coyDiff !== 0) return coyDiff;
+
+      const pltDiff = getPlantName(a.pltId).localeCompare(getPlantName(b.pltId), undefined, { numeric: true, sensitivity: "base" });
+      if (pltDiff !== 0) return pltDiff;
+
+      return Number(a.mapId || 0) - Number(b.mapId || 0);
+    });
 
   // Pagination logic
   const recordsPerPage = 10;
@@ -1071,7 +1143,15 @@ const DepartmentMapping = ({ onLogout, userRole }) => {
                               label: d.deptNm,
                               code: d.deptCd || d.deptCode || ""
                             }))}
-                            onCreate={!isViewing ? () => setShowDeptPopup(true) : undefined}
+                            onCreate={!isViewing ? () => {
+                              setNewDeptData({
+                                deptCode: generateDepartmentCode(departments),
+                                deptNm: "",
+                                descr: "",
+                                sts: true
+                              });
+                              setShowDeptPopup(true);
+                            } : undefined}
                             disabled={isViewing}
                           />
                         </label>

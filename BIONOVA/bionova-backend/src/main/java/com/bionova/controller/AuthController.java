@@ -68,7 +68,9 @@ public class AuthController {
     public ResponseEntity<Map<String, String>> forgotPassword(
             @RequestBody ForgotPasswordRequest request,
             @RequestHeader(value = "User-Agent", required = false) String userAgent,
-            @RequestHeader(value = "X-Client-Type", required = false) String clientTypeHeader) {
+            @RequestHeader(value = "X-Client-Type", required = false) String clientTypeHeader,
+            @RequestHeader(value = "Origin", required = false) String originHeader,
+            @RequestHeader(value = "Referer", required = false) String refererHeader) {
 
         try {
             String result = passwordResetService.sendResetLink(
@@ -78,7 +80,9 @@ public class AuthController {
                     request.getPlatform(),
                     request.getRedirectUrl(),
                     userAgent,
-                    clientTypeHeader
+                    clientTypeHeader,
+                    originHeader,
+                    refererHeader
             );
             if ("INVALID_EMAIL".equals(result)) {
                 return ResponseEntity.status(404).body(Map.of(
@@ -106,16 +110,21 @@ public class AuthController {
     @GetMapping("/open-reset")
     public ResponseEntity<String> openResetInApp(
             @RequestParam("token") String token,
-            @RequestParam(value = "target", required = false, defaultValue = "app") String target) {
+            @RequestParam(value = "target", required = false, defaultValue = "app") String target,
+            @RequestParam(value = "webBase", required = false) String webBase) {
 
         String schemeLink = "bionova://reset-password?token=" + token;
         String intentLink = "intent://reset-password?token=" + token + "#Intent;scheme=bionova;package=com.example.cbg_app;end";
         
-        String cleanBase = (baseUrl != null && !baseUrl.trim().isEmpty()) ? baseUrl.trim() : "https://bionova-sable.vercel.app";
-        if (!cleanBase.contains("/reset-password")) {
-            if (cleanBase.endsWith("/")) {
+        String cleanBase = (webBase != null && passwordResetService.isAllowedWebOriginOrUrl(webBase))
+                ? webBase.trim()
+                : ((baseUrl != null && !baseUrl.trim().isEmpty()) ? baseUrl.trim() : "https://bionova-sable.vercel.app");
+        if (!cleanBase.contains("?")) {
+            while (cleanBase.endsWith("/")) {
                 cleanBase = cleanBase.substring(0, cleanBase.length() - 1);
             }
+        }
+        if (!cleanBase.contains("/reset-password")) {
             cleanBase = cleanBase + "/reset-password";
         }
         String webLink = cleanBase + (cleanBase.contains("?") ? "&" : "?") + "token=" + token;

@@ -9,6 +9,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.logging.Logger;
@@ -38,6 +41,9 @@ public class PasswordResetService {
     @Value("${app.mail.async:true}")
     private boolean asyncMail;
 
+    @Value("${app.cors.allowed-origins:http://localhost:5173}")
+    private String allowedOrigins;
+
     public PasswordResetService(EmployeeRepository employeeRepository,
                                 PasswordResetTokenRepository tokenRepository,
                                 EmailService emailService,
@@ -56,12 +62,19 @@ public class PasswordResetService {
         return sendResetLink(email, null, null, null, null, null, null);
     }
 
+    @Transactional
+    public String sendResetLink(String email, String source, String client, String platform,
+                                String redirectUrl, String userAgent, String clientTypeHeader) {
+        return sendResetLink(email, source, client, platform, redirectUrl, userAgent, clientTypeHeader, null, null);
+    }
+
     /**
      * Step 1 — User enters email → generate token → send reset link (App vs Web)
      */
     @Transactional
     public String sendResetLink(String email, String source, String client, String platform,
-                                String redirectUrl, String userAgent, String clientTypeHeader) {
+                                String redirectUrl, String userAgent, String clientTypeHeader,
+                                String originHeader, String refererHeader) {
         String cleanEmail = email != null ? email.trim() : "";
         if (cleanEmail.isEmpty()) {
             return "INVALID_EMAIL";
@@ -92,11 +105,12 @@ public class PasswordResetService {
         tokenRepository.saveAndFlush(resetToken);
 
         boolean isApp = isAppRequest(source, client, platform, userAgent, clientTypeHeader);
-        String resetLink = buildResetLink(token, isApp, redirectUrl);
+        String resolvedWebBase = resolveWebBaseUrl(redirectUrl, originHeader, refererHeader);
+        String resetLink = buildResetLink(token, isApp, redirectUrl, resolvedWebBase);
 
         log.info("Generating password reset link for email=" + targetEmail + " (isApp=" + isApp + "): " + resetLink);
 
-        sendEmail(targetEmail, employee.getFirstName(), resetLink, isApp, token);
+        sendEmail(targetEmail, employee.getFirstName(), resetLink, isApp, token, resolvedWebBase);
 
         return "Password reset link has been sent to your email.";
     }
@@ -125,36 +139,149 @@ public class PasswordResetService {
 
     private String formatWebResetUrl(String base, String token) {
         String trimmed = (base != null && !base.trim().isEmpty()) ? base.trim() : "https://bionova-sable.vercel.app";
-        if (!trimmed.contains("/reset-password")) {
-            if (trimmed.endsWith("/")) {
+        if (!trimmed.contains("?")) {
+            while (trimmed.endsWith("/")) {
                 trimmed = trimmed.substring(0, trimmed.length() - 1);
             }
+        }
+        if (!trimmed.contains("/reset-password")) {
             trimmed = trimmed + "/reset-password";
         }
         String separator = trimmed.contains("?") ? "&" : "?";
         return trimmed + separator + "token=" + token;
     }
 
-    private String buildResetLink(String token, boolean isApp, String customRedirectUrl) {
-        if (customRedirectUrl != null && !customRedirectUrl.trim().isEmpty()) {
-            String separator = customRedirectUrl.contains("?") ? "&" : "?";
-            return customRedirectUrl.trim() + separator + "token=" + token;
+    /**
+     * Checks whether a redirect URL / Origin belongs to a permitted web frontend (localhost, Vercel, or configured origin).
+     */
+    public boolean isAllowedWebOriginOrUrl(String rawUrl) {
+        if (rawUrl == null) {
+            return false;
+        }
+        String trimmed = rawUrl.trim();
+        if (trimmed.isEmpty() || "null".equalsIgnoreCase(trimmed)) {
+            return false;
+        }
+        try {
+            URI uri = URI.create(trimmed);
+            String scheme = uri.getScheme();
+            String host = uri.getHost();
+            if (scheme == null || host == null) {
+                return false;
+            }
+            if (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme)) {
+                return false;
+            }
+            String hostLower = host.toLowerCase();
+            if ("localhost".equals(hostLower) || "127.0.0.1".equals(hostLower) || "[::1]".equals(hostLower)) {
+                // Avoid resolving to backend API host/port (e.g. Swagger UI on serverBaseUrl)
+                return !matchesServerBaseAuthority(uri);
+            }
+            if (hostLower.endsWith(".vercel.app")) {
+                return true;
+            }
+            if (matchesUriHost(baseUrl, hostLower)) {
+                return true;
+            }
+            if (allowedOrigins != null) {
+                for (String origin : allowedOrigins.split(",")) {
+                    String candidate = origin.trim();
+                    if (!candidate.isEmpty() && !candidate.contains("*") && matchesUriHost(candidate, hostLower)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean matchesServerBaseAuthority(URI candidateUri) {
+        try {
+            if (serverBaseUrl == null || serverBaseUrl.trim().isEmpty()) {
+                return false;
+            }
+            URI serverUri = URI.create(serverBaseUrl.trim());
+            if (serverUri.getHost() == null || candidateUri.getHost() == null) {
+                return false;
+            }
+            return serverUri.getHost().equalsIgnoreCase(candidateUri.getHost())
+                    && serverUri.getPort() == candidateUri.getPort();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean matchesUriHost(String urlString, String expectedHostLower) {
+        try {
+            if (urlString == null || urlString.trim().isEmpty()) {
+                return false;
+            }
+            URI uri = URI.create(urlString.trim());
+            return uri.getHost() != null && uri.getHost().equalsIgnoreCase(expectedHostLower);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String extractOrigin(String rawUrl) {
+        try {
+            URI uri = URI.create(rawUrl.trim());
+            int port = uri.getPort();
+            return uri.getScheme().toLowerCase() + "://" + uri.getHost() + (port != -1 ? ":" + port : "");
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String resolveWebBaseUrl(String customRedirectUrl, String originHeader, String refererHeader) {
+        if (customRedirectUrl != null && isHttpUrl(customRedirectUrl) && isAllowedWebOriginOrUrl(customRedirectUrl)) {
+            return customRedirectUrl.trim();
+        }
+        if (originHeader != null && isAllowedWebOriginOrUrl(originHeader)) {
+            String origin = extractOrigin(originHeader);
+            if (origin != null) {
+                return origin;
+            }
+        }
+        if (refererHeader != null && isAllowedWebOriginOrUrl(refererHeader)) {
+            String origin = extractOrigin(refererHeader);
+            if (origin != null) {
+                return origin;
+            }
+        }
+        return (baseUrl != null && !baseUrl.trim().isEmpty()) ? baseUrl.trim() : "https://bionova-sable.vercel.app";
+    }
+
+    private boolean isHttpUrl(String url) {
+        String lower = url.trim().toLowerCase();
+        return lower.startsWith("http://") || lower.startsWith("https://");
+    }
+
+    private String buildResetLink(String token, boolean isApp, String customRedirectUrl, String resolvedWebBase) {
+        // Preserve custom non-HTTP deep-link schemes (e.g. bionova://reset-password)
+        if (customRedirectUrl != null && !customRedirectUrl.trim().isEmpty() && !isHttpUrl(customRedirectUrl)) {
+            String trimmed = customRedirectUrl.trim();
+            String separator = trimmed.contains("?") ? "&" : "?";
+            return trimmed + separator + "token=" + token;
         }
         if (isApp) {
             // For app requests, use HTTP/HTTPS smart bridge link so Gmail/Outlook email clients render it as a clickable button
             String targetBridge = serverBaseUrl.trim() + "/api/auth/open-reset";
             String separator = targetBridge.contains("?") ? "&" : "?";
-            return targetBridge + separator + "token=" + token;
+            String encodedWebBase = URLEncoder.encode(resolvedWebBase, StandardCharsets.UTF_8);
+            return targetBridge + separator + "token=" + token + "&webBase=" + encodedWebBase;
         } else {
-            // For web requests, use web base URL pointing to /reset-password (e.g. http://localhost:5173/reset-password?token=...)
-            return formatWebResetUrl(baseUrl, token);
+            // For web requests, use the originating frontend URL (local / sable / sandbox)
+            return formatWebResetUrl(resolvedWebBase, token);
         }
     }
 
-    private void sendEmail(String toEmail, String firstName, String resetLink, boolean isApp, String token) {
+    private void sendEmail(String toEmail, String firstName, String resetLink, boolean isApp, String token, String resolvedWebBase) {
         String name = (firstName != null && !firstName.isEmpty()) ? firstName : "User";
         String subject = "BIONOVA – Password Reset Request";
-        String webResetLink = formatWebResetUrl(baseUrl, token);
+        String webResetLink = formatWebResetUrl(resolvedWebBase, token);
 
         String htmlContent = "<!DOCTYPE html>" +
                 "<html><head><meta charset='utf-8'/></head>" +

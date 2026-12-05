@@ -4,19 +4,14 @@ import com.bionova.entity.Employee;
 import com.bionova.entity.PasswordResetToken;
 import com.bionova.repository.EmployeeRepository;
 import com.bionova.repository.PasswordResetTokenRepository;
-import jakarta.mail.internet.MimeMessage;
 import jakarta.transaction.Transactional;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
 import java.util.logging.Logger;
-import java.util.logging.Level;
 
 @Service
 public class PasswordResetService {
@@ -25,7 +20,7 @@ public class PasswordResetService {
 
     private final EmployeeRepository employeeRepository;
     private final PasswordResetTokenRepository tokenRepository;
-    private final JavaMailSender mailSender;
+    private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
 
     @Value("${app.base-url:https://bionova-sable.vercel.app}")
@@ -40,16 +35,16 @@ public class PasswordResetService {
     @Value("${app.mobile-app-link-url:https://bionova-rjii.onrender.com/reset-password}")
     private String mobileAppLinkUrl;
 
-    @Value("${spring.mail.username:}")
-    private String fromEmail;
+    @Value("${app.mail.async:true}")
+    private boolean asyncMail;
 
     public PasswordResetService(EmployeeRepository employeeRepository,
                                 PasswordResetTokenRepository tokenRepository,
-                                JavaMailSender mailSender,
+                                EmailService emailService,
                                 PasswordEncoder passwordEncoder) {
         this.employeeRepository = employeeRepository;
         this.tokenRepository = tokenRepository;
-        this.mailSender = mailSender;
+        this.emailService = emailService;
         this.passwordEncoder = passwordEncoder;
     }
 
@@ -78,13 +73,13 @@ public class PasswordResetService {
             return "INVALID_EMAIL";
         }
 
+        // Verify mail transport is configured & reachable before saving/returning
+        emailService.verifyResetMailTransportReady();
+
         String targetEmail = employee.getEmail() != null ? employee.getEmail().trim() : cleanEmail;
 
-        // Delete any existing tokens for this email
-        tokenRepository.deleteByEmail(targetEmail);
-        if (!targetEmail.equals(cleanEmail)) {
-            tokenRepository.deleteByEmail(cleanEmail);
-        }
+        // Single-statement delete avoids extra SELECT + per-row DELETE roundtrips
+        tokenRepository.deleteByEmailIgnoreCase(targetEmail);
 
         // Generate a secure random token
         String token = UUID.randomUUID().toString();
@@ -94,14 +89,13 @@ public class PasswordResetService {
         resetToken.setEmail(targetEmail);
         resetToken.setExpiresAt(LocalDateTime.now().plusMinutes(30));
         resetToken.setUsed(false);
-        tokenRepository.save(resetToken);
+        tokenRepository.saveAndFlush(resetToken);
 
         boolean isApp = isAppRequest(source, client, platform, userAgent, clientTypeHeader);
         String resetLink = buildResetLink(token, isApp, redirectUrl);
 
         log.info("Generating password reset link for email=" + targetEmail + " (isApp=" + isApp + "): " + resetLink);
 
-        // Send Email (HTML with fallback) — propagates failure if SMTP send fails
         sendEmail(targetEmail, employee.getFirstName(), resetLink, isApp, token);
 
         return "Password reset link has been sent to your email.";
@@ -187,31 +181,10 @@ public class PasswordResetService {
                 "If you did NOT request this, please ignore this email.\n\n" +
                 "– BIONOVA Team";
 
-        if (fromEmail == null || fromEmail.trim().isEmpty()) {
-            throw new IllegalStateException("Email service is not configured (MAIL_USERNAME is empty).");
-        }
-
-        try {
-            MimeMessage mimeMessage = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
-            helper.setFrom(fromEmail);
-            helper.setTo(toEmail);
-            helper.setSubject(subject);
-            helper.setText(textContent, htmlContent);
-            mailSender.send(mimeMessage);
-        } catch (Exception e) {
-            log.log(Level.WARNING, "Failed to send MimeMessage HTML email for reset link, falling back to SimpleMailMessage: " + e.getMessage());
-            try {
-                SimpleMailMessage message = new SimpleMailMessage();
-                message.setFrom(fromEmail);
-                message.setTo(toEmail);
-                message.setSubject(subject);
-                message.setText(textContent);
-                mailSender.send(message);
-            } catch (Exception ex) {
-                log.log(Level.SEVERE, "Failed to send SimpleMailMessage for password reset: " + ex.getMessage(), ex);
-                throw new IllegalStateException("Failed to send password reset email: " + ex.getMessage(), ex);
-            }
+        if (asyncMail) {
+            emailService.sendPasswordResetEmailAsync(toEmail, subject, textContent, htmlContent);
+        } else {
+            emailService.sendPasswordResetEmailSync(toEmail, subject, textContent, htmlContent);
         }
     }
 

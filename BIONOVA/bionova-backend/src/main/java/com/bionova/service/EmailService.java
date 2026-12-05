@@ -1,20 +1,77 @@
 package com.bionova.service;
 
-import jakarta.mail.MessagingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
+
+import java.net.InetSocketAddress;
+import java.net.Socket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.concurrent.CompletableFuture;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 @Service
 public class EmailService {
 
+    private static final Logger log = Logger.getLogger(EmailService.class.getName());
+    private static final int PROBE_TIMEOUT_MS = 1800;
+    private static final long PROBE_RETRY_INTERVAL_MS = 60_000L;
+
     @Autowired
     private JavaMailSender mailSender;
 
-    @org.springframework.beans.factory.annotation.Value("${spring.mail.username:admin@bionova.com}")
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Value("${spring.mail.host:smtp.gmail.com}")
+    private String mailHost;
+
+    @Value("${spring.mail.port:587}")
+    private int mailPort;
+
+    @Value("${spring.mail.username:}")
+    private String mailUsername;
+
+    @Value("${spring.mail.password:}")
+    private String mailPassword;
+
+    @Value("${app.mail.from-email:${spring.mail.username:admin@bionova.com}}")
     private String fromEmail;
+
+    @Value("${app.mail.brevo-api-key:}")
+    private String brevoApiKey;
+
+    @Value("${app.mail.resend-api-key:}")
+    private String resendApiKey;
+
+    @Value("${app.mail.webhook-url:}")
+    private String webhookUrl;
+
+    private final HttpClient httpClient = HttpClient.newBuilder()
+            .connectTimeout(Duration.ofSeconds(5))
+            .followRedirects(HttpClient.Redirect.NORMAL)
+            .build();
+
+    private volatile Integer cachedWorkingSmtpPort = null;
+    private volatile long lastProbeTimestampMs = 0L;
 
     public void sendWelcomeEmail(String toEmail, String rawPassword, String websiteUrl) {
         if (toEmail == null || toEmail.trim().isEmpty()) {
@@ -287,5 +344,234 @@ public class EmailService {
         } catch (Exception e) {
             System.err.println("Failed to send external task reassign email to: " + toEmail + " - Error: " + e.getMessage());
         }
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void warmMailTransportProbe() {
+        if (hasHttpsTransport()) {
+            return;
+        }
+        CompletableFuture.runAsync(this::probeWorkingSmtpPort);
+    }
+
+    public boolean hasHttpsTransport() {
+        return !isBlank(webhookUrl) || !isBlank(brevoApiKey) || !isBlank(resendApiKey);
+    }
+
+    public void verifyResetMailTransportReady() {
+        if (hasHttpsTransport()) {
+            return;
+        }
+        if (isBlank(mailUsername) || isBlank(mailPassword)) {
+            throw new IllegalStateException(
+                    "Email service is not configured (set MAIL_USERNAME/MAIL_PASSWORD or BREVO_API_KEY/RESEND_API_KEY/MAIL_WEBHOOK_URL)."
+            );
+        }
+        int port = resolveReachableSmtpPort();
+        if (port <= 0) {
+            throw new IllegalStateException(
+                    "Mail server unreachable from this host (SMTP ports 465 and 587 timed out or are blocked by hosting firewall). "
+                    + "Configure BREVO_API_KEY, RESEND_API_KEY, or MAIL_WEBHOOK_URL to send email over HTTPS port 443."
+            );
+        }
+    }
+
+    @Async
+    public void sendPasswordResetEmailAsync(String toEmail, String subject, String textContent, String htmlContent) {
+        try {
+            sendPasswordResetEmailSync(toEmail, subject, textContent, htmlContent);
+        } catch (Exception ex) {
+            log.log(Level.SEVERE, "Async password reset email failed for " + toEmail + ": " + ex.getMessage(), ex);
+        }
+    }
+
+    public void sendPasswordResetEmailSync(String toEmail, String subject, String textContent, String htmlContent) {
+        if (!isBlank(webhookUrl)) {
+            sendViaWebhook(toEmail, subject, textContent, htmlContent);
+            return;
+        }
+        if (!isBlank(brevoApiKey)) {
+            sendViaBrevo(toEmail, subject, textContent, htmlContent);
+            return;
+        }
+        if (!isBlank(resendApiKey)) {
+            sendViaResend(toEmail, subject, textContent, htmlContent);
+            return;
+        }
+
+        int primaryPort = resolveReachableSmtpPort();
+        if (primaryPort <= 0) {
+            primaryPort = (mailPort == 465 || mailPort == 587) ? mailPort : 465;
+        }
+        int fallbackPort = (primaryPort == 465) ? 587 : 465;
+
+        try {
+            sendViaSmtpPort(primaryPort, toEmail, subject, textContent, htmlContent);
+        } catch (Exception primaryErr) {
+            log.log(Level.WARNING, "SMTP send on port " + primaryPort + " failed (" + primaryErr.getMessage() + "), retrying port " + fallbackPort);
+            try {
+                sendViaSmtpPort(fallbackPort, toEmail, subject, textContent, htmlContent);
+                cachedWorkingSmtpPort = fallbackPort;
+            } catch (Exception fallbackErr) {
+                throw new IllegalStateException("Failed to send password reset email: " + fallbackErr.getMessage(), fallbackErr);
+            }
+        }
+    }
+
+    private int resolveReachableSmtpPort() {
+        long now = System.currentTimeMillis();
+        Integer cached = cachedWorkingSmtpPort;
+        if (cached != null && cached > 0) {
+            return cached;
+        }
+        if (cached != null && cached == -1 && (now - lastProbeTimestampMs) < PROBE_RETRY_INTERVAL_MS) {
+            return -1;
+        }
+        return probeWorkingSmtpPort();
+    }
+
+    private synchronized int probeWorkingSmtpPort() {
+        String host = isBlank(mailHost) ? "smtp.gmail.com" : mailHost.trim();
+        CompletableFuture<Boolean> port465 = CompletableFuture.supplyAsync(() -> isTcpPortOpen(host, 465));
+        CompletableFuture<Boolean> port587 = CompletableFuture.supplyAsync(() -> isTcpPortOpen(host, 587));
+        CompletableFuture.allOf(port465, port587).join();
+
+        int resolved = -1;
+        if (Boolean.TRUE.equals(port465.join())) {
+            resolved = 465;
+        } else if (Boolean.TRUE.equals(port587.join())) {
+            resolved = 587;
+        }
+        cachedWorkingSmtpPort = resolved;
+        lastProbeTimestampMs = System.currentTimeMillis();
+        log.info("SMTP probe to " + host + " resolved port=" + resolved);
+        return resolved;
+    }
+
+    private boolean isTcpPortOpen(String host, int port) {
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress(host, port), PROBE_TIMEOUT_MS);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void sendViaSmtpPort(int port, String toEmail, String subject, String textContent, String htmlContent) throws Exception {
+        JavaMailSenderImpl sender = new JavaMailSenderImpl();
+        sender.setHost(isBlank(mailHost) ? "smtp.gmail.com" : mailHost.trim());
+        sender.setPort(port);
+        sender.setUsername(mailUsername);
+        sender.setPassword(mailPassword);
+
+        Properties props = sender.getJavaMailProperties();
+        props.put("mail.transport.protocol", "smtp");
+        props.put("mail.smtp.auth", "true");
+        props.put("mail.smtp.connectiontimeout", "4000");
+        props.put("mail.smtp.timeout", "4000");
+        props.put("mail.smtp.writetimeout", "4000");
+        if (port == 465) {
+            props.put("mail.smtp.ssl.enable", "true");
+            props.put("mail.smtp.starttls.enable", "false");
+        } else {
+            props.put("mail.smtp.starttls.enable", "true");
+            props.put("mail.smtp.ssl.enable", "false");
+        }
+
+        String senderAddr = !isBlank(fromEmail) ? fromEmail.trim() : mailUsername.trim();
+        try {
+            MimeMessage mimeMessage = sender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
+            helper.setFrom(senderAddr);
+            helper.setTo(toEmail);
+            helper.setSubject(subject);
+            helper.setText(textContent, htmlContent);
+            sender.send(mimeMessage);
+        } catch (Exception htmlErr) {
+            if (isConnectionFailure(htmlErr)) {
+                throw htmlErr;
+            }
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom(senderAddr);
+            message.setTo(toEmail);
+            message.setSubject(subject);
+            message.setText(textContent);
+            sender.send(message);
+        }
+    }
+
+    private boolean isConnectionFailure(Throwable err) {
+        Throwable cur = err;
+        while (cur != null) {
+            String name = cur.getClass().getSimpleName();
+            if (name.contains("MailConnectException") || name.contains("ConnectException") || name.contains("SocketTimeoutException")) {
+                return true;
+            }
+            cur = cur.getCause();
+        }
+        return false;
+    }
+
+    private void sendViaWebhook(String toEmail, String subject, String textContent, String htmlContent) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("to", toEmail);
+        body.put("subject", subject);
+        body.put("text", textContent);
+        body.put("html", htmlContent);
+        body.put("from", !isBlank(fromEmail) ? fromEmail.trim() : mailUsername);
+        postJson(webhookUrl.trim(), Map.of("Content-Type", "application/json"), body, "Webhook");
+    }
+
+    private void sendViaBrevo(String toEmail, String subject, String textContent, String htmlContent) {
+        String senderAddr = !isBlank(fromEmail) ? fromEmail.trim() : "no-reply@bionova.app";
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("sender", Map.of("name", "BioNova", "email", senderAddr));
+        body.put("to", List.of(Map.of("email", toEmail)));
+        body.put("subject", subject);
+        body.put("htmlContent", htmlContent);
+        body.put("textContent", textContent);
+        postJson(
+                "https://api.brevo.com/v3/smtp/email",
+                Map.of("Content-Type", "application/json", "api-key", brevoApiKey.trim()),
+                body,
+                "Brevo"
+        );
+    }
+
+    private void sendViaResend(String toEmail, String subject, String textContent, String htmlContent) {
+        String senderAddr = !isBlank(fromEmail) ? fromEmail.trim() : "BioNova <onboarding@resend.dev>";
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("from", senderAddr);
+        body.put("to", List.of(toEmail));
+        body.put("subject", subject);
+        body.put("html", htmlContent);
+        body.put("text", textContent);
+        postJson(
+                "https://api.resend.com/emails",
+                Map.of("Content-Type", "application/json", "Authorization", "Bearer " + resendApiKey.trim()),
+                body,
+                "Resend"
+        );
+    }
+
+    private void postJson(String url, Map<String, String> headers, Map<String, Object> payload, String provider) {
+        try {
+            String json = objectMapper.writeValueAsString(payload);
+            HttpRequest.Builder reqBuilder = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(6))
+                    .POST(HttpRequest.BodyPublishers.ofString(json));
+            headers.forEach(reqBuilder::header);
+            HttpResponse<String> response = httpClient.send(reqBuilder.build(), HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                throw new IllegalStateException(provider + " API failed (" + response.statusCode() + "): " + response.body());
+            }
+        } catch (Exception ex) {
+            throw new IllegalStateException(provider + " email delivery failed: " + ex.getMessage(), ex);
+        }
+    }
+
+    private boolean isBlank(String val) {
+        return val == null || val.trim().isEmpty();
     }
 }

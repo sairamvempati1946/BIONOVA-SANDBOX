@@ -524,9 +524,11 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
                     <option value="">-- Select Item Code --</option>
-                    {(masterData.CIVIL_BOM?.ITEM || DEFAULT_MASTER_DATA.CIVIL_BOM.ITEM).map(it => (
-                      <option key={it.code} value={it.code}>{it.label}</option>
-                    ))}
+                    {(masterData.CIVIL_BOM?.ITEM || DEFAULT_MASTER_DATA.CIVIL_BOM.ITEM)
+                      .filter(it => !formData.discipline || !it.metadata || it.metadata === formData.discipline)
+                      .map(it => (
+                        <option key={it.code} value={it.code}>{it.label}</option>
+                      ))}
                   </select>
                 </div>
 
@@ -554,7 +556,18 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                   <select
                     required
                     value={formData.category || ""}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                    onChange={(e) => {
+                      const cat = e.target.value;
+                      const categoryUomMap = {
+                        "Concrete Grades": "Cu.m",
+                        "TMT Rebars": "MT",
+                        "Structural Steel": "MT",
+                        "Cement & Aggregates": "Bags (50Kg)",
+                        "Mechanical Equipment": "Nos",
+                        "Electrical & Power": "Nos",
+                      };
+                      setFormData({ ...formData, category: cat, uom: categoryUomMap[cat] || formData.uom });
+                    }}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
                     <option value="">-- Select Category --</option>

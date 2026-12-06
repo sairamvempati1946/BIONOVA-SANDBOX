@@ -23,7 +23,7 @@ import {
   ArrowLeft,
   Save
 } from "lucide-react";
-import { getPipelineProjects } from "./executiveApi";
+import { getPipelineProjects, savePipelineProject, deletePipelineProject } from "./executiveApi";
 import TableActionMenu from "../../TableActionMenu.jsx";
 
 const INITIAL_ANALYTICS = [];
@@ -131,11 +131,30 @@ const CapexAnalyticsDashboard = () => {
       monthlyBurn: Number(formData.monthlyBurn)
     };
 
+    const pipelinePayload = {
+      projectCode: typeof cleanItem.id === "string" ? cleanItem.id : undefined,
+      name: cleanItem.project,
+      upcomingMilestone: cleanItem.engineeringPackage,
+      capexApproved: cleanItem.approvedCapex,
+      capexSpent: cleanItem.actualSpent,
+      completionPct: cleanItem.actualProgress,
+      capacity: cleanItem.digesterCapacity,
+      targetCommissioning: cleanItem.plannedFinish,
+      status: cleanItem.health,
+      leadPM: cleanItem.leadEngineer,
+      stage: cleanItem.engineeringPackage,
+    };
+
     if (editingItem) {
+      const numericId = !isNaN(Number(editingItem.id)) ? editingItem.id : null;
+      savePipelineProject(pipelinePayload, numericId).catch(err => console.warn(err));
       setData((prev) =>
         prev.map((i) => (i.id === editingItem.id ? cleanItem : i))
       );
     } else {
+      savePipelineProject(pipelinePayload).then(res => {
+        if (res) setData(prev => [{ ...cleanItem, id: res.id || cleanItem.id }, ...prev.filter(i => i.id !== cleanItem.id)]);
+      }).catch(err => console.warn(err));
       setData((prev) => [cleanItem, ...prev]);
     }
     setIsModalOpen(false);

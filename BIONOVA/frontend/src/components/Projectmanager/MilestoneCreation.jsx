@@ -526,9 +526,9 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
     let maxNum = 0;
     const projectMilestonesOnly = actualPrjId
       ? actualList.filter(m => {
-          const mPrj = m.projectId || m.drftPrjId || m.drft_prj_id || m.prjId || m.prj_id;
-          return String(mPrj) === String(actualPrjId);
-        })
+        const mPrj = m.projectId || m.drftPrjId || m.drft_prj_id || m.prjId || m.prj_id;
+        return String(mPrj) === String(actualPrjId);
+      })
       : actualList;
 
     projectMilestonesOnly.forEach(m => {
@@ -729,7 +729,7 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
     if (location.state?.createMode || location.state?.projectId || location.state?.taskMode) {
       if (location.state?.projectId) {
         const pId = String(location.state.projectId);
-        
+
         // Fetch project milestones immediately to get exact count even before loadAllData finishes
         fetch(`${API_BASE}/milestone-drafts/by-project/${pId}`, { headers: authHeaders() })
           .then(res => res.ok ? res.json() : [])
@@ -743,7 +743,7 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
               }));
             }
           })
-          .catch(() => {});
+          .catch(() => { });
 
         setMilestone(prev => ({
           ...prev,
@@ -936,6 +936,9 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
       if (!milestone.mlstm_cd) { errors.mlstm_cd = "Milestone code is required"; isValid = false; }
       else if (milestone.mlstm_cd.length > 10) { errors.mlstm_cd = "Max 10 characters"; isValid = false; }
       if (!milestone.mlstm_ttl) { errors.mlstm_ttl = "Title is required"; isValid = false; }
+      else if (milestone.mlstm_ttl.length > 255) { errors.mlstm_ttl = "Title cannot exceed 255 characters"; isValid = false; }
+      if (milestone.mlstm_desc && milestone.mlstm_desc.length > 255) { errors.mlstm_desc = "Description cannot exceed 255 characters"; isValid = false; }
+      if (milestone.addl_rem && milestone.addl_rem.length > 255) { errors.addl_rem = "Additional remarks cannot exceed 255 characters"; isValid = false; }
       if (!milestone.mlstm_days || parseInt(milestone.mlstm_days) <= 0) {
         errors.mlstm_days = "Valid duration is required";
         isValid = false;
@@ -1817,7 +1820,11 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
     } catch (err) {
       console.error("Submit error:", err);
       setIsSubmitting(false);
-      triggerAlert("error", "Submission Failed", err.message || "Failed to save milestone.");
+      const rawMsg = err.message || "Failed to save milestone.";
+      const friendlyMsg = rawMsg.includes("value too long for type character varying")
+        ? "Description or text field exceeds the maximum allowed length of 250 characters."
+        : rawMsg;
+      triggerAlert("error", "Submission Failed", friendlyMsg);
     }
   };
 
@@ -2432,8 +2439,14 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
             {getTaskError(editingTaskIndex, "task_nm") && <small className="mc-error-text">{getTaskError(editingTaskIndex, "task_nm")}</small>}
           </label>
         </div>
-        <label className="mc-field"><span>Task Description</span>
-          <textarea value={selectedTask.task_desc || ""} onChange={(e) => updateTask("task_desc", e.target.value)} placeholder="Enter task description" rows={1} />
+        <label className="mc-field">
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span>Task Description</span>
+            <small style={{ color: (selectedTask.task_desc || "").length > 250 ? "#dc2626" : "#64748b", fontWeight: (selectedTask.task_desc || "").length > 250 ? 600 : 400 }}>
+              {(selectedTask.task_desc || "").length}/250{(selectedTask.task_desc || "").length > 250 ? " (Character limit exceeded)" : ""}
+            </small>
+          </div>
+          <textarea value={selectedTask.task_desc || ""} onChange={(e) => updateTask("task_desc", e.target.value)} placeholder="Enter task description" rows={1} className={(selectedTask.task_desc || "").length > 250 ? "mc-error" : ""} />
         </label>
         <div className="mc-radio-row">
           <strong>Task Type <b>*</b></strong>
@@ -2564,14 +2577,13 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
                 <label className="mc-field"><span>Dependency Type <b>*</b></span>
                   <select value={selectedTask.task_dep_typ || ""} onChange={(e) => updateTask("task_dep_typ", e.target.value)}>
                     <option value="">Select Dependency Type</option>
-                    {dependencyTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}
+                    {dependencyTypes.filter(type => type.value?.toUpperCase() !== "INDEPENDENT" && type.label !== "Independent").map(type => <option key={type.value} value={type.value}>{type.label}</option>)}
                   </select>
                 </label>
               </div>
               <div className="mc-dependency-scenario">
                 <strong>How dates will be calculated:</strong>
                 <ul>
-                  <li><span className="mc-dep-badge independent">Independent</span> Task starts on milestone first day</li>
                   <li><span className="mc-dep-badge sequential">Sequential</span> Task starts after dependent task completes</li>
                   <li><span className="mc-dep-badge parallel">Parallel</span> Task starts same day as dependent task</li>
                 </ul>
@@ -2902,7 +2914,15 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
             </label>
           </div>
           <div className="mc-form-grid" style={{ marginTop: '12px' }}>
-            <label className="mc-field"><span>Description</span><textarea value={milestone.mlstm_desc || ""} onChange={(e) => updateMilestone("mlstm_desc", e.target.value)} placeholder="Enter milestone description" rows={2} /></label>
+            <label className="mc-field">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span>Description</span>
+                <small style={{ color: (milestone.mlstm_desc || "").length > 250 ? "#dc2626" : "#64748b", fontWeight: (milestone.mlstm_desc || "").length > 250 ? 600 : 400 }}>
+                  {(milestone.mlstm_desc || "").length}/250{(milestone.mlstm_desc || "").length > 250 ? " (Character limit exceeded)" : ""}
+                </small>
+              </div>
+              <textarea value={milestone.mlstm_desc || ""} onChange={(e) => updateMilestone("mlstm_desc", e.target.value)} placeholder="Enter milestone description" rows={2} className={(milestone.mlstm_desc || "").length > 250 ? "mc-error" : ""} />
+            </label>
             <label className="mc-field"><span>Remarks</span><input value={milestone.addl_rem || ""} onChange={(e) => updateMilestone("addl_rem", e.target.value)} placeholder="Additional remarks" /></label>
           </div>
           <div className="mc-dependency-section">
@@ -2929,7 +2949,7 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
                   <div className="mc-dependency-row"><label className="mc-field"><span>Dependency Type <b>*</b></span>
                     <select value={milestone.mlstm_dep_typ || ""} onChange={(e) => updateMilestone("mlstm_dep_typ", e.target.value)}>
                       <option value="">Select Dependency Type</option>
-                      {dependencyTypes.map(type => <option key={type.value} value={type.value}>{type.label}</option>)}
+                      {dependencyTypes.filter(type => type.value?.toUpperCase() !== "INDEPENDENT" && type.label !== "Independent").map(type => <option key={type.value} value={type.value}>{type.label}</option>)}
                     </select>
                   </label></div>
                 </>
@@ -3324,20 +3344,20 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
         <div className="mc-table-panel">
           <div className="mc-table-header">
             <div><h2>Milestone & Tasks</h2><p>View and manage all milestone records (Draft + Live)</p></div>
-            <button 
-              type="button" 
-              className="mc-add-btn" 
+            <button
+              type="button"
+              className="mc-add-btn"
               disabled={filterType === "LIVE" || filterType === "CLOSED"}
               style={{
                 opacity: (filterType === "LIVE" || filterType === "CLOSED") ? 0.5 : 1,
                 cursor: (filterType === "LIVE" || filterType === "CLOSED") ? 'not-allowed' : 'pointer',
                 pointerEvents: (filterType === "LIVE" || filterType === "CLOSED") ? 'none' : 'auto'
               }}
-              onClick={() => { 
+              onClick={() => {
                 if (filterType === "LIVE" || filterType === "CLOSED") return;
-                resetMilestoneForm(); 
-                setView("form"); 
-                window.scrollTo({ top: 0, behavior: "smooth" }); 
+                resetMilestoneForm();
+                setView("form");
+                window.scrollTo({ top: 0, behavior: "smooth" });
               }}
             >
               <Plus size={16} /> New Milestone

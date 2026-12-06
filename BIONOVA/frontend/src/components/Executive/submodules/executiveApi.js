@@ -8,7 +8,8 @@ export async function getPipelineProjects() {
   return await apiGet("/api/executive/pipeline") || [];
 }
 export async function savePipelineProject(project, id = null) {
-  return id ? await apiPut(`/api/executive/pipeline/${id}`, project) : await apiPost("/api/executive/pipeline", project);
+  const payload = !id && project && typeof project.id === "string" && isNaN(Number(project.id)) ? { ...project, id: null, projectCode: project.projectCode || project.id } : project;
+  return id ? await apiPut(`/api/executive/pipeline/${id}`, payload) : await apiPost("/api/executive/pipeline", payload);
 }
 export async function deletePipelineProject(id) {
   return await apiDelete(`/api/executive/pipeline/${id}`);
@@ -19,7 +20,8 @@ export async function getBudgetItems() {
   return await apiGet("/api/executive/budget") || [];
 }
 export async function saveBudgetItem(item, id = null) {
-  return id ? await apiPut(`/api/executive/budget/${id}`, item) : await apiPost("/api/executive/budget", item);
+  const payload = !id && item && typeof item.id === "string" && isNaN(Number(item.id)) ? { ...item, id: null, budgetCode: item.budgetCode || item.id } : item;
+  return id ? await apiPut(`/api/executive/budget/${id}`, payload) : await apiPost("/api/executive/budget", payload);
 }
 export async function deleteBudgetItem(id) {
   return await apiDelete(`/api/executive/budget/${id}`);
@@ -30,7 +32,8 @@ export async function getRevenueRecords() {
   return await apiGet("/api/executive/revenue") || [];
 }
 export async function saveRevenueRecord(record, id = null) {
-  return id ? await apiPut(`/api/executive/revenue/${id}`, record) : await apiPost("/api/executive/revenue", record);
+  const payload = !id && record && typeof record.id === "string" && isNaN(Number(record.id)) ? { ...record, id: null, invoiceCode: record.invoiceCode || record.id } : record;
+  return id ? await apiPut(`/api/executive/revenue/${id}`, payload) : await apiPost("/api/executive/revenue", payload);
 }
 export async function deleteRevenueRecord(id) {
   return await apiDelete(`/api/executive/revenue/${id}`);
@@ -41,7 +44,8 @@ export async function getComplianceRecords() {
   return await apiGet("/api/executive/compliance") || [];
 }
 export async function saveComplianceRecord(record, id = null) {
-  return id ? await apiPut(`/api/executive/compliance/${id}`, record) : await apiPost("/api/executive/compliance", record);
+  const payload = !id && record && typeof record.id === "string" && isNaN(Number(record.id)) ? { ...record, id: null, complianceCode: record.complianceCode || record.id } : record;
+  return id ? await apiPut(`/api/executive/compliance/${id}`, payload) : await apiPost("/api/executive/compliance", payload);
 }
 export async function deleteComplianceRecord(id) {
   return await apiDelete(`/api/executive/compliance/${id}`);
@@ -52,7 +56,8 @@ export async function getFundingSources() {
   return await apiGet("/api/executive/treasury") || [];
 }
 export async function saveFundingSource(source, id = null) {
-  return id ? await apiPut(`/api/executive/treasury/${id}`, source) : await apiPost("/api/executive/treasury", source);
+  const payload = !id && source && typeof source.id === "string" && isNaN(Number(source.id)) ? { ...source, id: null, facilityCode: source.facilityCode || source.id } : source;
+  return id ? await apiPut(`/api/executive/treasury/${id}`, payload) : await apiPost("/api/executive/treasury", payload);
 }
 export async function deleteFundingSource(id) {
   return await apiDelete(`/api/executive/treasury/${id}`);
@@ -63,7 +68,8 @@ export async function getEscrowAccounts() {
   return await apiGet("/api/executive/escrow") || [];
 }
 export async function saveEscrowAccount(account, id = null) {
-  return id ? await apiPut(`/api/executive/escrow/${id}`, account) : await apiPost("/api/executive/escrow", account);
+  const payload = !id && account && typeof account.id === "string" && isNaN(Number(account.id)) ? { ...account, id: null, escrowCode: account.escrowCode || account.id } : account;
+  return id ? await apiPut(`/api/executive/escrow/${id}`, payload) : await apiPost("/api/executive/escrow", payload);
 }
 export async function deleteEscrowAccount(id) {
   return await apiDelete(`/api/executive/escrow/${id}`);
@@ -74,7 +80,8 @@ export async function getExecutiveAlerts() {
   return await apiGet("/api/executive/alerts") || [];
 }
 export async function saveExecutiveAlert(alert, id = null) {
-  return id ? await apiPut(`/api/executive/alerts/${id}`, alert) : await apiPost("/api/executive/alerts", alert);
+  const payload = !id && alert && typeof alert.id === "string" && isNaN(Number(alert.id)) ? { ...alert, id: null, alertCode: alert.alertCode || alert.id } : alert;
+  return id ? await apiPut(`/api/executive/alerts/${id}`, payload) : await apiPost("/api/executive/alerts", payload);
 }
 export async function resolveExecutiveAlert(id) {
   return await apiPut(`/api/executive/alerts/${id}/resolve`, {});

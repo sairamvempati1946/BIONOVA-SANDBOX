@@ -101,16 +101,19 @@ const FastenersHardware = ({ screenPerm }) => {
       if (field === "fastenerType" && (val === "NUT" || val === "WSH")) {
         updated.length = "000";
       }
-      if (modalMode === "add") {
-        const preview = generateLiveSkuPreview("FASTENERS", {
-          fastenerType: updated.fastenerType,
-          material: updated.material,
-          diameter: updated.diameter,
-          length: updated.length,
-          fastenerGrade: updated.fastenerGrade
-        }, nextSerial);
-        updated.sku = preview.sku;
-      }
+      const skuParts = String(prev.sku || prev.itemCode || "").split("-");
+      const serialToUse = modalMode === "add"
+        ? nextSerial
+        : (skuParts.length >= 2 ? skuParts[skuParts.length - 1] : nextSerial);
+      const preview = generateLiveSkuPreview("FASTENERS", {
+        fastenerType: updated.fastenerType,
+        material: updated.material,
+        diameter: updated.diameter,
+        length: updated.length,
+        fastenerGrade: updated.fastenerGrade
+      }, serialToUse);
+      updated.sku = preview.sku;
+      updated.itemCode = preview.sku;
       return updated;
     });
   };
@@ -268,20 +271,26 @@ const FastenersHardware = ({ screenPerm }) => {
     } else {
       const cleanItem = {
         ...formData,
+        itemCode: formData.sku || formData.itemCode || "",
+        description: formData.name.trim(),
+        size: formData.threadSpec || formData.size || "",
+        standardCert: formData.mtcCertNo || formData.standardCert || "",
+        binLocation: formData.location || formData.binLocation || "",
         currentStock: Number(formData.currentStock) || 0,
+        inStock: Number(formData.currentStock) || 0,
         reorderThreshold: Number(formData.reorderThreshold) || 0,
+        reorderLevel: Number(formData.reorderThreshold) || 0,
         unitCost: Number(formData.unitCost) || 0
       };
-      const updated = { ...cleanItem, id: selectedFastener.id };
-      setFasteners(prev => prev.map(f => f.id === selectedFastener.id ? updated : f));
-      setIsModalOpen(false);
       try {
         const res = await saveFastener(cleanItem, selectedFastener.id);
         if (res && res.id) {
           setFasteners(prev => prev.map(f => f.id === selectedFastener.id ? res : f));
+          setIsModalOpen(false);
         }
       } catch (err) {
-        console.warn("Backend update warning:", err);
+        console.error("Failed to update fastener:", err);
+        alert("Failed to update fastener in database. Please try again.");
       }
     }
   };
@@ -323,6 +332,7 @@ const FastenersHardware = ({ screenPerm }) => {
         <p className="inv-subtitle" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
           High-tensile bolts (Grades 8.8, 10.9, 12.9), stainless fasteners (SS 304/316), anti-corrosion coatings (HDG, PTFE/Teflon, Geomet), thread specs, and digital Mill Test Certificates (MTC).
         </p>
+        {!isModalOpen && (
         <div className="inv-header-actions" style={{ display: "flex", gap: "12px", alignItems: "center", flexShrink: 0, marginLeft: "auto" }}>
           <button className="inv-btn-secondary" onClick={handleExportCSV}>
             <Download size={16} />
@@ -335,6 +345,7 @@ const FastenersHardware = ({ screenPerm }) => {
             </button>
           )}
         </div>
+        )}
       </div>
 
       {/* If isModalOpen is true, render the Full-Page Form Card. Otherwise, render the List & KPIs */}
@@ -390,13 +401,17 @@ const FastenersHardware = ({ screenPerm }) => {
           <form onSubmit={handleSaveForm} style={{ padding: "28px" }}>
             {/* Real-Time Dynamic SKU Preview Card */}
             {(() => {
+              const editSerialParts = String(formData.sku || formData.itemCode || "").split("-");
+              const previewSerial = modalMode === "add"
+                ? nextSerial
+                : (editSerialParts.length >= 2 ? editSerialParts[editSerialParts.length - 1] : nextSerial);
               const livePreview = generateLiveSkuPreview("FASTENERS", {
                 fastenerType: formData.fastenerType,
                 material: formData.material,
                 diameter: formData.diameter,
                 length: formData.length,
                 fastenerGrade: formData.fastenerGrade
-              }, nextSerial);
+              }, previewSerial);
 
               return (
                 <SkuPreviewCard

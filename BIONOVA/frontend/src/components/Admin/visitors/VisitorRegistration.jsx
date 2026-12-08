@@ -22,6 +22,7 @@ import {
   apiCreateVisitorRecord
 } from "./visitorData";
 import { fetchActivePlants, getUserPlantScope } from "../../../utils/plantContext";
+import { formatIndianVehiclePlate, isValidIndianVehiclePlate } from "../../../utils/validation";
 
 const HOST_LIST = [
   { name: "Syed Mohammad Johny Basha", dept: "Executive Management", role: "Managing Director" },
@@ -75,9 +76,38 @@ const VisitorRegistration = ({ onNavigate }) => {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
+    let nextVal = type === "checkbox" ? checked : value;
+
+    if (name === "phone") {
+      let digits = String(value).replace(/\D/g, "");
+      digits = digits.replace(/^[0-5]+/, "");
+      nextVal = digits.slice(0, 10);
+    } else if (name === "vehicleNo") {
+      nextVal = formatIndianVehiclePlate(value);
+    } else if (name === "govtId") {
+      const idTypeUpper = (formData.govtIdType || "").toUpperCase();
+      if (idTypeUpper.includes("AADHAAR")) {
+        nextVal = String(value).replace(/\D/g, "").slice(0, 12);
+      } else if (idTypeUpper.includes("PAN")) {
+        const raw = String(value).replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+        let pan = "";
+        for (let i = 0; i < raw.length && pan.length < 10; i++) {
+          const ch = raw[i];
+          const pos = pan.length;
+          if (pos < 5 && /[A-Z]/.test(ch)) pan += ch;
+          else if (pos >= 5 && pos < 9 && /[0-9]/.test(ch)) pan += ch;
+          else if (pos === 9 && /[A-Z]/.test(ch)) pan += ch;
+        }
+        nextVal = pan;
+      } else {
+        nextVal = String(value).replace(/[^a-zA-Z0-9\-\/]/g, "").toUpperCase().slice(0, 20);
+      }
+    }
+
     setFormData((prev) => ({
       ...prev,
-      [name]: type === "checkbox" ? checked : value
+      [name]: nextVal,
+      ...(name === "govtIdType" ? { govtId: "" } : {})
     }));
   };
 
@@ -97,14 +127,84 @@ const VisitorRegistration = ({ onNavigate }) => {
     e.preventDefault();
     setErrorMsg("");
 
-    if (!formData.name.trim() || !formData.phone.trim() || !formData.organization.trim()) {
-      setErrorMsg("Please fill in the visitor's Full Name, Phone Number, and Organization.");
+    const cleanName = formData.name.trim();
+    if (!cleanName || !/^[a-zA-Z\s.]{2,100}$/.test(cleanName)) {
+      setErrorMsg("Please enter a valid Full Name (letters and spaces only, min 2 characters).");
       return;
     }
-    if (!formData.govtId.trim()) {
+
+    const digitsOnlyPhone = formData.phone.replace(/\D/g, "");
+    const normalizedPhone = digitsOnlyPhone.length === 12 && digitsOnlyPhone.startsWith("91")
+      ? digitsOnlyPhone.slice(2)
+      : digitsOnlyPhone;
+    if (!/^[6-9]\d{9}$/.test(normalizedPhone)) {
+      setErrorMsg("Please enter a valid 10-digit Indian mobile number (starting with 6-9).");
+      return;
+    }
+
+    if (formData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+      setErrorMsg("Please enter a valid Official Email Address.");
+      return;
+    }
+
+    if (!formData.organization.trim() || formData.organization.trim().length < 2) {
+      setErrorMsg("Please enter a valid Company / Organization Name.");
+      return;
+    }
+
+    if (!formData.govtIdType) {
+      setErrorMsg("Please select a Government ID Document Type.");
+      return;
+    }
+
+    const cleanGovtId = formData.govtId.trim();
+    if (!cleanGovtId) {
       setErrorMsg("Government ID Number is mandatory for industrial plant entry.");
       return;
     }
+    const idTypeUpper = formData.govtIdType.toUpperCase();
+    if (idTypeUpper.includes("AADHAAR")) {
+      if (!/^\d{12}$/.test(cleanGovtId.replace(/[\s-]/g, ""))) {
+        setErrorMsg("Aadhaar Number must be exactly 12 digits.");
+        return;
+      }
+    } else if (idTypeUpper.includes("PAN")) {
+      if (!/^[A-Z]{5}\d{4}[A-Z]$/i.test(cleanGovtId)) {
+        setErrorMsg("PAN Number must be in valid format (e.g., ABCDE1234F).");
+        return;
+      }
+    } else if (!/^[a-zA-Z0-9\-\/\s]{5,25}$/.test(cleanGovtId)) {
+      setErrorMsg("Please enter a valid Government ID Number (5-25 alphanumeric characters).");
+      return;
+    }
+
+    if (!formData.visitorType) {
+      setErrorMsg("Please select a Visitor Category.");
+      return;
+    }
+    if (!formData.plantLocation) {
+      setErrorMsg("Please select a Plant Complex Location.");
+      return;
+    }
+    if (!formData.hostEmployee) {
+      setErrorMsg("Please select a Designated Host Employee.");
+      return;
+    }
+
+    if (formData.vehicleNo.trim() && !isValidIndianVehiclePlate(formData.vehicleNo)) {
+      setErrorMsg("Please enter a valid Vehicle Registration Number (e.g., TS 09 AB 1234).");
+      return;
+    }
+
+    if (formData.carryingLaptop && !formData.laptopSerial.trim()) {
+      setErrorMsg("Please enter the Laptop Serial / Asset Tag number.");
+      return;
+    }
+    if (formData.carryingTools && !formData.toolDetails.trim()) {
+      setErrorMsg("Please enter the Tool / Equipment details.");
+      return;
+    }
+
     if (!formData.safetyDisclaimerSigned) {
       setErrorMsg("Safety & Hazardous Zone Declaration must be acknowledged before issuing pass.");
       return;
@@ -296,7 +396,8 @@ const VisitorRegistration = ({ onNavigate }) => {
                   name="phone"
                   value={formData.phone}
                   onChange={handleChange}
-                  placeholder="+91 98490 00000"
+                  maxLength={10}
+                  placeholder="e.g., 9849000000"
                   required
                 />
               </div>
@@ -343,7 +444,20 @@ const VisitorRegistration = ({ onNavigate }) => {
                   name="govtId"
                   value={formData.govtId}
                   onChange={handleChange}
-                  placeholder="e.g., 7810-4491-0021"
+                  maxLength={
+                    (formData.govtIdType || "").toUpperCase().includes("AADHAAR")
+                      ? 12
+                      : (formData.govtIdType || "").toUpperCase().includes("PAN")
+                        ? 10
+                        : 20
+                  }
+                  placeholder={
+                    (formData.govtIdType || "").toUpperCase().includes("AADHAAR")
+                      ? "e.g., 781044910021 (12 digits)"
+                      : (formData.govtIdType || "").toUpperCase().includes("PAN")
+                        ? "e.g., ABCDE1234F"
+                        : "Enter ID Number"
+                  }
                   required
                 />
               </div>
@@ -488,6 +602,7 @@ const VisitorRegistration = ({ onNavigate }) => {
                   name="vehicleNo"
                   value={formData.vehicleNo}
                   onChange={handleChange}
+                  maxLength={14}
                   placeholder="e.g., TS 09 EA 4401"
                 />
               </div>

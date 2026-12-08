@@ -373,6 +373,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
         <p className="inv-subtitle" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
           Multi-Tier supplier database tracking validated GSTIN/PAN tax credentials, MSME Udyam status, star quality ratings, payment terms, and active SLA contract compliance.
         </p>
+        {!isModalOpen && (
         <div className="inv-header-actions" style={{ display: "flex", gap: "12px", alignItems: "center", flexShrink: 0, marginLeft: "auto" }}>
           <button className="inv-btn-secondary" onClick={handleExportCSV}>
             <Download size={16} />
@@ -383,6 +384,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
             Register New Vendor
           </button>
         </div>
+        )}
       </div>
 
       {/* If isModalOpen is true, render the Full-Page Form Card. Otherwise, render the List & Ribbon */}

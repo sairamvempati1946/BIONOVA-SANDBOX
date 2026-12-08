@@ -134,6 +134,10 @@ const SafetyClearance = ({ onNavigate }) => {
     if (isSaving) return;
     if (!formData.visitorName.trim()) return;
     setSubmitError("");
+    if (!formData.inductedBy || !formData.inductedBy.trim()) {
+      setSubmitError("Induction Officer (HSE) is mandatory.");
+      return;
+    }
 
     const payload = {
       clearanceCode: `SC-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`,
@@ -305,10 +309,11 @@ const SafetyClearance = ({ onNavigate }) => {
 
               <div style={{ gridColumn: "1 / -1" }}>
                 <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                  Induction Officer (HSE)
+                  Induction Officer (HSE) <span style={{ color: "#ef4444" }}>*</span>
                 </label>
                 <input
                   type="text"
+                  required
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.inductedBy}
                   onChange={(e) => setFormData({ ...formData, inductedBy: e.target.value })}

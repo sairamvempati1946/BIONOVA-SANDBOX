@@ -97,15 +97,17 @@ const PipingInstrumentation = ({ screenPerm }) => {
   const updateSpecAndSku = (field, val) => {
     setFormData(prev => {
       const updated = { ...prev, [field]: val };
-      if (modalMode === "add") {
-        const cat = updated.itemCategory;
-        const specs = cat === "INSTRUMENTATION"
-          ? { instrumentType: updated.instrumentType, range: updated.range, connection: updated.connection }
-          : { pipingType: updated.pipingType, pipingMaterial: updated.pipingMaterial, pipingSize: updated.pipingSize, pressureClass: updated.pressureClass };
-        const preview = generateLiveSkuPreview(cat, specs, nextSerial);
-        updated.tagNo = preview.sku;
-        updated.sku = preview.sku;
-      }
+      const cat = updated.itemCategory;
+      const specs = cat === "INSTRUMENTATION"
+        ? { instrumentType: updated.instrumentType, range: updated.range, connection: updated.connection }
+        : { pipingType: updated.pipingType, pipingMaterial: updated.pipingMaterial, pipingSize: updated.pipingSize, pressureClass: updated.pressureClass };
+      const skuParts = String(prev.tagNo || prev.sku || "").split("-");
+      const serialToUse = modalMode === "add"
+        ? nextSerial
+        : (skuParts.length >= 2 ? skuParts[skuParts.length - 1] : nextSerial);
+      const preview = generateLiveSkuPreview(cat, specs, serialToUse);
+      updated.tagNo = preview.sku;
+      updated.sku = preview.sku;
       return updated;
     });
   };
@@ -272,50 +274,57 @@ const PipingInstrumentation = ({ screenPerm }) => {
     }
 
     if (modalMode === "add") {
-      const specs = formData.itemCategory === "INSTRUMENTATION"
-        ? { instrumentType: formData.instrumentType, range: formData.range, connection: formData.connection }
-        : { pipingType: formData.pipingType, pipingMaterial: formData.pipingMaterial, pipingSize: formData.pipingSize, pressureClass: formData.pressureClass };
-      const allocatedSku = await allocateBackendSku(formData.itemCategory, specs);
-      const finalCode = allocatedSku || formData.tagNo || formData.sku;
-      const cleanItem = {
-        ...formData,
-        tagNo: finalCode,
-        sku: finalCode,
-        currentStock: Number(formData.currentStock) || 0,
-        reorderThreshold: Number(formData.reorderThreshold) || 0,
-        unitCost: Number(formData.unitCost) || 0
-      };
-      const tempId = Date.now();
-      const newItem = { ...cleanItem, id: tempId };
-      setSpares(prev => [newItem, ...prev.filter(s => s.id !== tempId)]);
-      setIsModalOpen(false);
       try {
+        const specs = formData.itemCategory === "INSTRUMENTATION"
+          ? { instrumentType: formData.instrumentType, range: formData.range, connection: formData.connection }
+          : { pipingType: formData.pipingType, pipingMaterial: formData.pipingMaterial, pipingSize: formData.pipingSize, pressureClass: formData.pressureClass };
+        const allocatedSku = await allocateBackendSku(formData.itemCategory, specs);
+        const finalCode = allocatedSku || formData.tagNo || formData.sku;
+        const cleanItem = {
+          ...formData,
+          tagNo: finalCode,
+          sku: finalCode,
+          componentName: formData.name.trim(),
+          pndRef: formData.pidLineRef || formData.pndRef || "",
+          materialMoc: formData.material || formData.materialMoc || "",
+          currentStock: Number(formData.currentStock) || 0,
+          stockQty: Number(formData.currentStock) || 0,
+          reorderThreshold: Number(formData.reorderThreshold) || 0,
+          reorderPoint: Number(formData.reorderThreshold) || 0,
+          unitCost: Number(formData.unitCost) || 0
+        };
         const res = await savePipingSpare(cleanItem);
         if (res && res.id) {
-          setSpares(prev => [res, ...prev.filter(s => s.id !== tempId && s.id !== res.id)]);
+          setSpares(prev => [res, ...prev.filter(s => s.id !== res.id)]);
+          setIsModalOpen(false);
         }
       } catch (err) {
-        console.warn("Backend save warning:", err);
+        console.error("Failed to save piping/instrumentation item:", err);
+        alert("Failed to save item to database. Please try again.");
       }
     } else {
-      const cleanItem = {
-        ...formData,
-        tagNo: formData.tagNo || formData.sku,
-        sku: formData.sku || formData.tagNo,
-        currentStock: Number(formData.currentStock) || 0,
-        reorderThreshold: Number(formData.reorderThreshold) || 0,
-        unitCost: Number(formData.unitCost) || 0
-      };
-      const updated = { ...cleanItem, id: selectedSpare.id };
-      setSpares(prev => prev.map(s => s.id === selectedSpare.id ? updated : s));
-      setIsModalOpen(false);
       try {
+        const cleanItem = {
+          ...formData,
+          tagNo: formData.tagNo || formData.sku,
+          sku: formData.sku || formData.tagNo,
+          componentName: formData.name.trim(),
+          pndRef: formData.pidLineRef || formData.pndRef || "",
+          materialMoc: formData.material || formData.materialMoc || "",
+          currentStock: Number(formData.currentStock) || 0,
+          stockQty: Number(formData.currentStock) || 0,
+          reorderThreshold: Number(formData.reorderThreshold) || 0,
+          reorderPoint: Number(formData.reorderThreshold) || 0,
+          unitCost: Number(formData.unitCost) || 0
+        };
         const res = await savePipingSpare(cleanItem, selectedSpare.id);
         if (res && res.id) {
           setSpares(prev => prev.map(s => s.id === selectedSpare.id ? res : s));
+          setIsModalOpen(false);
         }
       } catch (err) {
-        console.warn("Backend update warning:", err);
+        console.error("Failed to update piping/instrumentation item:", err);
+        alert("Failed to update item in database. Please try again.");
       }
     }
   };
@@ -355,6 +364,7 @@ const PipingInstrumentation = ({ screenPerm }) => {
         <p className="inv-subtitle" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
           Manage HDPE PE100 slurry pipes, carbon/stainless steel high-pressure gas pipes, ball/butterfly/pneumatic valves, flame arrestors, PRVs, and thermal mass flow meters.
         </p>
+        {!isModalOpen && (
         <div className="inv-header-actions" style={{ display: "flex", gap: "12px", alignItems: "center", flexShrink: 0, marginLeft: "auto" }}>
           <button className="inv-btn-secondary" onClick={handleExportCSV}>
             <Download size={16} />
@@ -367,6 +377,7 @@ const PipingInstrumentation = ({ screenPerm }) => {
             </button>
           )}
         </div>
+        )}
       </div>
 
       {/* If isModalOpen is true, render the Full-Page Form Card. Otherwise, render the List & KPIs */}
@@ -425,7 +436,11 @@ const PipingInstrumentation = ({ screenPerm }) => {
               const specs = formData.itemCategory === "INSTRUMENTATION"
                 ? { instrumentType: formData.instrumentType, range: formData.range, connection: formData.connection }
                 : { pipingType: formData.pipingType, pipingMaterial: formData.pipingMaterial, pipingSize: formData.pipingSize, pressureClass: formData.pressureClass };
-              const livePreview = generateLiveSkuPreview(formData.itemCategory, specs, nextSerial);
+              const editSerialParts = String(formData.tagNo || formData.sku || "").split("-");
+              const previewSerial = modalMode === "add"
+                ? nextSerial
+                : (editSerialParts.length >= 2 ? editSerialParts[editSerialParts.length - 1] : nextSerial);
+              const livePreview = generateLiveSkuPreview(formData.itemCategory, specs, previewSerial);
 
               return (
                 <SkuPreviewCard

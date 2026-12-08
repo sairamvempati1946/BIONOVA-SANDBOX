@@ -718,7 +718,8 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
   const [viewingItem, setViewingItem] = useState(null);
 
   // Form View States (Full Page Form)
-  const [formMode, setFormMode] = useState(null); // 'create_asset' | 'create_schedule' | 'create_incident' | 'create_cost' | null
+  const [formMode, setFormMode] = useState(null);
+  const [isSaving, setIsSaving] = useState(false); // 'create_asset' | 'create_schedule' | 'create_incident' | 'create_cost' | null
   const [editingItem, setEditingItem] = useState(null);
 
   // Form States
@@ -991,6 +992,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
 
   const handleSaveSchedule = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
     const errors = {};
 
     // 1. Schedule Code
@@ -1030,11 +1032,16 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
       id: editingItem ? editingItem.id : undefined,
       nextDueDate: formatToDDMMYYYY(scheduleForm.nextDueDate)
     };
-    await saveMaintenanceSchedule(payload);
-    await loadAllData();
-    setFormMode(null);
-    setEditingItem(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setIsSaving(true);
+    try {
+      await saveMaintenanceSchedule(payload);
+      await loadAllData();
+      setFormMode(null);
+      setEditingItem(null);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   // --- Incident Operations ---
@@ -1082,6 +1089,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
 
   const handleSaveIncident = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
     const errors = {};
 
     // 1. Ticket Number
@@ -1138,11 +1146,16 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
       id: editingItem ? editingItem.id : undefined,
       downtimeHours: parseFloat(incidentForm.downtimeHours) || 0
     };
-    await saveBreakdownIncident(payload);
-    await loadAllData();
-    setFormMode(null);
-    setEditingItem(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setIsSaving(true);
+    try {
+      await saveBreakdownIncident(payload);
+      await loadAllData();
+      setFormMode(null);
+      setEditingItem(null);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   // --- Cost Log Operations ---
@@ -1734,8 +1747,8 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                   <button type="button" onClick={() => { setFormMode(null); setEditingItem(null); setScheduleErrors({}); }} className="sco-btn-secondary">
                     Cancel
                   </button>
-                  <button type="submit" className="sco-btn-primary">
-                    <Save size={16} /> {editingItem ? "Update PM Schedule" : "Save PM Schedule"}
+                  <button type="submit" disabled={isSaving} className="sco-btn-primary" style={isSaving ? { opacity: 0.65, cursor: "not-allowed" } : {}}>
+                    <Save size={16} /> {isSaving ? "Saving..." : (editingItem ? "Update PM Schedule" : "Save PM Schedule")}
                   </button>
                 </div>
               </form>
@@ -1868,9 +1881,9 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                     <label>Downtime Logged (Hours) <span className="required">*</span></label>
                     <input
                       type="number"
-                      step="0.5"
-                      min="0.1"
-                      placeholder="e.g. 2.5 (must be > 0)"
+                      step="any"
+                      min="0.01"
+                      placeholder="e.g. 1.5 or 2.25 (must be > 0)"
                       value={incidentForm.downtimeHours}
                       onChange={(e) => {
                         setIncidentForm({ ...incidentForm, downtimeHours: e.target.value });
@@ -1927,8 +1940,8 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                   >
                     Cancel
                   </button>
-                  <button type="submit" className="sco-btn-primary" style={{ background: "#dc2626" }}>
-                    <Save size={16} /> {editingItem ? "Update Incident Record" : "Log Incident & Notify Team"}
+                  <button type="submit" disabled={isSaving} className="sco-btn-primary" style={{ background: "#dc2626", ...(isSaving ? { opacity: 0.65, cursor: "not-allowed" } : {}) }}>
+                    <Save size={16} /> {isSaving ? "Saving..." : (editingItem ? "Update Incident Record" : "Log Incident & Notify Team")}
                   </button>
                 </div>
               </form>

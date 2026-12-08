@@ -87,8 +87,10 @@ const EquipmentWarranty = ({ screenPerm }) => {
   // Compute days remaining helper
   const getDaysRemaining = (endDateStr) => {
     if (!endDateStr) return 0;
-    const today = new Date("2026-11-02"); // Consistent current date
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
     const target = new Date(endDateStr);
+    target.setHours(0, 0, 0, 0);
     const diffTime = target - today;
     return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   };
@@ -169,7 +171,7 @@ const EquipmentWarranty = ({ screenPerm }) => {
     }
   };
 
-  const handleSaveForm = (e) => {
+  const handleSaveForm = async (e) => {
     e.preventDefault();
     const todayIso = getTodayIso();
     if (!formData.commissionDate) {
@@ -197,23 +199,34 @@ const EquipmentWarranty = ({ screenPerm }) => {
 
     const cleanItem = {
       ...formData,
+      tagCode: formData.assetTag || formData.tagCode || "",
+      equipmentName: formData.machineName || formData.equipmentName || "",
+      oemVendor: formData.oem || formData.oemVendor || "",
+      commissioningDate: formData.commissionDate || "",
+      warrantyExpiresOn: formData.warrantyEndDate || "",
+      amcVendor: formData.serviceContact || formData.amcVendor || "",
       status: computedStatus,
-      slaResponseHours: Number(formData.slaResponseHours)
+      slaResponseHours: Number(formData.slaResponseHours) || 24
     };
 
-    if (modalMode === "add") {
-      const newItem = { ...cleanItem, id: Date.now() };
-      saveEquipmentWarranty(cleanItem).then(res => {
-        if (res) setWarranties(prev => [res, ...prev.filter(w => w.id !== newItem.id)]);
-      }).catch(err => console.warn(err));
-      setWarranties([newItem, ...warranties]);
-    } else {
-      saveEquipmentWarranty(cleanItem, selectedMachine.id).then(res => {
-        if (res) setWarranties(prev => prev.map(w => w.id === selectedMachine.id ? res : w));
-      }).catch(err => console.warn(err));
-      setWarranties(warranties.map(w => w.id === selectedMachine.id ? { ...cleanItem, id: selectedMachine.id } : w));
+    try {
+      if (modalMode === "add") {
+        const res = await saveEquipmentWarranty(cleanItem);
+        if (res && res.id) {
+          setWarranties(prev => [res, ...prev.filter(w => w.id !== res.id)]);
+          setIsModalOpen(false);
+        }
+      } else {
+        const res = await saveEquipmentWarranty(cleanItem, selectedMachine.id);
+        if (res && res.id) {
+          setWarranties(prev => prev.map(w => w.id === selectedMachine.id ? res : w));
+          setIsModalOpen(false);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to save equipment warranty:", err);
+      alert("Failed to save equipment warranty to database. Please try again.");
     }
-    setIsModalOpen(false);
   };
 
   const handleSaveClaim = (e) => {
@@ -271,6 +284,7 @@ const EquipmentWarranty = ({ screenPerm }) => {
         <p className="inv-subtitle" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
           Serial-number-level tracking for heavy plant machinery, OEM details, expiration countdowns, automated lapse alerts, and active service contracts.
         </p>
+        {!isModalOpen && (
         <div className="inv-header-actions" style={{ display: "flex", gap: "12px", alignItems: "center", flexShrink: 0, marginLeft: "auto" }}>
           <button className="inv-btn-secondary" onClick={handleExportCSV}>
             <Download size={16} />
@@ -283,6 +297,7 @@ const EquipmentWarranty = ({ screenPerm }) => {
             </button>
           )}
         </div>
+        )}
       </div>
 
       {/* If isModalOpen is true, render the Full-Page Form Card. Otherwise, render the List & KPIs */}

@@ -95,14 +95,17 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
   const updateSpecAndSku = (field, val) => {
     setFormData(prev => {
       const updated = { ...prev, [field]: val };
-      if (modalMode === "add") {
-        const preview = generateLiveSkuPreview("CIVIL_BOM", {
-          discipline: updated.discipline,
-          item: updated.item,
-          specification: updated.specification
-        }, nextSerial);
-        updated.code = preview.sku;
-      }
+      const skuParts = String(prev.code || prev.sku || "").split("-");
+      const serialToUse = modalMode === "add"
+        ? nextSerial
+        : (skuParts.length >= 5 ? skuParts[skuParts.length - 1] : nextSerial);
+      const preview = generateLiveSkuPreview("CIVIL_BOM", {
+        discipline: updated.discipline,
+        item: updated.item,
+        specification: updated.specification
+      }, serialToUse);
+      updated.code = preview.sku;
+      updated.sku = preview.sku;
       return updated;
     });
   };
@@ -223,59 +226,113 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
 
   const handleSaveForm = async (e) => {
     e.preventDefault();
+    if (modalMode === "add" && (!formData.discipline || !formData.item || !formData.specification)) {
+      alert("Please select Discipline, Item, and Specification.");
+      return;
+    }
     if (!formData.name?.trim()) {
-      alert("Please enter a material name.");
+      alert("Please enter a valid Material Name.");
+      return;
+    }
+    if (!formData.category) {
+      alert("Please select a Category.");
+      return;
+    }
+    if (!formData.gradeSpec?.trim()) {
+      alert("Please enter Engineering Grade / Standard.");
+      return;
+    }
+    if (!formData.uom) {
+      alert("Please select a Unit of Measure (UOM).");
+      return;
+    }
+    if (!formData.plantLocation) {
+      alert("Please select a Plant Location.");
       return;
     }
 
+    const numericFields = [
+      { label: "BOM Required Qty", val: formData.bomRequiredQty },
+      { label: "Procured Qty", val: formData.procuredQty },
+      { label: "Current Stock", val: formData.currentStock },
+      { label: "Allocated Qty", val: formData.allocatedQty },
+      { label: "Unit Cost", val: formData.unitCost }
+    ];
+    for (const nf of numericFields) {
+      if (nf.val !== "" && nf.val !== null && nf.val !== undefined) {
+        const num = Number(nf.val);
+        if (isNaN(num) || num < 0) {
+          alert(`${nf.label} must be a valid non-negative number.`);
+          return;
+        }
+      }
+    }
+
     if (modalMode === "add") {
-      const allocatedSku = await allocateBackendSku("CIVIL_BOM", {
-        discipline: formData.discipline,
-        item: formData.item,
-        specification: formData.specification
-      });
-      const finalCode = allocatedSku || formData.code;
-      const cleanItem = {
-        ...formData,
-        code: finalCode,
-        sku: finalCode,
-        bomRequiredQty: Number(formData.bomRequiredQty) || 0,
-        procuredQty: Number(formData.procuredQty) || 0,
-        currentStock: Number(formData.currentStock) || 0,
-        allocatedQty: Number(formData.allocatedQty) || 0,
-        unitCost: Number(formData.unitCost) || 0
-      };
-      const tempId = Date.now();
-      const newItem = { ...cleanItem, id: tempId };
-      setMaterials(prev => [newItem, ...prev.filter(m => m.id !== tempId)]);
-      setIsModalOpen(false);
       try {
+        const allocatedSku = await allocateBackendSku("CIVIL_BOM", {
+          discipline: formData.discipline,
+          item: formData.item,
+          specification: formData.specification
+        });
+        const finalCode = allocatedSku || formData.code;
+        const cleanItem = {
+          ...formData,
+          code: finalCode,
+          sku: finalCode,
+          specCode: finalCode,
+          name: formData.name.trim(),
+          materialName: formData.name.trim(),
+          stage: formData.category,
+          gradeSpec: formData.gradeSpec.trim(),
+          bomRequiredQty: Number(formData.bomRequiredQty) || 0,
+          plannedQty: Number(formData.bomRequiredQty) || 0,
+          procuredQty: Number(formData.procuredQty) || 0,
+          currentStock: Number(formData.currentStock) || 0,
+          allocatedQty: Number(formData.allocatedQty) || 0,
+          issuedQty: Number(formData.allocatedQty) || 0,
+          unitCost: Number(formData.unitCost) || 0,
+          costPerUnit: Number(formData.unitCost) || 0,
+          targetStructure: formData.allocatedStructure || "",
+          deliveryStatus: formData.status || "Adequate"
+        };
         const res = await saveCivilMaterial(cleanItem);
         if (res && res.id) {
-          setMaterials(prev => [res, ...prev.filter(m => m.id !== tempId && m.id !== res.id)]);
+          setMaterials(prev => [res, ...prev.filter(m => m.id !== res.id)]);
+          setIsModalOpen(false);
         }
       } catch (err) {
-        console.warn("Backend save warning:", err);
+        console.error("Failed to save civil material:", err);
+        alert("Failed to save BOM item to database. Please try again.");
       }
     } else {
-      const cleanItem = {
-        ...formData,
-        bomRequiredQty: Number(formData.bomRequiredQty) || 0,
-        procuredQty: Number(formData.procuredQty) || 0,
-        currentStock: Number(formData.currentStock) || 0,
-        allocatedQty: Number(formData.allocatedQty) || 0,
-        unitCost: Number(formData.unitCost) || 0
-      };
-      const updated = { ...cleanItem, id: selectedMaterial.id };
-      setMaterials(prev => prev.map(m => m.id === selectedMaterial.id ? updated : m));
-      setIsModalOpen(false);
       try {
+        const cleanItem = {
+          ...formData,
+          specCode: formData.code || formData.specCode || "",
+          name: formData.name.trim(),
+          materialName: formData.name.trim(),
+          stage: formData.category,
+          gradeSpec: formData.gradeSpec.trim(),
+          bomRequiredQty: Number(formData.bomRequiredQty) || 0,
+          plannedQty: Number(formData.bomRequiredQty) || 0,
+          procuredQty: Number(formData.procuredQty) || 0,
+          currentStock: Number(formData.currentStock) || 0,
+          allocatedQty: Number(formData.allocatedQty) || 0,
+          issuedQty: Number(formData.allocatedQty) || 0,
+          unitCost: Number(formData.unitCost) || 0,
+          costPerUnit: Number(formData.unitCost) || 0,
+          targetStructure: formData.allocatedStructure || "",
+          deliveryStatus: formData.status || "Adequate"
+        };
         const res = await saveCivilMaterial(cleanItem, selectedMaterial.id);
         if (res && res.id) {
           setMaterials(prev => prev.map(m => m.id === selectedMaterial.id ? res : m));
+          setIsModalOpen(false);
         }
       } catch (err) {
-        console.warn("Backend update warning:", err);
+        console.error("Failed to update civil material:", err);
+        alert("Failed to update BOM item in database. Please try again.");
       }
     }
   };
@@ -346,6 +403,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
         <p className="inv-subtitle" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
           Repository of civil construction materials: concrete grades (M25–M50), reinforcement TMT rebars (Fe 500D/550D), structural beams, channels, and columns with site structure allocation.
         </p>
+        {!isModalOpen && (
         <div className="inv-header-actions" style={{ display: "flex", gap: "12px", alignItems: "center", flexShrink: 0, marginLeft: "auto" }}>
           <button className="inv-btn-secondary" onClick={handleExportCSV}>
             <Download size={16} />
@@ -358,6 +416,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
             </button>
           )}
         </div>
+        )}
       </div>
 
       {/* If isModalOpen is true, render the Full-Page Form Card. Otherwise, render the List & KPIs */}
@@ -413,11 +472,15 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
           <form onSubmit={handleSaveForm} style={{ padding: "28px" }}>
             {/* Real-Time Dynamic SKU Preview Card */}
             {(() => {
+              const editSerialParts = String(formData.code || formData.sku || "").split("-");
+              const previewSerial = modalMode === "add"
+                ? nextSerial
+                : (editSerialParts.length >= 5 ? editSerialParts[editSerialParts.length - 1] : nextSerial);
               const livePreview = generateLiveSkuPreview("CIVIL_BOM", {
                 discipline: formData.discipline,
                 item: formData.item,
                 specification: formData.specification
-              }, nextSerial);
+              }, previewSerial);
 
               return (
                 <SkuPreviewCard
@@ -922,7 +985,6 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                     </tr>
                   ) : (
                     filteredMaterials.map((mat) => {
-                      const percentUsed = mat.bomRequiredQty > 0 ? Math.min(100, Math.round((mat.allocatedQty / mat.bomRequiredQty) * 100)) : 0;
                       return (
                         <tr key={mat.id}>
                           <td>
@@ -963,13 +1025,10 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                           </td>
                           <td>
                             <div style={{ fontWeight: "600", color: "#1e293b", fontSize: "13px" }}>
-                              {mat.allocatedStructure}
+                              {mat.allocatedStructure || "-"}
                             </div>
-                            <div style={{ display: "flex", alignItems: "center", gap: "6px", marginTop: "4px" }}>
-                              <div style={{ flex: 1, backgroundColor: "#e2e8f0", height: "5px", borderRadius: "3px", overflow: "hidden", minWidth: "60px" }}>
-                                <div style={{ width: `${percentUsed}%`, backgroundColor: percentUsed >= 90 ? "#059669" : "#2563eb", height: "100%" }} />
-                              </div>
-                              <span style={{ fontSize: "11px", color: "#64748b", fontWeight: "600" }}>{percentUsed}%</span>
+                            <div style={{ fontSize: "12px", color: "#1e40af", fontWeight: "700", marginTop: "2px" }}>
+                              {(Number(mat.allocatedQty) || 0).toLocaleString()} {mat.uom}
                             </div>
                           </td>
                           <td>
@@ -1137,15 +1196,23 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                 </div>
                 <div>
                   <div style={{ fontSize: "12px", color: "#64748b" }}>Target Structure</div>
-                  <div style={{ fontWeight: "600" }}>{selectedMaterial.allocatedStructure}</div>
+                  <div style={{ fontWeight: "600" }}>{selectedMaterial.allocatedStructure || "-"}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: "12px", color: "#64748b" }}>Unit Procurement Rate</div>
-                  <div style={{ fontWeight: "600" }}>₹{selectedMaterial.unitCost.toLocaleString()} / {selectedMaterial.uom}</div>
+                  <div style={{ fontWeight: "600" }}>₹{(Number(selectedMaterial.unitCost) || 0).toLocaleString("en-IN")} / {selectedMaterial.uom}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: "12px", color: "#64748b" }}>Plant Location</div>
+                  <div style={{ fontWeight: "600" }}>{selectedMaterial.plantLocation || "-"}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: "12px", color: "#64748b" }}>Stock Status</div>
+                  <div style={{ fontWeight: "600" }}>{selectedMaterial.status || "-"}</div>
                 </div>
                 <div style={{ gridColumn: "span 2" }}>
                   <div style={{ fontSize: "12px", color: "#64748b" }}>Approved Supplier / Mill</div>
-                  <div style={{ fontWeight: "600" }}>{selectedMaterial.supplier}</div>
+                  <div style={{ fontWeight: "600" }}>{selectedMaterial.supplier || "-"}</div>
                 </div>
                 <div style={{ gridColumn: "span 2", backgroundColor: "#f8fafc", padding: "12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
                   <div style={{ fontSize: "12px", color: "#64748b" }}>QA / Structural Notes</div>

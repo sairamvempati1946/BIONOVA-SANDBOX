@@ -117,6 +117,14 @@ const ExpansionPipeline = () => {
       alert("Please provide Project Name and Location.");
       return;
     }
+    if (!formData.targetCommissioning) {
+      alert("Please select Target Commissioning Date.");
+      return;
+    }
+    if (!formData.leadPM || !formData.leadPM.trim()) {
+      alert("Please enter Lead Project Manager.");
+      return;
+    }
 
     try {
       const payload = { ...formData };
@@ -168,6 +176,7 @@ const ExpansionPipeline = () => {
           Executive monitoring of Greenfield and Brownfield bio-refinery capital projects across regional growth corridors.
         </p>
 
+        {!isModalOpen && (
         <div className="exec-controls" style={{ display: "flex", gap: "12px", alignItems: "center", flexShrink: 0, marginLeft: "auto" }}>
           <button className="exec-btn-print" onClick={handleExportCSV} style={{ background: "#059669" }}>
             <Download size={15} /> Export Pipeline CSV
@@ -176,6 +185,7 @@ const ExpansionPipeline = () => {
             <Plus size={16} /> Add Pipeline Project
           </button>
         </div>
+        )}
       </div>
 
       {/* If isModalOpen is true, render the Full-Page Form Card. Otherwise, render the List & KPIs */}
@@ -433,10 +443,11 @@ const ExpansionPipeline = () => {
 
                 <div>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                    Target Commissioning Date
+                    Target Commissioning Date <span style={{ color: "#ef4444" }}>*</span>
                   </label>
                   <input
                     type="date"
+                    required
                     value={formData.targetCommissioning}
                     onChange={(e) => setFormData({ ...formData, targetCommissioning: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
@@ -445,10 +456,11 @@ const ExpansionPipeline = () => {
 
                 <div>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                    Lead Project Manager
+                    Lead Project Manager <span style={{ color: "#ef4444" }}>*</span>
                   </label>
                   <input
                     type="text"
+                    required
                     placeholder="e.g. Er. Rajeshwar Rao"
                     value={formData.leadPM}
                     onChange={(e) => setFormData({ ...formData, leadPM: e.target.value })}

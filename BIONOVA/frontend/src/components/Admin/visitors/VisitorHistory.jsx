@@ -13,7 +13,8 @@ import {
 import {
   STORAGE_KEYS,
   INITIAL_VISITORS,
-  getStoredData
+  getStoredData,
+  fetchLiveVisitorData
 } from "./visitorData";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
@@ -24,6 +25,7 @@ const VisitorHistory = ({ onNavigate }) => {
   );
 
   useEffect(() => {
+    fetchLiveVisitorData(STORAGE_KEYS.VISITORS);
     const handleUpdate = () => {
       setVisitors(getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS));
     };

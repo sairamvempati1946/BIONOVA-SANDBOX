@@ -65,6 +65,10 @@ const AppointmentManagement = ({ onNavigate }) => {
   const handleCreateAppointment = (e) => {
     e.preventDefault();
     if (!formData.visitorName.trim()) return;
+    if (formData.phone && !/^[6-9]\d{9}$/.test(formData.phone.trim())) {
+      alert("Please enter a valid 10-digit Indian mobile number starting with 6-9.");
+      return;
+    }
 
     const newApt = {
       id: `APT-2026-${440 + appointments.length + 1}`,
@@ -210,11 +214,12 @@ const AppointmentManagement = ({ onNavigate }) => {
                   Visitor Phone Number
                 </label>
                 <input
-                  type="text"
+                  type="tel"
+                  maxLength={10}
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  placeholder="e.g. +91 98765 43210"
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, "").replace(/^[0-5]+/, "").slice(0, 10) })}
+                  placeholder="e.g. 9876543210"
                 />
               </div>
 

@@ -21,6 +21,7 @@ import {
   apiCreateMaterialInward
 } from "./visitorData";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { formatIndianVehiclePlate, isValidIndianVehiclePlate } from "../../../utils/validation";
 
 const getEmptyInwardForm = () => ({
   itemDescription: "",
@@ -97,8 +98,27 @@ const MaterialInward = ({ onNavigate }) => {
   const handleCreateInward = async (e) => {
     e.preventDefault();
     if (isSaving) return;
-    if (!formData.itemDescription.trim() || !formData.vendorName.trim()) return;
     setSubmitError("");
+    if (!formData.itemDescription.trim() || !formData.vendorName.trim()) {
+      setSubmitError("Item Description and Supplier / Vendor Name are required.");
+      return;
+    }
+    if (!formData.quantity?.trim()) {
+      setSubmitError("Quantity / Unit is required.");
+      return;
+    }
+    if (!formData.poChallanNo?.trim()) {
+      setSubmitError("PO / Delivery Challan No is required.");
+      return;
+    }
+    if (!isValidIndianVehiclePlate(formData.deliveryCarrier)) {
+      setSubmitError("Please enter a valid Indian Vehicle No (e.g., TS 08 HK 9081, AP 09 AB 1234, 22 BH 1234 AA).");
+      return;
+    }
+    if (!formData.type) {
+      setSubmitError("Please select a Material Classification.");
+      return;
+    }
 
     const payload = {
       inwardCode: `MI-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`,
@@ -300,13 +320,15 @@ const MaterialInward = ({ onNavigate }) => {
 
               <div>
                 <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                  Carrier / Vehicle No
+                  Carrier / Vehicle No <span style={{ color: "#ef4444" }}>*</span>
                 </label>
                 <input
                   type="text"
+                  required
+                  maxLength={14}
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.deliveryCarrier}
-                  onChange={(e) => setFormData({ ...formData, deliveryCarrier: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, deliveryCarrier: formatIndianVehiclePlate(e.target.value) })}
                   placeholder="e.g. TS 08 HK 9081"
                 />
               </div>

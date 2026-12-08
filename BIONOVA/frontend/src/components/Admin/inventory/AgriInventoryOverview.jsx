@@ -57,10 +57,22 @@ const CATEGORY_UOM_OPTIONS = {
   Equipment: ["Units", "Nos", "Sets", "Pieces", "Meters"]
 };
 
+const ITEM_TYPE_UOM_OPTIONS = {
+  MZE: ["Kg", "MT", "Quintal", "Bags"],
+  SOY: ["Kg", "MT", "Quintal", "Bags", "Bales"],
+  RIC: ["Kg", "MT", "Quintal", "Bales", "Bags"],
+  NPR: ["Kg", "MT", "Quintal", "Bales", "Stems"],
+  SRG: ["Kg", "MT", "Quintal", "Stems", "Bales"],
+  COT: ["Kg", "MT", "Quintal", "Bales"],
+  BAG: ["Kg", "MT", "Quintal", "Bales"],
+  WHT: ["Bales", "Kg", "MT", "Quintal"],
+  BIO: ["Liters", "ml", "Kg", "Grams", "Bottles", "Packets"]
+};
+
 const DEFAULT_UOM_OPTIONS = ["Kg", "Grams", "Packets", "Liters", "ml", "Units", "Bags", "MT", "Stems", "Meters"];
 
-const getUomOptions = (category, currentUom) => {
-  const base = CATEGORY_UOM_OPTIONS[category] || DEFAULT_UOM_OPTIONS;
+const getUomOptions = (category, currentUom, itemType) => {
+  const base = (itemType && ITEM_TYPE_UOM_OPTIONS[itemType]) || CATEGORY_UOM_OPTIONS[category] || DEFAULT_UOM_OPTIONS;
   if (currentUom && !base.includes(currentUom)) {
     return [currentUom, ...base];
   }
@@ -129,14 +141,22 @@ const AgriInventoryOverview = ({ screenPerm }) => {
   const updateSpecAndSku = (field, val) => {
     setFormData(prev => {
       const updated = { ...prev, [field]: val };
-      if (modalMode === "add") {
-        const preview = generateLiveSkuPreview("AGRI", {
-          itemType: updated.itemType,
-          grade: updated.grade,
-          packSize: updated.packSize
-        }, nextSerial);
-        updated.sku = preview.sku;
+      if (field === "itemType" && val && ITEM_TYPE_UOM_OPTIONS[val]) {
+        const allowedUoms = ITEM_TYPE_UOM_OPTIONS[val];
+        if (prev.uom && !allowedUoms.includes(prev.uom)) {
+          updated.uom = "";
+        }
       }
+      const skuParts = String(prev.sku || "").split("-");
+      const serialToUse = modalMode === "add"
+        ? nextSerial
+        : (skuParts.length >= 5 ? skuParts[skuParts.length - 1] : nextSerial);
+      const preview = generateLiveSkuPreview("AGRI", {
+        itemType: updated.itemType,
+        grade: updated.grade,
+        packSize: updated.packSize
+      }, serialToUse);
+      updated.sku = preview.sku;
       return updated;
     });
   };
@@ -452,11 +472,15 @@ const AgriInventoryOverview = ({ screenPerm }) => {
     return "inv-badge-category inv-badge-equipment";
   };
 
+  const editSerialParts = String(formData.sku || "").split("-");
+  const previewSerial = modalMode === "add"
+    ? nextSerial
+    : (editSerialParts.length >= 5 ? editSerialParts[editSerialParts.length - 1] : nextSerial);
   const livePreview = generateLiveSkuPreview("AGRI", {
     itemType: formData.itemType,
     grade: formData.grade,
     packSize: formData.packSize
-  }, nextSerial);
+  }, previewSerial);
 
   return (
     <div className="submod-wrapper">
@@ -465,6 +489,7 @@ const AgriInventoryOverview = ({ screenPerm }) => {
         <p className="inv-subtitle" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
           Track seeds, agrochemicals, processing equipment, batch numbers, stock levels, and automated reorder alerts.
         </p>
+        {!isModalOpen && (
         <div className="inv-header-actions" style={{ display: "flex", gap: "12px", alignItems: "center", flexShrink: 0, marginLeft: "auto" }}>
           <button className="inv-btn-secondary" onClick={handleExportCSV}>
             <Download size={16} />
@@ -477,6 +502,7 @@ const AgriInventoryOverview = ({ screenPerm }) => {
             </button>
           )}
         </div>
+        )}
       </div>
 
       {/* If isModalOpen is true, render the Full-Page Form Card. Otherwise, render the List & KPIs */}
@@ -802,7 +828,7 @@ const AgriInventoryOverview = ({ screenPerm }) => {
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
                     <option value="">-- Select Unit --</option>
-                    {getUomOptions(formData.category, formData.uom).map(unit => (
+                    {getUomOptions(formData.category, formData.uom, formData.itemType).map(unit => (
                       <option key={unit} value={unit}>{unit}</option>
                     ))}
                   </select>

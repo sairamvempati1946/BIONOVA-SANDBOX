@@ -174,3 +174,63 @@ export const validateWeighbridgeSlip = (rawValue, { required = false } = {}) => 
   }
   return { valid: true, message: "" };
 };
+
+export const formatIndianVehiclePlate = (value) => {
+  const raw = String(value || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  if (!raw) return "";
+
+  // Bharat (BH) series: 2 digits + BH + 4 digits + 1-2 letters (e.g., 22 BH 1234 AA)
+  if (/^\d/.test(raw)) {
+    let yr = "", bh = "", num = "", series = "", idx = 0;
+    while (idx < raw.length && yr.length < 2) {
+      if (/[0-9]/.test(raw[idx])) yr += raw[idx];
+      idx++;
+    }
+    while (idx < raw.length && bh.length < 2) {
+      if (/[A-Z]/.test(raw[idx])) bh += raw[idx];
+      idx++;
+    }
+    while (idx < raw.length && num.length < 4) {
+      if (/[0-9]/.test(raw[idx])) num += raw[idx];
+      idx++;
+    }
+    while (idx < raw.length && series.length < 2) {
+      if (/[A-Z]/.test(raw[idx])) series += raw[idx];
+      idx++;
+    }
+    return [yr, bh, num, series].filter(Boolean).join(" ");
+  }
+
+  // Standard Indian state format: 2 letters + 1-2 digits + 0-3 letters + 1-4 digits
+  let state = "", rto = "", series = "", num = "", idx = 0;
+  while (idx < raw.length && state.length < 2) {
+    if (/[A-Z]/.test(raw[idx])) state += raw[idx];
+    idx++;
+  }
+  while (idx < raw.length && rto.length < 2) {
+    if (/[0-9]/.test(raw[idx])) rto += raw[idx];
+    idx++;
+  }
+  while (idx < raw.length && series.length < 3) {
+    if (/[A-Z]/.test(raw[idx])) {
+      series += raw[idx];
+      idx++;
+    } else {
+      break;
+    }
+  }
+  while (idx < raw.length && num.length < 4) {
+    if (/[0-9]/.test(raw[idx])) num += raw[idx];
+    idx++;
+  }
+  return [state, rto, series, num].filter(Boolean).join(" ");
+};
+
+export const isValidIndianVehiclePlate = (value) => {
+  const clean = String(value || "").trim().toUpperCase();
+  if (!clean) return false;
+  return (
+    /^[A-Z]{2}[\s-]?\d{1,2}(?:[\s-]?[A-Z]{1,3})?[\s-]?\d{1,4}$/.test(clean) ||
+    /^\d{2}[\s-]?BH[\s-]?\d{4}[\s-]?[A-Z]{1,2}$/.test(clean)
+  );
+};

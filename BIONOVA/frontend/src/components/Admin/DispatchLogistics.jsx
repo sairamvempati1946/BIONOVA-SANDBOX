@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import Sidebar from "../Sidebar.jsx";
 import Header from "../Header.jsx";
+import { formatIndianVehiclePlate, isValidIndianVehiclePlate } from "../../utils/validation";
 import {
   Truck,
   Plus,
@@ -241,17 +242,33 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const [isSaving, setIsSaving] = useState(false);
+
   const handleSaveTrip = async (e) => {
     e.preventDefault();
-    const payload = {
-      ...tripForm,
-      plantLocation: plantScope.userPltNm || tripForm.destination || plants[0]?.pltNm || "",
-      id: editingItem ? editingItem.id : undefined
-    };
-    await saveVehicleTripSheet(payload);
-    await loadAllData();
-    setFormMode(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (isSaving) return;
+    if (!isValidIndianVehiclePlate(tripForm.assignedVehicle)) {
+      alert("Please enter a valid Indian Vehicle Registration Number (e.g., TS 08 UB 7712, AP 09 AB 1234, 22 BH 1234 AA).");
+      return;
+    }
+    if (!tripForm.assignedDriver) {
+      alert("Please select Commercial Driver Allocated.");
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const payload = {
+        ...tripForm,
+        plantLocation: plantScope.userPltNm || tripForm.destination || plants[0]?.pltNm || "",
+        id: editingItem ? editingItem.id : undefined
+      };
+      await saveVehicleTripSheet(payload);
+      await loadAllData();
+      setFormMode(null);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   // --- Driver Operations ---
@@ -270,8 +287,38 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
+  const formatIndianHcvLicense = (value) => {
+    const raw = String(value || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+    let state = "", rto = "", year = "", serial = "", idx = 0;
+    while (idx < raw.length && state.length < 2) {
+      if (/[A-Z]/.test(raw[idx])) state += raw[idx];
+      idx++;
+    }
+    while (idx < raw.length && rto.length < 2) {
+      if (/[0-9]/.test(raw[idx])) rto += raw[idx];
+      idx++;
+    }
+    while (idx < raw.length && year.length < 4) {
+      if (/[0-9]/.test(raw[idx])) year += raw[idx];
+      idx++;
+    }
+    while (idx < raw.length && serial.length < 7) {
+      if (/[0-9]/.test(raw[idx])) serial += raw[idx];
+      idx++;
+    }
+    return [state + rto, year, serial].filter(Boolean).join("-");
+  };
+
   const handleSaveDriver = async (e) => {
     e.preventDefault();
+    if (!/^[6-9]\d{9}$/.test((driverForm.phone || "").trim())) {
+      alert("Please enter a valid 10-digit Indian mobile number starting with 6-9.");
+      return;
+    }
+    if (!/^[A-Z]{2}\d{2}[-\s]?(19|20)\d{2}[-\s]?\d{6,7}$/.test((driverForm.licenseNumber || "").trim().toUpperCase())) {
+      alert("Please enter a valid Indian HCV Driving License # (e.g. TS09-2015-0048123).");
+      return;
+    }
     const payload = {
       ...driverForm,
       plantLocation: plantScope.userPltNm || plants[0]?.pltNm || "",
@@ -305,7 +352,21 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
   const handleSaveWeighbridge = async (e) => {
     e.preventDefault();
-    const net = Math.max(0, Number(wbForm.inboundGrossMT || 0) - Number(wbForm.outboundTareMT || 0));
+    const gross = Number(wbForm.inboundGrossMT);
+    const tare = Number(wbForm.outboundTareMT);
+    if (!Number.isFinite(gross) || gross <= 0) {
+      alert("Inbound Gross Weight (MT) must be greater than 0.");
+      return;
+    }
+    if (!Number.isFinite(tare) || tare <= 0) {
+      alert("Outbound Empty Tare Weight (MT) must be greater than 0.");
+      return;
+    }
+    if (gross <= tare) {
+      alert("Inbound Gross Weight must be greater than Outbound Empty Tare Weight (Net Weight = Gross - Tare).");
+      return;
+    }
+    const net = gross - tare;
     const payload = {
       ...wbForm,
       netWeightMT: Number(net.toFixed(2)),
@@ -663,19 +724,21 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Assigned Transport Vehicle</label>
+                    <label>Assigned Transport Vehicle <span className="required">*</span></label>
                     <input
                       type="text"
                       required
+                      maxLength={14}
                       value={tripForm.assignedVehicle}
-                      onChange={(e) => setTripForm({ ...tripForm, assignedVehicle: e.target.value })}
-                      placeholder="e.g. TS 08 UB 7712 (10-Wheeler Tipper)"
+                      onChange={(e) => setTripForm({ ...tripForm, assignedVehicle: formatIndianVehiclePlate(e.target.value) })}
+                      placeholder="e.g. TS 08 UB 7712"
                     />
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Commercial Driver Allocated</label>
+                    <label>Commercial Driver Allocated <span className="required">*</span></label>
                     <select
+                      required
                       value={tripForm.assignedDriver}
                       onChange={(e) => setTripForm({ ...tripForm, assignedDriver: e.target.value })}
                     >
@@ -725,8 +788,8 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   <button type="button" onClick={() => setFormMode(null)} className="sco-btn-secondary">
                     Cancel
                   </button>
-                  <button type="submit" className="sco-btn-primary">
-                    <Save size={16} /> Dispatch Vehicle & Issue Trip Sheet
+                  <button type="submit" disabled={isSaving} className="sco-btn-primary" style={isSaving ? { opacity: 0.65, cursor: "not-allowed" } : {}}>
+                    <Save size={16} /> {isSaving ? "Dispatching..." : "Dispatch Vehicle & Issue Trip Sheet"}
                   </button>
                 </div>
               </form>
@@ -763,11 +826,12 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   <div className="sco-form-group">
                     <label>Contact Phone Number <span className="required">*</span></label>
                     <input
-                      type="text"
+                      type="tel"
                       required
+                      maxLength={10}
                       value={driverForm.phone}
-                      onChange={(e) => setDriverForm({ ...driverForm, phone: e.target.value })}
-                      placeholder="e.g. +91 98480 12345"
+                      onChange={(e) => setDriverForm({ ...driverForm, phone: e.target.value.replace(/\D/g, "").replace(/^[0-5]+/, "").slice(0, 10) })}
+                      placeholder="e.g. 9848012345"
                     />
                   </div>
 
@@ -776,9 +840,10 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                     <input
                       type="text"
                       required
+                      maxLength={17}
                       value={driverForm.licenseNumber}
-                      onChange={(e) => setDriverForm({ ...driverForm, licenseNumber: e.target.value })}
-                      placeholder="e.g. TS09-2015-004812"
+                      onChange={(e) => setDriverForm({ ...driverForm, licenseNumber: formatIndianHcvLicense(e.target.value) })}
+                      placeholder="e.g. TS09-2015-0048123"
                     />
                   </div>
 
@@ -880,6 +945,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                     <input
                       type="number"
                       step="any"
+                      min="0.01"
                       required
                       value={wbForm.inboundGrossMT}
                       onChange={(e) => setWbForm({ ...wbForm, inboundGrossMT: parseFloat(e.target.value) || 0 })}
@@ -891,6 +957,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                     <input
                       type="number"
                       step="any"
+                      min="0.01"
                       required
                       value={wbForm.outboundTareMT}
                       onChange={(e) => setWbForm({ ...wbForm, outboundTareMT: parseFloat(e.target.value) || 0 })}
@@ -956,8 +1023,9 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Linked Trip Sheet</label>
+                    <label>Linked Trip Sheet <span className="required">*</span></label>
                     <select
+                      required
                       value={tempForm.tripNumber}
                       onChange={(e) => setTempForm({ ...tempForm, tripNumber: e.target.value })}
                     >
@@ -968,9 +1036,10 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Cargo Description</label>
+                    <label>Cargo Description <span className="required">*</span></label>
                     <input
                       type="text"
+                      required
                       value={tempForm.cargoType}
                       onChange={(e) => setTempForm({ ...tempForm, cargoType: e.target.value })}
                     />
@@ -988,20 +1057,22 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Maximum Allowed Safe Temp (°C)</label>
+                    <label>Maximum Allowed Safe Temp (°C) <span className="required">*</span></label>
                     <input
                       type="number"
                       step="0.1"
+                      required
                       value={tempForm.maxThresholdC}
                       onChange={(e) => setTempForm({ ...tempForm, maxThresholdC: parseFloat(e.target.value) || 0 })}
                     />
                   </div>
 
                   <div className="sco-form-group">
-                    <label>External Ambient Temp (°C)</label>
+                    <label>External Ambient Temp (°C) <span className="required">*</span></label>
                     <input
                       type="number"
                       step="0.1"
+                      required
                       value={tempForm.ambientTempC}
                       onChange={(e) => setTempForm({ ...tempForm, ambientTempC: parseFloat(e.target.value) || 0 })}
                     />
@@ -1084,10 +1155,12 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Distance (km)</label>
+                    <label>Distance (km) <span className="required">*</span></label>
                     <input
                       type="number"
                       step="any"
+                      min="0.1"
+                      required
                       placeholder="e.g. 120"
                       value={routeForm.distanceKm}
                       onChange={(e) => setRouteForm({ ...routeForm, distanceKm: parseFloat(e.target.value) || 0 })}
@@ -1095,9 +1168,10 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Estimated Transit Time</label>
+                    <label>Estimated Transit Time <span className="required">*</span></label>
                     <input
                       type="text"
+                      required
                       placeholder="e.g. 2h 45m"
                       value={routeForm.estTransitTime}
                       onChange={(e) => setRouteForm({ ...routeForm, estTransitTime: e.target.value })}
@@ -1105,9 +1179,10 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Highway / Transit Corridor Route</label>
+                    <label>Highway / Transit Corridor Route <span className="required">*</span></label>
                     <input
                       type="text"
+                      required
                       placeholder="e.g. NH 163 / State Arterial Highway"
                       value={routeForm.highwayRoute}
                       onChange={(e) => setRouteForm({ ...routeForm, highwayRoute: e.target.value })}
@@ -1115,9 +1190,10 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Assigned Vehicle Reg #</label>
+                    <label>Assigned Vehicle Reg # <span className="required">*</span></label>
                     <input
                       type="text"
+                      required
                       placeholder="e.g. TS 08 UB 7712"
                       value={routeForm.assignedVehicle}
                       onChange={(e) => setRouteForm({ ...routeForm, assignedVehicle: e.target.value })}
@@ -1125,9 +1201,10 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Assigned Driver</label>
+                    <label>Assigned Driver <span className="required">*</span></label>
                     <input
                       type="text"
+                      required
                       placeholder="e.g. Nagaraju Rao"
                       value={routeForm.driverName}
                       onChange={(e) => setRouteForm({ ...routeForm, driverName: e.target.value })}
@@ -1135,10 +1212,12 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Transit Speed (km/h)</label>
+                    <label>Transit Speed (km/h) <span className="required">*</span></label>
                     <input
                       type="number"
                       step="any"
+                      min="0.1"
+                      required
                       placeholder="e.g. 52"
                       value={routeForm.speedKmh}
                       onChange={(e) => setRouteForm({ ...routeForm, speedKmh: parseFloat(e.target.value) || 0 })}
@@ -1146,9 +1225,10 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>ETA Remaining</label>
+                    <label>ETA Remaining <span className="required">*</span></label>
                     <input
                       type="text"
+                      required
                       placeholder="e.g. 1h 15m remaining"
                       value={routeForm.etaRemaining}
                       onChange={(e) => setRouteForm({ ...routeForm, etaRemaining: e.target.value })}
@@ -1156,19 +1236,21 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Transit Progress (%)</label>
+                    <label>Transit Progress (%) <span className="required">*</span></label>
                     <input
                       type="number"
                       min="0"
                       max="100"
+                      required
                       value={routeForm.transitProgressPercent}
                       onChange={(e) => setRouteForm({ ...routeForm, transitProgressPercent: parseInt(e.target.value) || 0 })}
                     />
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Telemetry Live Status</label>
+                    <label>Telemetry Live Status <span className="required">*</span></label>
                     <select
+                      required
                       value={routeForm.status}
                       onChange={(e) => setRouteForm({ ...routeForm, status: e.target.value })}
                     >

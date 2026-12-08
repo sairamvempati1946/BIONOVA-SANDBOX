@@ -412,6 +412,14 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
 
   const handleSavePO = async (e) => {
     e.preventDefault();
+    if (poForm.orderDate && poForm.deliveryDate && poForm.deliveryDate < poForm.orderDate) {
+      alert("Expected Delivery Date cannot be earlier than PO Order Date.");
+      return;
+    }
+    if (!poForm.shippingAddress || !poForm.shippingAddress.trim()) {
+      alert("Please enter Delivery Terms & Shipping Address.");
+      return;
+    }
     const subtotal = poForm.items.reduce((acc, it) => acc + (it.qty * it.unitPrice), 0);
     const taxTotal = poForm.items.reduce((acc, it) => acc + (it.qty * it.unitPrice * (it.taxRate / 100)), 0);
     const totalAmount = Math.round(subtotal + taxTotal);
@@ -432,7 +440,12 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
 
   // --- Purchase Requisition Operations ---
   const handleOpenCreatePR = () => {
-    const nextSeq = String(requisitions.length + 1).padStart(4, "0");
+    const maxSeq = requisitions.reduce((max, r) => {
+      const m = String(r.prNumber || "").match(/(\d+)$/);
+      const n = m ? parseInt(m[1], 10) : 0;
+      return n > max ? n : max;
+    }, requisitions.length);
+    const nextSeq = String(maxSeq + 1).padStart(4, "0");
     const defaultPlant = plantScope.isPlantRestricted
       ? plantScope.userPltNm
       : "";
@@ -471,11 +484,16 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
 
   const handleSavePR = async (e) => {
     e.preventDefault();
+    if (!prForm.priority) {
+      alert("Please select Urgency / Priority.");
+      return;
+    }
     const estTotal = prForm.items.reduce((acc, it) => acc + Number(it.estCost || 0), 0);
     const payload = {
       ...prForm,
       id: editingItem ? editingItem.id : undefined,
-      totalEstCost: estTotal
+      totalEstCost: estTotal,
+      estimatedCost: estTotal
     };
     await savePurchaseRequisition(payload);
     await loadAllData();
@@ -961,6 +979,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                     <label>Expected Delivery Date <span className="required">*</span></label>
                     <CustomDateInput
                       required
+                      min={poForm.orderDate}
                       value={poForm.deliveryDate}
                       onChange={(formattedVal) => setPoForm({ ...poForm, deliveryDate: formattedVal })}
                     />
@@ -982,9 +1001,10 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group col-span-full">
-                    <label>Delivery Terms & Shipping Address</label>
+                    <label>Delivery Terms & Shipping Address <span className="required">*</span></label>
                     <input
                       type="text"
+                      required
                       value={poForm.shippingAddress}
                       onChange={(e) => setPoForm({ ...poForm, shippingAddress: e.target.value })}
                       placeholder="e.g. BioNova Plant 1, Inward Bay #3, Hyderabad East"
@@ -1142,8 +1162,9 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                     <input
                       type="text"
                       required
+                      readOnly
                       value={prForm.prNumber}
-                      onChange={(e) => setPrForm({ ...prForm, prNumber: e.target.value })}
+                      style={{ backgroundColor: "#f8fafc", cursor: "not-allowed" }}
                     />
                   </div>
 
@@ -1189,8 +1210,9 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Urgency / Priority</label>
+                    <label>Urgency / Priority <span className="required">*</span></label>
                     <select
+                      required
                       value={prForm.priority}
                       onChange={(e) => setPrForm({ ...prForm, priority: e.target.value })}
                     >
@@ -1992,7 +2014,13 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                               </span>
                             </td>
                             <td>{pr.items?.length || 1} items</td>
-                            <td style={{ fontWeight: "700" }}>₹{Number(pr.totalEstCost || 0).toLocaleString("en-IN")}</td>
+                            <td style={{ fontWeight: "700" }}>
+                              ₹{Number(
+                                pr.totalEstCost ||
+                                pr.estimatedCost ||
+                                (Array.isArray(pr.items) ? pr.items.reduce((s, it) => s + Number(it.estCost || 0), 0) : 0)
+                              ).toLocaleString("en-IN")}
+                            </td>
                             <td>
                               <span className={`sco-badge ${pr.status === "Approved" ? "badge-green" : pr.status === "Rejected" ? "badge-red" : "badge-amber"}`}>
                                 {pr.status}

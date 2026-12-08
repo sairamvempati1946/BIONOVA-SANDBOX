@@ -109,6 +109,7 @@ function mapCivilFromDb(r) {
     inspectionStatus: r.inspection_status || r.inspectionStatus || "Passed 3rd-Party QC",
     gradeSpec: r.grade_spec || r.gradeSpec || "IS Standard Grade",
     targetStructure: r.target_structure || r.targetStructure || "Anaerobic Digester Complex",
+    allocatedStructure: r.target_structure || r.targetStructure || r.allocatedStructure || "",
     plantLocation: r.plant_location || r.plantLocation || ""
   };
 }

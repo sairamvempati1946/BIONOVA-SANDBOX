@@ -19,7 +19,8 @@ import {
   PieChart,
   ShieldCheck,
   ArrowLeft,
-  Save
+  Save,
+  Eye
 } from "lucide-react";
 import { getFundingSources, saveFundingSource, deleteFundingSource } from "./executiveApi";
 import TableActionMenu from "../../TableActionMenu.jsx";
@@ -37,6 +38,7 @@ const CAPITAL_TYPES = [
 ];
 
 const TreasurySourcing = () => {
+  const [viewRecord, setViewRecord] = useState(null);
   const [facilities, setFacilities] = useState(INITIAL_FACILITIES);
 
   useEffect(() => {
@@ -119,6 +121,18 @@ const TreasurySourcing = () => {
       alert("Please provide Facility Name and Institution.");
       return;
     }
+    if (!formData.interestRate || !formData.interestRate.trim()) {
+      alert("Please enter Interest Rate / Coupon.");
+      return;
+    }
+    if (!formData.tenor || !formData.tenor.trim()) {
+      alert("Please enter Tenor / Repayment Schedule.");
+      return;
+    }
+    if (!formData.target || !formData.target.trim()) {
+      alert("Please enter Target Project Allocation.");
+      return;
+    }
     const cleanItem = {
       ...formData,
       sanctioned: Number(formData.sanctioned),
@@ -173,6 +187,7 @@ const TreasurySourcing = () => {
           Consolidated enterprise capital structure tracking institutional equity, term debt consortiums, green bonds, and SATAT subsidies.
         </p>
 
+        {!isModalOpen && (
         <div className="exec-controls" style={{ display: "flex", gap: "12px", alignItems: "center", flexShrink: 0, marginLeft: "auto" }}>
           <button className="exec-btn-print" onClick={handleExportCSV} style={{ background: "#059669" }}>
             <Download size={15} /> Export Sourcing CSV
@@ -181,6 +196,7 @@ const TreasurySourcing = () => {
             <Plus size={16} /> Add Capital Facility
           </button>
         </div>
+        )}
       </div>
 
       {/* If isModalOpen is true, render the Full-Page Form Card. Otherwise, render the List & KPIs */}
@@ -353,10 +369,11 @@ const TreasurySourcing = () => {
 
                 <div>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                    Interest Rate / Coupon
+                    Interest Rate / Coupon <span style={{ color: "#ef4444" }}>*</span>
                   </label>
                   <input
                     type="text"
+                    required
                     placeholder="e.g. 8.25% p.a."
                     value={formData.interestRate}
                     onChange={(e) => setFormData({ ...formData, interestRate: e.target.value })}
@@ -366,10 +383,11 @@ const TreasurySourcing = () => {
 
                 <div>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                    Tenor / Repayment Schedule
+                    Tenor / Repayment Schedule <span style={{ color: "#ef4444" }}>*</span>
                   </label>
                   <input
                     type="text"
+                    required
                     placeholder="e.g. 12 Years"
                     value={formData.tenor}
                     onChange={(e) => setFormData({ ...formData, tenor: e.target.value })}
@@ -379,10 +397,11 @@ const TreasurySourcing = () => {
 
                 <div style={{ gridColumn: "1 / -1" }}>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                    Target Project Allocation
+                    Target Project Allocation <span style={{ color: "#ef4444" }}>*</span>
                   </label>
                   <input
                     type="text"
+                    required
                     placeholder="e.g. Plant 2 & 3 EPC Construction and Digester Erection"
                     value={formData.target}
                     onChange={(e) => setFormData({ ...formData, target: e.target.value })}
@@ -650,6 +669,12 @@ const TreasurySourcing = () => {
                     <td style={{ textAlign: "right" }}>
                       <TableActionMenu
                         actions={[
+                                {
+                                  label: "View",
+                                  icon: Eye,
+                                  color: "#0ea5e9",
+                                  onClick: () => setViewRecord(f)
+                                },
                           { label: "Edit Facility", icon: Edit2, color: "#059669", onClick: () => handleOpenModal(f) },
                           { label: "Delete Facility", icon: Trash2, danger: true, onClick: () => handleDelete(f.id) }
                         ]}
@@ -664,7 +689,35 @@ const TreasurySourcing = () => {
       </div>
       </>
       )}
-    </div>
+    
+      {viewRecord && (
+        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(15,23,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: "20px" }} onClick={() => setViewRecord(null)}>
+          <div style={{ backgroundColor: "#ffffff", borderRadius: "12px", maxWidth: "640px", width: "100%", maxHeight: "85vh", overflowY: "auto", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.15)" }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 22px", borderBottom: "1px solid #e2e8f0", backgroundColor: "#f8fafc" }}>
+              <h3 style={{ margin: 0, fontSize: "17px", fontWeight: "700", color: "#0f172a" }}>Record Details</h3>
+              <button type="button" onClick={() => setViewRecord(null)} style={{ background: "none", border: "none", fontSize: "18px", cursor: "pointer", color: "#64748b" }}>✕</button>
+            </div>
+            <div style={{ padding: "20px 22px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
+              {Object.entries(viewRecord)
+                .filter(([k, v]) => v !== null && v !== undefined && v !== "" && typeof v !== "object" && !["isAutoGenerated", "badgeBg", "badgeColor", "badgeBorder"].includes(k))
+                .map(([k, v]) => (
+                  <div key={k} style={{ backgroundColor: "#f8fafc", padding: "10px 12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                    <div style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", marginBottom: "3px" }}>
+                      {k.replace(/([A-Z])/g, " $1").replace(/_/g, " ")}
+                    </div>
+                    <div style={{ fontSize: "13.5px", fontWeight: "600", color: "#0f172a", wordBreak: "break-word" }}>
+                      {String(v)}
+                    </div>
+                  </div>
+                ))}
+            </div>
+            <div style={{ padding: "14px 22px", borderTop: "1px solid #e2e8f0", display: "flex", justifyContent: "flex-end", backgroundColor: "#f8fafc" }}>
+              <button type="button" onClick={() => setViewRecord(null)} style={{ padding: "8px 18px", borderRadius: "8px", border: "1px solid #cbd5e1", backgroundColor: "#ffffff", color: "#334155", fontWeight: "600", cursor: "pointer" }}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+</div>
   );
 };
 

@@ -148,6 +148,7 @@ const ExecutiveAlertFeed = () => {
           Dynamic high-priority warning telemetry across project budget overruns (&gt;5%), regulatory license expiries, safety incidents, and cash burn rate.
         </p>
 
+        {!isModalOpen && (
         <div className="exec-controls" style={{ display: "flex", gap: "12px", alignItems: "center", flexShrink: 0, marginLeft: "auto" }}>
           <button className="exec-btn-print" onClick={handleExportCSV} style={{ background: "#059669" }}>
             <Download size={15} /> Export Alerts CSV
@@ -156,6 +157,7 @@ const ExecutiveAlertFeed = () => {
             <Plus size={16} /> Broadcast Custom Alert
           </button>
         </div>
+        )}
       </div>
 
       {/* If isModalOpen is true, render the Full-Page Form Card. Otherwise, render the Feed & KPIs */}

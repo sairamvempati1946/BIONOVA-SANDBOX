@@ -20,6 +20,7 @@ import {
   apiCreateMaterialOutward
 } from "./visitorData";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { formatIndianVehiclePlate, isValidIndianVehiclePlate } from "../../../utils/validation";
 
 const getEmptyOutwardForm = () => ({
   itemDescription: "",
@@ -95,8 +96,23 @@ const MaterialOutward = ({ onNavigate }) => {
   const handleCreateOutward = async (e) => {
     e.preventDefault();
     if (isSaving) return;
-    if (!formData.itemDescription.trim() || !formData.recipient.trim()) return;
     setSubmitError("");
+    if (!formData.itemDescription.trim() || !formData.recipient.trim()) {
+      setSubmitError("Item Description and Recipient / Consignee are required.");
+      return;
+    }
+    if (!formData.quantity?.trim()) {
+      setSubmitError("Quantity / Unit is required.");
+      return;
+    }
+    if (!isValidIndianVehiclePlate(formData.vehicleNo)) {
+      setSubmitError("Please enter a valid Indian Vehicle Plate No (e.g., TS 09 UB 9100, AP 09 AB 1234, 22 BH 1234 AA).");
+      return;
+    }
+    if (!formData.type) {
+      setSubmitError("Please select an Outward Classification.");
+      return;
+    }
 
     const nowTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const payload = {
@@ -299,13 +315,15 @@ const MaterialOutward = ({ onNavigate }) => {
 
               <div>
                 <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                  Carrier / Vehicle Plate No
+                  Carrier / Vehicle Plate No <span style={{ color: "#ef4444" }}>*</span>
                 </label>
                 <input
                   type="text"
+                  required
+                  maxLength={14}
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.vehicleNo}
-                  onChange={(e) => setFormData({ ...formData, vehicleNo: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, vehicleNo: formatIndianVehiclePlate(e.target.value) })}
                   placeholder="e.g. TS 09 UB 9100"
                 />
               </div>

@@ -873,7 +873,7 @@
   padding: 18px;
   transition: all 0.2s ease;
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -882,7 +882,6 @@
 .parcel-card:hover {
   border-color: #2563eb;
   box-shadow: 0 10px 20px -5px rgba(37, 99, 235, 0.14);
-  transform: translateY(-2px);
 }
 
 .parcel-id-chip {

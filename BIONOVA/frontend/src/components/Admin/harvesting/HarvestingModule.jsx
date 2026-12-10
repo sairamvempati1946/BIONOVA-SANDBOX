@@ -8,6 +8,7 @@ import {
   MapPin,
   Clock,
   CheckCircle2,
+  AlertCircle,
   AlertTriangle,
   TrendingUp,
   Download,
@@ -253,12 +254,26 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     });
   };
 
+  const [deleteConfirm, setDeleteConfirm] = useState(null);
+
   const handleSaveHarvestCut = (e) => {
     e.preventDefault();
+    const cleanEstimatedMT = Number(formData.estimatedYieldMT);
+    if (!Number.isFinite(cleanEstimatedMT) || cleanEstimatedMT <= 0) {
+      alert("Estimated Yield (MT) must be greater than 0.");
+      return;
+    }
+    const cleanActualMT = formData.actualHarvestedMT !== "" ? Number(formData.actualHarvestedMT) : 0;
+    if (!Number.isFinite(cleanActualMT) || cleanActualMT < 0) {
+      alert("Actual Harvested (MT) cannot be negative.");
+      return;
+    }
+    const cleanMoisture = formData.moisturePercent !== "" ? Number(formData.moisturePercent) : 67.5;
+    if (!Number.isFinite(cleanMoisture) || cleanMoisture < 0 || cleanMoisture > 100) {
+      alert("Moisture (%) must be between 0 and 100.");
+      return;
+    }
     const cleanAcreage = formData.acreage ? `${formData.acreage} Acres` : '40 Acres';
-    const cleanEstimatedMT = Number(formData.estimatedYieldMT) || 0;
-    const cleanActualMT = Number(formData.actualHarvestedMT) || 0;
-    const cleanMoisture = Number(formData.moisturePercent) || 67.5;
 
     let updatedList;
     let targetBatch = null;
@@ -302,13 +317,12 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
   };
 
   const handleDeleteCut = (id) => {
-    if (window.confirm(`Are you sure you want to remove harvest cut schedule "${id}"?`)) {
-      const updated = harvestBatches.filter(b => b.id !== id);
-      setHarvestBatches(updated);
-      deleteHarvestBatch(id).catch(() => { });
-      setFeedbackMsg(`Harvest cut ${id} removed.`);
-      setTimeout(() => setFeedbackMsg(null), 3000);
-    }
+    setDeleteConfirm({
+      type: 'cut',
+      id,
+      title: 'Delete Harvest Cut Schedule',
+      message: `Are you sure you want to remove harvest cut schedule "${id}"?`
+    });
   };
 
   // 2. Plantation Parcels & Cultivation Acreage Data (Live DB Only)
@@ -379,11 +393,26 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
 
   const handleSaveParcel = (e) => {
     e.preventDefault();
+    const area = Number(parcelForm.areaAcres);
+    if (!Number.isFinite(area) || area <= 0) {
+      alert("Area (Acres) must be greater than 0.");
+      return;
+    }
+    const interval = parcelForm.cuttingIntervalDays !== "" ? Number(parcelForm.cuttingIntervalDays) : 60;
+    if (!Number.isFinite(interval) || interval < 1) {
+      alert("Cutting Cycle (Days) must be at least 1.");
+      return;
+    }
+    const ph = parcelForm.soilHealthPH !== "" ? Number(parcelForm.soilHealthPH) : 7.0;
+    if (!Number.isFinite(ph) || ph < 0 || ph > 14) {
+      alert("Soil pH must be between 0 and 14.");
+      return;
+    }
     const newParcel = {
       ...parcelForm,
-      areaAcres: Number(parcelForm.areaAcres) || 0,
-      cuttingIntervalDays: Number(parcelForm.cuttingIntervalDays) || 60,
-      soilHealthPH: Number(parcelForm.soilHealthPH) || 7.0,
+      areaAcres: area,
+      cuttingIntervalDays: interval,
+      soilHealthPH: ph,
       plantLocation: parcelForm.plantLocation || plantName
     };
     const updated = [newParcel, ...plantationParcels.filter(p => p.id !== newParcel.id)];
@@ -395,12 +424,12 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
   };
 
   const handleDeleteParcel = (id) => {
-    if (window.confirm(`Delete plantation block "${id}"?`)) {
-      setPlantationParcels(prev => prev.filter(p => p.id !== id));
-      deletePlantationParcel(id).catch(() => { });
-      setFeedbackMsg(`Plantation block ${id} deleted.`);
-      setTimeout(() => setFeedbackMsg(null), 3000);
-    }
+    setDeleteConfirm({
+      type: 'parcel',
+      id,
+      title: 'Delete Plantation Block',
+      message: `Are you sure you want to delete plantation block "${id}"?`
+    });
   };
 
   const handleOpenFleetModal = () => {
@@ -434,12 +463,12 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
   };
 
   const handleDeleteFleet = (id) => {
-    if (window.confirm(`Delete machinery unit "${id}"?`)) {
-      setMachineryFleet(prev => prev.filter(f => f.id !== id));
-      deleteHarvestFleet(id).catch(() => { });
-      setFeedbackMsg(`Machinery unit ${id} deleted.`);
-      setTimeout(() => setFeedbackMsg(null), 3000);
-    }
+    setDeleteConfirm({
+      type: 'fleet',
+      id,
+      title: 'Delete Machinery Unit',
+      message: `Are you sure you want to delete machinery unit "${id}"?`
+    });
   };
 
   const handleOpenBunkerModal = () => {
@@ -459,14 +488,27 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
 
   const handleSaveBunker = (e) => {
     e.preventDefault();
-    const cap = Math.max(1, Number(bunkerForm.capacityMT) || 1);
-    const stock = Math.max(0, Number(bunkerForm.currentStockMT) || 0);
+    const cap = Number(bunkerForm.capacityMT);
+    if (!Number.isFinite(cap) || cap <= 0) {
+      alert("Bunker Capacity (MT) must be greater than 0.");
+      return;
+    }
+    const stock = bunkerForm.currentStockMT !== "" ? Number(bunkerForm.currentStockMT) : 0;
+    if (!Number.isFinite(stock) || stock < 0 || stock > cap) {
+      alert("Current Stock (MT) must be between 0 and Bunker Capacity.");
+      return;
+    }
+    const temp = bunkerForm.temperatureC !== "" ? Number(bunkerForm.temperatureC) : 28.0;
+    if (!Number.isFinite(temp) || temp < -20 || temp > 100) {
+      alert("Core Bunker Temperature (°C) must be between -20 and 100.");
+      return;
+    }
     const newBunker = {
       ...bunkerForm,
       capacityMT: cap,
       currentStockMT: stock,
       fillingPercent: Math.min(100, Math.round((stock / cap) * 100)),
-      temperatureC: Number(bunkerForm.temperatureC) || 28.0,
+      temperatureC: temp,
       plantLocation: bunkerForm.plantLocation || plantName
     };
     const updated = [newBunker, ...silageBunkers.filter(b => b.id !== newBunker.id)];
@@ -478,12 +520,45 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
   };
 
   const handleDeleteBunker = (id) => {
-    if (window.confirm(`Delete silage bunker "${id}"?`)) {
+    setDeleteConfirm({
+      type: 'bunker',
+      id,
+      title: 'Delete Silage Bunker',
+      message: `Delete silage bunker "${id}"? All harvesting schedules linked to this bunker will also be deleted.`
+    });
+  };
+
+  const executeConfirmDelete = () => {
+    if (!deleteConfirm) return;
+    const { type, id } = deleteConfirm;
+    if (type === 'cut') {
+      setHarvestBatches(prev => prev.filter(b => b.id !== id));
+      deleteHarvestBatch(id).catch(() => { });
+      setFeedbackMsg(`Harvest cut ${id} removed.`);
+    } else if (type === 'parcel') {
+      setPlantationParcels(prev => prev.filter(p => p.id !== id));
+      deletePlantationParcel(id).catch(() => { });
+      setFeedbackMsg(`Plantation block ${id} deleted.`);
+    } else if (type === 'fleet') {
+      setMachineryFleet(prev => prev.filter(f => f.id !== id));
+      deleteHarvestFleet(id).catch(() => { });
+      setFeedbackMsg(`Machinery unit ${id} deleted.`);
+    } else if (type === 'bunker') {
+      const targetBunker = silageBunkers.find(b => b.id === id);
+      const relatedBatches = harvestBatches.filter(
+        b => b.silageBunker === id || (targetBunker?.name && b.silageBunker === targetBunker.name)
+      );
       setSilageBunkers(prev => prev.filter(b => b.id !== id));
       deleteSilageBunker(id).catch(() => { });
-      setFeedbackMsg(`Silage bunker ${id} deleted.`);
-      setTimeout(() => setFeedbackMsg(null), 3000);
+      if (relatedBatches.length > 0) {
+        const relatedIds = new Set(relatedBatches.map(b => b.id));
+        setHarvestBatches(prev => prev.filter(b => !relatedIds.has(b.id)));
+        relatedBatches.forEach(b => deleteHarvestBatch(b.id).catch(() => { }));
+      }
+      setFeedbackMsg(`Silage bunker ${id} and ${relatedBatches.length} linked harvesting record(s) deleted.`);
     }
+    setDeleteConfirm(null);
+    setTimeout(() => setFeedbackMsg(null), 3000);
   };
 
   const handleExportCSV = () => {
@@ -1679,6 +1754,39 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
         <div style={{ flex: 1, width: "100%", overflowY: "auto" }}>
           {content}
         </div>
+        {deleteConfirm && (
+          <div className="harvest-modal-overlay" onClick={() => setDeleteConfirm(null)}>
+            <div className="harvest-modal-content" style={{ maxWidth: '420px', backgroundColor: '#ffffff', borderRadius: '14px', overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
+              <div className="harvest-modal-header">
+                <div className="harvest-modal-title-group">
+                  <AlertCircle size={20} color="#ef4444" />
+                  <h3 className="harvest-modal-title">{deleteConfirm.title}</h3>
+                </div>
+                <button type="button" className="harvest-modal-close" onClick={() => setDeleteConfirm(null)}>
+                  <X size={18} />
+                </button>
+              </div>
+              <div style={{ padding: '20px', backgroundColor: '#ffffff' }}>
+                <p style={{ margin: 0, fontSize: '14px', color: '#334155', lineHeight: 1.5 }}>
+                  {deleteConfirm.message}
+                </p>
+              </div>
+              <div className="harvest-modal-footer">
+                <button type="button" onClick={() => setDeleteConfirm(null)} className="harvest-btn-cancel">
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={executeConfirmDelete}
+                  className="harvest-btn-submit"
+                  style={{ backgroundColor: '#dc2626', borderColor: '#dc2626' }}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

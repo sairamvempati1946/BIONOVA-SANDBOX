@@ -85,6 +85,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
   const [plants, setPlants] = useState([]);
 
   const [vendors, setVendors] = useState([]);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   useEffect(() => {
     getInventoryVendors()
@@ -178,34 +179,33 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
   });
 
   const handleOpenAdd = () => {
-    const randPanDigits = String(Math.floor(1000 + Math.random() * 9000));
     setModalMode("add");
     setFormData({
       vendorCode: `VND-T${Math.floor(Math.random() * 2) + 1}-0${vendors.length + 1}`,
       name: "",
       tier: "",
       category: "",
-      gstin: `36AAACB${randPanDigits}F1Z5`,
-      panNo: `AAACB${randPanDigits}F`,
+      gstin: "",
+      panNo: "",
       msmeStatus: "",
-      udyamRegNo: `UDYAM-TS-02-000${randPanDigits}`,
+      udyamRegNo: "",
       contactPerson: "",
       phone: "",
       email: "",
-      address: "Industrial Growth Corridor, Telangana",
+      address: "",
       plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
-      ratingStars: 4.8,
-      onTimeDeliveryRate: 96.0,
-      qualityAcceptanceRate: 98.8,
+      ratingStars: "",
+      onTimeDeliveryRate: "",
+      qualityAcceptanceRate: "",
       performanceGrade: "",
       paymentTerms: "",
-      creditLimit: 5.0,
+      creditLimit: "",
       activeContractRef: `VND-BN-SLA-${new Date().getFullYear()}-0${vendors.length + 1}`,
       contractStartDate: new Date().toISOString().slice(0, 10),
       contractEndDate: "2027-12-31",
-      slaResponseHours: 24,
+      slaResponseHours: "",
       slaStatus: "",
-      notes: "Registered vendor for BioNova industrial supply chain and plant fabrication."
+      notes: ""
     });
     setIsModalOpen(true);
   };
@@ -223,9 +223,14 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
   };
 
   const handleDelete = (id) => {
-    if (!window.confirm("Are you sure you want to remove this vendor from the database?")) return;
-    deleteInventoryVendor(id).catch(err => console.warn(err));
-    setVendors(vendors.filter(v => v.id !== id));
+    setConfirmDeleteId(id);
+  };
+
+  const confirmDeleteVendor = () => {
+    if (!confirmDeleteId) return;
+    deleteInventoryVendor(confirmDeleteId).catch(err => console.warn(err));
+    setVendors(vendors.filter(v => v.id !== confirmDeleteId));
+    setConfirmDeleteId(null);
   };
 
   const handleSubmit = (e) => {
@@ -238,6 +243,10 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
       alert("Please enter Company Legal Name.");
       return;
     }
+    if (/\d/.test(formData.name)) {
+      alert("Company Legal Name cannot contain numbers.");
+      return;
+    }
 
     const gstinCheck = validateGstin(formData.gstin, { required: true });
     if (!gstinCheck.valid) {
@@ -245,7 +254,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
       return;
     }
 
-    const panCheck = validatePan(formData.panNo, { required: false });
+    const panCheck = validatePan(formData.panNo, { required: true });
     if (!panCheck.valid) {
       alert(panCheck.message);
       return;
@@ -254,6 +263,29 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
     const udyamCheck = validateUdyam(formData.udyamRegNo, { required: false });
     if (!udyamCheck.valid) {
       alert(udyamCheck.message);
+      return;
+    }
+
+    if (!formData.slaStatus) {
+      alert("Please select SLA Health Status.");
+      return;
+    }
+
+    const normGstin = formData.gstin.trim().toUpperCase();
+    const normPan = formData.panNo.trim().toUpperCase();
+    const normUdyam = (formData.udyamRegNo || "").trim().toUpperCase();
+    const excludeId = modalMode === "edit" ? selectedVendor?.id : null;
+
+    if (vendors.some(v => v.id !== excludeId && (v.gstin || "").trim().toUpperCase() === normGstin)) {
+      alert("A vendor with this GSTIN already exists.");
+      return;
+    }
+    if (vendors.some(v => v.id !== excludeId && (v.panNo || v.pan || "").trim().toUpperCase() === normPan)) {
+      alert("A vendor with this PAN Number already exists.");
+      return;
+    }
+    if (normUdyam && vendors.some(v => v.id !== excludeId && (v.udyamRegNo || "").trim().toUpperCase() === normUdyam)) {
+      alert("A vendor with this Udyam Registration Number already exists.");
       return;
     }
 
@@ -490,7 +522,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                     required
                     placeholder="e.g. Larsen & Toubro Heavy Engineering Ltd"
                     value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value.replace(/[0-9]/g, "") })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   />
                 </div>
@@ -531,6 +563,9 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                       fontSize: "13.5px",
                       backgroundColor: plantScope.isPlantRestricted ? "#f8fafc" : "#ffffff",
                       cursor: plantScope.isPlantRestricted ? "not-allowed" : "pointer",
+                      appearance: plantScope.isPlantRestricted ? "none" : "auto",
+                      WebkitAppearance: plantScope.isPlantRestricted ? "none" : "auto",
+                      MozAppearance: plantScope.isPlantRestricted ? "none" : "auto",
                       boxSizing: "border-box"
                     }}
                   >
@@ -576,10 +611,11 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
 
                 <div>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                    PAN Number
+                    PAN Number *
                   </label>
                   <input
                     type="text"
+                    required
                     maxLength={10}
                     placeholder="e.g. AAACB1234F"
                     value={formData.panNo}
@@ -588,7 +624,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                       width: "100%",
                       padding: "9px 12px",
                       borderRadius: "8px",
-                      border: `1px solid ${formData.panNo && !validatePan(formData.panNo, { required: false }).valid ? "#ef4444" : "#cbd5e1"}`,
+                      border: `1px solid ${formData.panNo && !validatePan(formData.panNo, { required: true }).valid ? "#ef4444" : "#cbd5e1"}`,
                       fontSize: "13.5px",
                       backgroundColor: "#ffffff",
                       boxSizing: "border-box"
@@ -808,9 +844,10 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
 
                 <div>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                    SLA Health Status
+                    SLA Health Status *
                   </label>
                   <select
+                    required
                     value={formData.slaStatus}
                     onChange={(e) => setFormData({ ...formData, slaStatus: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
@@ -1452,6 +1489,39 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
             <div className="inv-modal-footer">
               <button className="inv-btn-primary" onClick={() => setIsDetailModalOpen(false)}>
                 Close Dossier
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {confirmDeleteId && (
+        <div className="inv-modal-overlay" onClick={() => setConfirmDeleteId(null)}>
+          <div className="inv-modal-content" style={{ maxWidth: "420px" }} onClick={(e) => e.stopPropagation()}>
+            <div className="inv-modal-header">
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <AlertTriangle size={20} color="#dc2626" />
+                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700" }}>Confirm Vendor Deletion</h3>
+              </div>
+              <button className="inv-modal-close" onClick={() => setConfirmDeleteId(null)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="inv-modal-body" style={{ padding: "20px" }}>
+              <p style={{ margin: 0, fontSize: "14px", color: "#334155", lineHeight: 1.5 }}>
+                Are you sure you want to remove this vendor from the database? This action cannot be undone.
+              </p>
+            </div>
+            <div className="inv-modal-footer" style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+              <button type="button" className="inv-btn-secondary" onClick={() => setConfirmDeleteId(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="inv-btn-primary"
+                style={{ backgroundColor: "#dc2626", borderColor: "#dc2626" }}
+                onClick={confirmDeleteVendor}
+              >
+                Delete Vendor
               </button>
             </div>
           </div>

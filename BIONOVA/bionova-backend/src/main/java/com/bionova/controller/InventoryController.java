@@ -358,8 +358,12 @@ public class InventoryController {
     }
 
     @PostMapping("/vendors")
-    public ResponseEntity<InventoryVendor> createVendor(@RequestBody InventoryVendor vendor) {
+    public ResponseEntity<?> createVendor(@RequestBody InventoryVendor vendor) {
         vendor.setId(null);
+        String dupError = checkVendorDuplicates(vendor, null);
+        if (dupError != null) {
+            return ResponseEntity.status(409).body(java.util.Map.of("message", dupError));
+        }
         if (vendor.getPlantLocation() == null || vendor.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) vendor.setPlantLocation(userPlant);
@@ -368,11 +372,35 @@ public class InventoryController {
     }
 
     @PutMapping("/vendors/{id}")
-    public ResponseEntity<InventoryVendor> updateVendor(@PathVariable Long id, @RequestBody InventoryVendor vendor) {
+    public ResponseEntity<?> updateVendor(@PathVariable Long id, @RequestBody InventoryVendor vendor) {
+        String dupError = checkVendorDuplicates(vendor, id);
+        if (dupError != null) {
+            return ResponseEntity.status(409).body(java.util.Map.of("message", dupError));
+        }
         return vendorRepository.findById(id).map(existing -> {
             vendor.setId(id);
             return ResponseEntity.ok(vendorRepository.save(vendor));
         }).orElse(ResponseEntity.notFound().build());
+    }
+
+    private String checkVendorDuplicates(InventoryVendor vendor, Long excludeId) {
+        List<InventoryVendor> all = vendorRepository.findAll();
+        for (InventoryVendor existing : all) {
+            if (excludeId != null && excludeId.equals(existing.getId())) continue;
+            if (vendor.getGstin() != null && !vendor.getGstin().isBlank()
+                    && existing.getGstin() != null && existing.getGstin().equalsIgnoreCase(vendor.getGstin().trim())) {
+                return "A vendor with this GSTIN already exists.";
+            }
+            if (vendor.getPan() != null && !vendor.getPan().isBlank()
+                    && existing.getPan() != null && existing.getPan().equalsIgnoreCase(vendor.getPan().trim())) {
+                return "A vendor with this PAN already exists.";
+            }
+            if (vendor.getUdyamRegNo() != null && !vendor.getUdyamRegNo().isBlank()
+                    && existing.getUdyamRegNo() != null && existing.getUdyamRegNo().equalsIgnoreCase(vendor.getUdyamRegNo().trim())) {
+                return "A vendor with this Udyam Registration Number already exists.";
+            }
+        }
+        return null;
     }
 
     @DeleteMapping("/vendors/{id}")

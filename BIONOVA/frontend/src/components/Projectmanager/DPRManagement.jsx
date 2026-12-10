@@ -305,13 +305,32 @@ export default function DPRManagement({ userRole, onLogout }) {
   };
 
   const handleSaveForm = async (mode) => {
-    if (!formData.date || !formData.projectName || !formData.engineer.trim()) {
-      showAlert("error", "Missing Required Fields", "Please enter Date, Project/Plant, and Engineer name.");
+    if (!formData.date || !formData.projectName || !formData.engineer.trim() || !formData.shift || !formData.weather) {
+      showAlert("error", "Missing Required Fields", "Please fill all General & Site Info fields (Date, Project/Plant, Shift, Weather, and Engineer).");
       return;
     }
-    const validActivity = formData.activities.some(a => a.taskName.trim().length > 0);
+    const validActivity = (formData.activities || []).some(a => (a.taskName || "").trim().length > 0);
     if (!validActivity) {
       showAlert("error", "Activity Required", "Add at least one Work Executed activity description.");
+      return;
+    }
+    const validManpower = (formData.manpower || []).some(m => (m.role || m.trade || "").trim().length > 0 && Number(m.present || 0) > 0);
+    if (!validManpower) {
+      showAlert("error", "Manpower Required", "Add at least one Manpower Deployment entry with present count > 0.");
+      return;
+    }
+    const validEquipment = (formData.equipment || []).some(eq => (eq.name || eq.equipmentName || "").trim().length > 0);
+    if (!validEquipment) {
+      showAlert("error", "Equipment Required", "Add at least one Machinery & Equipment entry.");
+      return;
+    }
+    const validMaterial = (formData.materials || []).some(mat => (mat.name || mat.materialName || "").trim().length > 0);
+    if (!validMaterial) {
+      showAlert("error", "Materials Required", "Add at least one Material Consumption / Stock entry.");
+      return;
+    }
+    if (!formData.hse || !formData.hse.hindranceCategory) {
+      showAlert("error", "HSE & Delay Required", "Please complete the HSE & Delay section.");
       return;
     }
 
@@ -619,17 +638,6 @@ export default function DPRManagement({ userRole, onLogout }) {
                         <option value="Rejected">Rejected</option>
                         <option value="Approved">Approved</option>
                       </select>
-
-                      {screenPerm.canCreate && (
-                        <button
-                          type="button"
-                          className="dpr-btn-primary dpr-btn-toolbar"
-                          onClick={handleOpenCreate}
-                        >
-                          <Plus size={14} />
-                          <span>Create DPR</span>
-                        </button>
-                      )}
                     </div>
                   </div>
 
@@ -658,16 +666,6 @@ export default function DPRManagement({ userRole, onLogout }) {
                             <td colSpan="7" className="dpr-empty-cell">
                                 <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "10px", padding: "14px 0" }}>
                                   <span>No DPR records match your filter.</span>
-                                  {screenPerm.canCreate && (
-                                    <button
-                                      type="button"
-                                      className="dpr-btn-primary"
-                                      onClick={handleOpenCreate}
-                                    >
-                                      <Plus size={14} />
-                                      <span>Create Today&apos;s DPR</span>
-                                    </button>
-                                  )}
                                 </div>
                             </td>
                           </tr>

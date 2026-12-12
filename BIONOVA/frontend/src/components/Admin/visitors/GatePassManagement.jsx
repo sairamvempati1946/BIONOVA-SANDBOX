@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
 import {
   FileBadge,
   Printer,
@@ -183,7 +184,7 @@ const GatePassManagement = ({ onNavigate }) => {
 
                 <div className="vm-pass-footer mt-4">
                   <div className="text-xs text-slate-500 font-mono">
-                    VALID: {new Date().toLocaleDateString()} | In: {selectedPass.actualInTime || selectedPass.expectedInTime}
+                    VALID: {formatDateDDMMYYYY(new Date())} | In: {selectedPass.actualInTime || selectedPass.expectedInTime}
                   </div>
                   <div className="vm-barcode-preview">
                     |||| | |||||| | || ||||| | |||| | |||

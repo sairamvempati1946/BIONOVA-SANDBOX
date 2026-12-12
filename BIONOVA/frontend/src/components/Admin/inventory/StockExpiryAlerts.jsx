@@ -120,7 +120,7 @@ const StockExpiryAlerts = ({ screenPerm }) => {
           batchNo: item.batchNo || item.sku,
           plantLocation: item.plantLocation || plantScope.userPltNm || "",
           currentVal: tier.daysLeft < 0 ? `${tier.overdueDays}d overdue (Daily Tracking)` : tier.daysLeft === 0 ? "Expires Today" : `${tier.daysLeft}d remaining`,
-          thresholdVal: `Expiry: ${item.expiryDate}`,
+          thresholdVal: `Expiry: ${(() => { const d = new Date(item.expiryDate); return isNaN(d.getTime()) ? item.expiryDate : `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`; })()}`,
           expiryDate: item.expiryDate,
           status: "Active",
           timestamp: new Date().toISOString().replace("T", " ").slice(0, 16),

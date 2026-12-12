@@ -48,6 +48,7 @@ const PipingInstrumentation = ({ screenPerm }) => {
   }, []);
 
   const [searchTerm, setSearchTerm] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [categoryFilter, setCategoryFilter] = useState("All");
 
   // Modals
@@ -260,10 +261,14 @@ const PipingInstrumentation = ({ screenPerm }) => {
   };
 
   const handleDelete = (id) => {
-    if (window.confirm("Are you sure you want to delete this P&ID hardware record?")) {
-      deletePipingSpare(id).catch(err => console.warn(err));
-      setSpares(spares.filter(s => s.id !== id));
-    }
+    setConfirmDeleteId(id);
+  };
+
+  const confirmDeleteSpare = () => {
+    if (!confirmDeleteId) return;
+    deletePipingSpare(confirmDeleteId).catch(err => console.warn(err));
+    setSpares(spares.filter(s => s.id !== confirmDeleteId));
+    setConfirmDeleteId(null);
   };
 
   const handleSaveForm = async (e) => {
@@ -470,9 +475,10 @@ const PipingInstrumentation = ({ screenPerm }) => {
 
                 {/* Subsystem Selector Pill */}
                 <div style={{ display: "flex", background: "#f1f5f9", padding: "4px", borderRadius: "8px", gap: "4px" }}>
+                  {(modalMode !== "edit" || formData.itemCategory === "PIPING") && (
                   <button
                     type="button"
-                    onClick={() => handleCategorySwitch("PIPING")}
+                    onClick={() => modalMode !== "edit" && handleCategorySwitch("PIPING")}
                     style={{
                       padding: "6px 14px",
                       borderRadius: "6px",
@@ -487,9 +493,11 @@ const PipingInstrumentation = ({ screenPerm }) => {
                   >
                     Process Piping (PIP)
                   </button>
+                  )}
+                  {(modalMode !== "edit" || formData.itemCategory === "INSTRUMENTATION") && (
                   <button
                     type="button"
-                    onClick={() => handleCategorySwitch("INSTRUMENTATION")}
+                    onClick={() => modalMode !== "edit" && handleCategorySwitch("INSTRUMENTATION")}
                     style={{
                       padding: "6px 14px",
                       borderRadius: "6px",
@@ -504,6 +512,7 @@ const PipingInstrumentation = ({ screenPerm }) => {
                   >
                     Instrumentation (INS)
                   </button>
+                  )}
                 </div>
               </div>
 
@@ -1200,6 +1209,39 @@ const PipingInstrumentation = ({ screenPerm }) => {
             <div className="inv-modal-footer">
               <button type="button" className="inv-btn-secondary" onClick={() => setIsDetailModalOpen(false)}>
                 Close Datasheet
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {confirmDeleteId && (
+        <div className="inv-modal-overlay" onClick={() => setConfirmDeleteId(null)}>
+          <div className="inv-modal-content" style={{ maxWidth: "420px" }} onClick={(e) => e.stopPropagation()}>
+            <div className="inv-modal-header">
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <AlertTriangle size={20} color="#dc2626" />
+                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700" }}>Confirm P&amp;ID Deletion</h3>
+              </div>
+              <button className="inv-modal-close" onClick={() => setConfirmDeleteId(null)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="inv-modal-body" style={{ padding: "20px" }}>
+              <p style={{ margin: 0, fontSize: "14px", color: "#334155", lineHeight: 1.5 }}>
+                Are you sure you want to delete this P&amp;ID hardware record?
+              </p>
+            </div>
+            <div className="inv-modal-footer" style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+              <button type="button" className="inv-btn-secondary" onClick={() => setConfirmDeleteId(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="inv-btn-primary"
+                style={{ backgroundColor: "#dc2626", borderColor: "#dc2626" }}
+                onClick={confirmDeleteSpare}
+              >
+                Delete Spare
               </button>
             </div>
           </div>

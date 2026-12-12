@@ -467,11 +467,25 @@ const AdminDashboard = ({ userRole, onLogout }) => {
     return s === "HOLD" || s === "ON_HOLD" || s === "ON HOLD" || s === "5";
   };
 
+  const holdProjectIds = React.useMemo(() => {
+    const ids = new Set();
+    (projectsList || []).forEach(p => {
+      const s = ((p.prjSts?.statusNm || p.prjSts || p.status || "").toString()).toUpperCase().trim();
+      if (s === "ON HOLD" || s === "HOLD" || s === "PAUSED" || s === "INACTIVE" || p.sts === false) {
+        const pid = p.prjId || p.id || p.drftPrjId;
+        if (pid != null) ids.add(String(pid));
+      }
+    });
+    return ids;
+  }, [projectsList]);
+
   const isTaskInactive = (t) => {
     if (isTaskClosed(t)) return false;
+    const tProjId = t.prjId ?? t.prj_id ?? t.drftPrjId;
+    if (tProjId != null && holdProjectIds.has(String(tProjId))) return true;
     const s = ((t.taskSts?.statusNm || t.taskSts || t.status || "").toString()).toUpperCase().trim();
     const stsStr = (t.sts ?? "").toString().toUpperCase().trim();
-    return s === "INACTIVE" || t.sts === false || stsStr === "INACTIVE" || stsStr === "FALSE";
+    return s === "INACTIVE" || s === "ON HOLD" || s === "HOLD" || t.sts === false || stsStr === "INACTIVE" || stsStr === "FALSE";
   };
 
   const td = {
@@ -542,14 +556,13 @@ const AdminDashboard = ({ userRole, onLogout }) => {
 
   const deadlinesToRender = React.useMemo(() => {
     const list = metrics?.upcomingDeadlines || [];
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    return list.filter(dl => {
-      if (!dl.dueDate) return false;
-      const due = new Date(dl.dueDate);
-      due.setHours(0, 0, 0, 0);
-      return due.getTime() >= today.getTime();
-    });
+    return list
+      .filter(dl => {
+        if (!dl.dueDate) return false;
+        const s = ((dl.status || dl.taskSts || "").toString()).toUpperCase().trim();
+        return s !== "CLOSED" && s !== "COMPLETED" && s !== "DONE";
+      })
+      .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate));
   }, [metrics?.upcomingDeadlines]);
 
   const topProjectsToRender = React.useMemo(() => {
@@ -980,7 +993,14 @@ const AdminDashboard = ({ userRole, onLogout }) => {
                     if (dl.dueDate) {
                       try {
                         const d = new Date(dl.dueDate);
-                        formattedDate = d.toLocaleDateString('en-US', { day: '2-digit', month: 'short', year: 'numeric' });
+                        if (!isNaN(d.getTime())) {
+                          const dd = String(d.getDate()).padStart(2, '0');
+                          const mm = String(d.getMonth() + 1).padStart(2, '0');
+                          const yyyy = d.getFullYear();
+                          formattedDate = `${dd}/${mm}/${yyyy}`;
+                        } else {
+                          formattedDate = dl.dueDate;
+                        }
                       } catch (_) {
                         formattedDate = dl.dueDate;
                       }

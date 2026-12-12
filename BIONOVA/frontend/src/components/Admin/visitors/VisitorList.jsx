@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
 import {
   Search,
   Filter,
@@ -272,7 +273,7 @@ const VisitorList = ({ onNavigate }) => {
 
                 <div className="vm-pass-footer">
                   <div className="text-xs text-slate-500 font-mono">
-                    Issued: {new Date().toLocaleDateString()} | BioNova Safety Protocol Rev. 2.1
+                    Issued: {formatDateDDMMYYYY(new Date())} | BioNova Safety Protocol Rev. 2.1
                   </div>
                   <div className="vm-barcode-preview">||| | ||||| | ||| |||| | ||||</div>
                 </div>

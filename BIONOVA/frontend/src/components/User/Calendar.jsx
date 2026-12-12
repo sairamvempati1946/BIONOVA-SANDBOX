@@ -17,6 +17,16 @@ import {
 } from "lucide-react";
 import { apiGet } from "../../utils/api";
 import { getScreenPermission } from "../../utils/permissions";
+import {
+  parseLocalDate,
+  getEventDateString,
+  getEventDueDateString,
+  getEventKind,
+  getEventType,
+  isEventClosed,
+  passesCalendarFilters,
+  isUpcomingDue
+} from "../../utils/calendarEventFilters";
 
 const EVENT_COLORS = {
   task: "#2563eb",       
@@ -41,15 +51,37 @@ const Calendar = ({ userRole, onLogout }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  // Filter States
-  const [filterTasks, setFilterTasks] = useState(true);
-  const [filterMilestones, setFilterMilestones] = useState(true);
-  const [filterOverdue, setFilterOverdue] = useState(true);
-  const [showCompleted, setShowCompleted] = useState(false);
+  // Filter States (persisted in localStorage)
+  const [savedFilters] = useState(() => {
+    try {
+      const raw = localStorage.getItem("calendarFilters");
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [filterTasks, setFilterTasks] = useState(() => savedFilters?.filterTasks ?? true);
+  const [filterMilestones, setFilterMilestones] = useState(() => savedFilters?.filterMilestones ?? true);
+  const [filterHolidays, setFilterHolidays] = useState(() => savedFilters?.filterHolidays ?? true);
+  const [filterOverdue, setFilterOverdue] = useState(() => savedFilters?.filterOverdue ?? true);
+  const [showCompleted, setShowCompleted] = useState(() => savedFilters?.showCompleted ?? false);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "calendarFilters",
+        JSON.stringify({ filterTasks, filterMilestones, filterHolidays, filterOverdue, showCompleted })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [filterTasks, filterMilestones, filterHolidays, filterOverdue, showCompleted]);
 
   // Selected event for detail modal
   const [selectedEvent, setSelectedEvent] = useState(null);
-  const [selectedDateEvents, setSelectedDateEvents] = useState(null);
+  // Store only the date; events are re-derived on render so the open day
+  // modal always reflects the current filters/data.
+  const [selectedDate, setSelectedDate] = useState(null);
 
   const currentMonth = currentDate.getMonth();
   const currentYear = currentDate.getFullYear();
@@ -85,14 +117,6 @@ const Calendar = ({ userRole, onLogout }) => {
     return dateStr;
   };
 
-  const parseLocalDate = (dateStr) => {
-    if (!dateStr) return null;
-    const cleanStr = String(dateStr).split('T')[0].split(' ')[0];
-    const [year, month, day] = cleanStr.split('-').map(Number);
-    if (!year || !month || !day) return null;
-    return new Date(year, month - 1, day);
-  };
-
   const formatModalDateHeader = (dateObj) => {
     if (!dateObj) return "";
     return dateObj.toLocaleDateString('en-US', {
@@ -121,7 +145,9 @@ const Calendar = ({ userRole, onLogout }) => {
       setError(null);
       try {
         const formattedDate = formatDateStr(currentDate);
-        const data = await apiGet(`/api/calendar/user-feed?viewType=${view}&date=${formattedDate}&showClosed=${showCompleted}`).catch(() => []);
+        // No showClosed param: the backend ignores it (returns every status in
+        // range); closed filtering happens client-side in passesCalendarFilters.
+        const data = await apiGet(`/api/calendar/user-feed?viewType=${view}&date=${formattedDate}`).catch(() => []);
         const rawFeed = data || [];
 
         let allEvents = [];
@@ -329,7 +355,8 @@ const Calendar = ({ userRole, onLogout }) => {
                   closed: t.closed,
                   isClosed: t.isClosed,
                   progress: t.progress,
-                  sts: t.sts
+                  sts: t.sts,
+                  timeStatus: t.timeStatus || t.time_status || ""
                 });
               }
             } else {
@@ -357,7 +384,8 @@ const Calendar = ({ userRole, onLogout }) => {
                   closed: t.closed,
                   isClosed: t.isClosed,
                   progress: t.progress,
-                  sts: t.sts
+                  sts: t.sts,
+                  timeStatus: t.timeStatus || t.time_status || ""
                 });
               }
 
@@ -385,7 +413,8 @@ const Calendar = ({ userRole, onLogout }) => {
                   closed: t.closed,
                   isClosed: t.isClosed,
                   progress: t.progress,
-                  sts: t.sts
+                  sts: t.sts,
+                  timeStatus: t.timeStatus || t.time_status || ""
                 });
               }
             }
@@ -427,32 +456,7 @@ const Calendar = ({ userRole, onLogout }) => {
     };
 
     fetchCalendarData();
-  }, [currentDate, view, showCompleted]);
-
-  // Robust Helper to extract status string
-  const getEventStatusString = (evt) => {
-    if (!evt) return "";
-    let rawStatus = evt.status || evt.taskSts || evt.subStatus || evt.projectStatus || "";
-    if (typeof rawStatus === 'object' && rawStatus !== null) {
-      rawStatus = rawStatus.statusNm || rawStatus.name || rawStatus.status || "";
-    }
-    return String(rawStatus).toUpperCase();
-  };
-
-  // Helper to check if event is closed/completed
-  const isEventClosed = (evt) => {
-    if (!evt) return false;
-    const statusUpper = getEventStatusString(evt);
-    const completedStatuses = [
-      'COMPLETED', 'DONE', 'CLOSE', 'CLOSED', 'COMPLETE', 'FINISHED', 
-      '100%', 'INACTIVE', 'IN_ACTIVE', 'DEACTIVATED', 'RESOLVED', 'APPROVED', 'CANCELLED', 'ARCHIVED', '4'
-    ];
-    const isCompletedStatus = completedStatuses.includes(statusUpper);
-    const isCompletedBool = evt.completed === true || evt.closed === true || evt.isClosed === true || evt.progress === 100;
-    const isInactiveSts = evt.sts === false || evt.sts === 0 || evt.sts === "0" || evt.sts === "false" || evt.sts === "Inactive";
-
-    return isCompletedStatus || isCompletedBool || isInactiveSts;
-  };
+  }, [currentDate, view]);
 
   // Helper to calculate Lead / Lag / On Time for popup modal
   const calculateTaskLeadLag = (evt) => {
@@ -548,124 +552,17 @@ const Calendar = ({ userRole, onLogout }) => {
     }
   };
 
-  const getEventDateString = (evt) => {
-    if (!evt) return "";
-    let raw = evt.date || evt.dueDate || evt.tentEndDt || evt.tent_end_dt || evt.endDate || evt.end_date || evt.endDt || evt.enddt || evt.actCmpDt || evt.actcmpdt || evt.act_cmp_dt || "";
-    if (!raw) return "";
-    
-    let cleanStr = String(raw).split('T')[0].split(' ')[0];
-    
-    const monthMap = { jan:"01", feb:"02", mar:"03", apr:"04", may:"05", jun:"06", jul:"07", aug:"08", sep:"09", oct:"10", nov:"11", dec:"12" };
-    if (/^\d{1,2}-[a-zA-Z]{3}-\d{4}$/.test(cleanStr)) {
-      const parts = cleanStr.split('-');
-      const m = monthMap[parts[1].toLowerCase()];
-      if (m) {
-        return `${parts[2]}-${m}-${parts[0].padStart(2, '0')}`;
-      }
-    }
-    
-    if (/^\d{1,2}[-/]\d{1,2}[-/]\d{4}$/.test(cleanStr)) {
-      const parts = cleanStr.split(/[-/]/);
-      return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
-    }
-    
-    return cleanStr;
-  };
+  // Filter events (kind / closed / overdue semantics: see calendarEventFilters.js)
+  const calendarFilters = { filterTasks, filterMilestones, filterHolidays, filterOverdue, showCompleted };
 
-
-
-  // Determine event type (with overdue check)
-  const getEventType = (evt) => {
-    if (!evt) return 'task';
-    const typeLower = (evt.type || "").toLowerCase();
-    const isClosed = isEventClosed(evt);
-
-    if (isClosed) {
-      return 'closed';
-    }
-
-    const isMilestone = typeLower === 'milestone' || typeLower.includes('milestone') || (evt.id && evt.id.toString().toUpperCase().includes('MILESTONE'));
-    if (isMilestone) {
-      return 'milestone';
-    }
-
-    const isHoliday = typeLower === 'holiday' || typeLower.includes('holiday');
-    if (isHoliday) {
-      return 'holiday';
-    }
-
-    const isTask = typeLower === 'task' || 
-                   typeLower === 'overdue' || 
-                   typeLower.includes('task') || 
-                   (evt.id && evt.id.toString().toUpperCase().includes('TASK')) ||
-                   evt.taskId || evt.taskCd || evt.empTaskId;
-
-    if (isTask) {
-      const statusUpper = getEventStatusString(evt);
-      const isExplicitOverdue = typeLower === 'overdue' || statusUpper === 'OVERDUE' || evt.isOverdue === true || evt.overdue === true;
-      const dateVal = getEventDateString(evt);
-      const taskDate = parseLocalDate(dateVal);
-      if (taskDate) {
-        taskDate.setHours(23, 59, 59, 999);
-      }
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
-      
-      const isPast = taskDate ? taskDate < todayStart : false;
-
-      if (!isClosed && (isExplicitOverdue || isPast)) {
-        return 'overdue';
-      }
-      return 'task';
-    }
-
-    return 'meeting'; 
-  };
-
-  // Filter events
   const getFilteredEvents = () => {
-    return eventsList.filter(evt => {
-      const isClosed = isEventClosed(evt);
-
-      if (isClosed) {
-        return showCompleted;
-      }
-
-      const eventType = getEventType(evt);
-
-      if (eventType === 'task' && !filterTasks) return false;
-      if (eventType === 'overdue' && !filterOverdue) return false;
-      if (eventType === 'milestone' && !filterMilestones) return false;
-
-      return true;
-    });
+    return eventsList.filter(evt => passesCalendarFilters(evt, calendarFilters));
   };
 
   const getEventsForDate = (dateObj) => {
     const dateStr = formatDateStr(dateObj);
-    const dateObjTime = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate()).getTime();
 
     return getFilteredEvents().filter(evt => {
-      const typeLower = (evt.type || "").toLowerCase();
-      const isMilestone = typeLower === 'milestone' || typeLower.includes('milestone') || (evt.id && evt.id.toString().toUpperCase().includes('MILESTONE'));
-      
-      if (isMilestone) {
-        const sStr = evt.startDate || evt.stDt || evt.date;
-        const eStr = evt.endDate || evt.endDt || evt.dueDate || evt.date;
-        if (sStr && eStr) {
-          const sDate = parseLocalDate(sStr);
-          const eDate = parseLocalDate(eStr);
-          if (sDate && eDate) {
-            sDate.setHours(0,0,0,0);
-            eDate.setHours(0,0,0,0);
-            if (dateObjTime >= sDate.getTime() && dateObjTime <= eDate.getTime()) {
-              return true;
-            }
-          }
-        }
-      }
-      
-      
       const evtDateStr = String(getEventDateString(evt));
       if (!evtDateStr) return false;
       const cleanEvtDate = evtDateStr.split('T')[0].split(' ')[0];
@@ -675,34 +572,10 @@ const Calendar = ({ userRole, onLogout }) => {
 
   const getUpcomingEvents = () => {
     const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    
-    const tomorrow = new Date(today);
-    tomorrow.setDate(today.getDate() + 1);
-
-    const next7Days = new Date(today);
-    next7Days.setDate(today.getDate() + 7);
-    next7Days.setHours(23, 59, 59, 999);
 
     return eventsList
-      .filter(evt => {
-        // Closed/completed tasks should NEVER appear in Upcoming Due's
-        if (isEventClosed(evt)) {
-          return false;
-        }
-
-        const eventType = getEventType(evt);
-        if (eventType === 'task' && !filterTasks) return false;
-        if (eventType === 'overdue' && !filterOverdue) return false;
-        if (eventType === 'milestone' && !filterMilestones) return false;
-
-        const dateVal = getEventDateString(evt);
-        const evtDate = parseLocalDate(dateVal);
-        if (!evtDate) return false;
-        evtDate.setHours(0, 0, 0, 0);
-        return evtDate >= tomorrow && evtDate <= next7Days;
-      })
-      .sort((a, b) => new Date(getEventDateString(a)) - new Date(getEventDateString(b)));
+      .filter(evt => isUpcomingDue(evt, calendarFilters, today))
+      .sort((a, b) => parseLocalDate(getEventDueDateString(a)) - parseLocalDate(getEventDueDateString(b)));
   };
 
   const previousMonth = () => {
@@ -786,6 +659,10 @@ const Calendar = ({ userRole, onLogout }) => {
     visibleDays = [currentDate];
   }
 
+  const selectedDateEvents = selectedDate
+    ? { date: selectedDate, events: getEventsForDate(selectedDate) }
+    : null;
+
   return (
     <div className="cc-shell-container">
       <Sidebar userRole={userRole} onLogout={onLogout} />
@@ -807,33 +684,10 @@ const Calendar = ({ userRole, onLogout }) => {
             </div>
 
             <div className="calendar-top-controls">
-              <div className="calendar-view-toggles">
-                <button className={`toggle-btn ${view === "month" ? "active" : ""}`} onClick={() => setView("month")}>Month</button>
-                <button className={`toggle-btn ${view === "week" ? "active" : ""}`} onClick={() => setView("week")}>Week</button>
-                <button className={`toggle-btn ${view === "day" ? "active" : ""}`} onClick={() => setView("day")}>Day</button>
-              </div>
-              
-              <div className="calendar-nav-controls">
-                <button className="today-btn" onClick={goToToday}>Today</button>
-                <div className="nav-arrows">
-                  <button onClick={previousMonth} className="nav-btn"><ChevronLeft size={16} /></button>
-                  <button onClick={nextMonth} className="nav-btn"><ChevronRight size={16} /></button>
-                </div>
-              </div>
-
-             
-            </div>
-          </div>
-
-          <div className="calendar-content-wrapper">
-            {/* Main Grid Area */}
-            <div className="calendar-grid-area">
-              
               <div className="calendar-month-selector" style={{ position: "relative" }} ref={monthPickerRef}>
-                <h2 onClick={() => setShowMonthPicker(!showMonthPicker)}>
+                <h2 onClick={() => setShowMonthPicker(!showMonthPicker)} style={{ margin: 0 }}>
                   {months[currentMonth]} {currentYear} <ChevronDown size={20} />
                 </h2>
-                
                 {showMonthPicker && (
                   <div className="month-picker-dropdown">
                     <div className="year-selector">
@@ -855,6 +709,28 @@ const Calendar = ({ userRole, onLogout }) => {
                   </div>
                 )}
               </div>
+
+              <div className="calendar-view-toggles">
+                <button className={`toggle-btn ${view === "month" ? "active" : ""}`} onClick={() => setView("month")}>Month</button>
+                <button className={`toggle-btn ${view === "week" ? "active" : ""}`} onClick={() => setView("week")}>Week</button>
+                <button className={`toggle-btn ${view === "day" ? "active" : ""}`} onClick={() => setView("day")}>Day</button>
+              </div>
+              
+              <div className="calendar-nav-controls">
+                <button className="today-btn" onClick={goToToday}>Today</button>
+                <div className="nav-arrows">
+                  <button onClick={previousMonth} className="nav-btn"><ChevronLeft size={16} /></button>
+                  <button onClick={nextMonth} className="nav-btn"><ChevronRight size={16} /></button>
+                </div>
+              </div>
+
+             
+            </div>
+          </div>
+
+          <div className="calendar-content-wrapper">
+            {/* Main Grid Area */}
+            <div className="calendar-grid-area">
 
               <div className="calendar-grid-container">
                 <div className="calendar-weekdays">
@@ -882,7 +758,7 @@ const Calendar = ({ userRole, onLogout }) => {
 
                     return (
                       <div key={index} className={`calendar-day ${isToday ? "today-cell" : ""} ${isOtherMonth ? "empty" : ""}`} onClick={(e) => {
-                        setSelectedDateEvents({ date: dayObj, events: dayEvents });
+                        setSelectedDate(dayObj);
                       }}>
                         <div className="day-number-wrapper">
                           <span className={`day-number ${isToday ? "today-number" : ""} ${isOtherMonth ? "empty-number" : ""}`}>{day}</span>
@@ -925,7 +801,7 @@ const Calendar = ({ userRole, onLogout }) => {
                           {dayEvents.length > 3 && (
                             <div className="event-more-text" style={{ cursor: "pointer", fontWeight: "600" }} onClick={(e) => {
                               e.stopPropagation();
-                              setSelectedDateEvents({ date: dayObj, events: dayEvents });
+                              setSelectedDate(dayObj);
                             }}>
                               + {dayEvents.length - 3} more
                             </div>
@@ -977,7 +853,7 @@ const Calendar = ({ userRole, onLogout }) => {
               {/* Upcoming Events */}
               <div className="sidebar-card">
                 <div className="sidebar-card-header">
-                  <h3>UPCOMING DUE'S <span>(Next 7 Days)</span></h3>
+                  <h3>UPCOMING TASKS <span>(Next 7 Days)</span></h3>
                   {loading && (
                     <div style={{
                       display: "flex",
@@ -1098,6 +974,19 @@ const Calendar = ({ userRole, onLogout }) => {
                   </label>
 
                   <label className="filter-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={filterHolidays}
+                      onChange={(e) => setFilterHolidays(e.target.checked)}
+                    />
+                    <span className="checkmark" style={{
+                      backgroundColor: filterHolidays ? EVENT_COLORS.holiday : "transparent",
+                      borderColor: EVENT_COLORS.holiday
+                    }}>{filterHolidays && <Check size={12} color="white"/>}</span>
+                    Holidays
+                  </label>
+
+                  <label className="filter-checkbox">
                     <input 
                       type="checkbox" 
                       checked={filterOverdue} 
@@ -1194,7 +1083,7 @@ const Calendar = ({ userRole, onLogout }) => {
 
       {/* Date Events Modal */}
       {selectedDateEvents && (
-        <div className="event-modal-overlay" onClick={() => setSelectedDateEvents(null)}>
+        <div className="event-modal-overlay" onClick={() => setSelectedDate(null)}>
           <div className="event-modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '550px', width: '90%', borderRadius: '16px', padding: '24px' }}>
             <div className="event-modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', paddingBottom: '16px', borderBottom: '1px solid #f1f5f9' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -1216,19 +1105,17 @@ const Calendar = ({ userRole, onLogout }) => {
                     {formatModalDateHeader(selectedDateEvents.date)}
                   </h3>
                   {(() => {
-                    const taskCount = selectedDateEvents.events.filter(e => {
-                      const t = getEventType(e);
-                      return t === 'task' || t === 'overdue' || t === 'closed';
-                    }).length;
-                    const holCount = selectedDateEvents.events.filter(e => getEventType(e) === 'holiday').length;
-                    let countLabel = `${selectedDateEvents.events.length} Events`;
-                    if (taskCount > 0 && holCount > 0) {
-                      countLabel = `${taskCount} ${taskCount === 1 ? 'Task' : 'Tasks'} • ${holCount} ${holCount === 1 ? 'Holiday' : 'Holidays'}`;
-                    } else if (holCount > 0) {
-                      countLabel = `${holCount} ${holCount === 1 ? 'Holiday' : 'Holidays'}`;
-                    } else if (taskCount > 0) {
-                      countLabel = `${taskCount} ${taskCount === 1 ? 'Task' : 'Tasks'}`;
-                    }
+                    const byKind = (kind) => selectedDateEvents.events.filter(e => getEventKind(e) === kind).length;
+                    const countParts = [];
+                    const taskCount = byKind('task');
+                    const milestoneCount = byKind('milestone');
+                    const holCount = byKind('holiday');
+                    if (taskCount > 0) countParts.push(`${taskCount} ${taskCount === 1 ? 'Task' : 'Tasks'}`);
+                    if (milestoneCount > 0) countParts.push(`${milestoneCount} ${milestoneCount === 1 ? 'Milestone' : 'Milestones'}`);
+                    if (holCount > 0) countParts.push(`${holCount} ${holCount === 1 ? 'Holiday' : 'Holidays'}`);
+                    let countLabel = countParts.length > 0
+                      ? countParts.join(' • ')
+                      : `${selectedDateEvents.events.length} Events`;
                     return (
                       <span style={{ fontSize: '13px', fontWeight: '600', color: '#2563eb', marginTop: '2px', display: 'block' }}>
                         {countLabel}
@@ -1237,7 +1124,7 @@ const Calendar = ({ userRole, onLogout }) => {
                   })()}
                 </div>
               </div>
-              <button className="close-modal-btn" onClick={() => setSelectedDateEvents(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', fontSize: '24px', lineHeight: 1 }}>&times;</button>
+              <button className="close-modal-btn" onClick={() => setSelectedDate(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#64748b', fontSize: '24px', lineHeight: 1 }}>&times;</button>
             </div>
             
             <div className="event-modal-body" style={{ maxHeight: '60vh', overflowY: 'auto', paddingTop: '16px' }}>
@@ -1249,7 +1136,7 @@ const Calendar = ({ userRole, onLogout }) => {
                   <button 
                     type="button"
                     onClick={() => {
-                      setSelectedDateEvents(null);
+                      setSelectedDate(null);
                       navigate('/my-tasks');
                     }}
                     style={{

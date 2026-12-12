@@ -1149,9 +1149,18 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
     setSelectedTask(prev => {
       if (!prev) return prev;
       const updated = { ...prev, [field]: value };
-      const finalTask = ["task_dep_flg", "task_dep_typ", "dep_task_id", "no_of_days", "tent_st_dt"].includes(field)
-        ? autoCalculateTaskDates(updated)
-        : updated;
+      let finalTask = updated;
+      if (field === "tent_st_dt" && !updated.task_dep_flg) {
+        finalTask = {
+          ...updated,
+          tent_st_dt: value,
+          tent_end_dt: updated.no_of_days && parseInt(updated.no_of_days) > 0
+            ? calculateEndDate(value, updated.no_of_days)
+            : updated.tent_end_dt
+        };
+      } else if (["task_dep_flg", "task_dep_typ", "dep_task_id", "no_of_days", "tent_st_dt"].includes(field)) {
+        finalTask = autoCalculateTaskDates(updated);
+      }
 
       if (editingTaskIndex !== null && editingTaskIndex >= 0) {
         setTasks(prevTasks => {
@@ -2544,8 +2553,8 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
                 id={`taskStartDatePicker_${editingTaskIndex}`}
                 type="date"
                 value={selectedTask.tent_st_dt || ""}
-                min={isEditing ? undefined : (milestone.tent_st_dt || (projects.find(p => String(p.prj_id || p.id || p.drftPrjId || p.prjId) === String(milestone.drft_prj_id))?.startDate || projects.find(p => String(p.prj_id || p.id || p.drftPrjId || p.prjId) === String(milestone.drft_prj_id))?.stDt || projects.find(p => String(p.prj_id || p.id || p.drftPrjId || p.prjId) === String(milestone.drft_prj_id))?.tentStDt || undefined))}
-                max={milestone.tent_end_dt || (projects.find(p => String(p.prj_id || p.id || p.drftPrjId || p.prjId) === String(milestone.drft_prj_id))?.endDate || projects.find(p => String(p.prj_id || p.id || p.drftPrjId || p.prjId) === String(milestone.drft_prj_id))?.endDt || projects.find(p => String(p.prj_id || p.id || p.drftPrjId || p.prjId) === String(milestone.drft_prj_id))?.tentEndDt || undefined)}
+                min={selectedTask.task_dep_flg && !isEditing ? (milestone.tent_st_dt || undefined) : undefined}
+                max={selectedTask.task_dep_flg ? (milestone.tent_end_dt || undefined) : undefined}
                 onChange={(e) => updateTask("tent_st_dt", e.target.value)}
                 style={{ position: 'absolute', opacity: 0, width: 0, height: 0, pointerEvents: 'none' }}
               />
@@ -2558,6 +2567,7 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
           <div className="mc-auto-date-item"><span className="mc-auto-date-label">Auto-calculated End:</span><span className="mc-auto-date-value">{formatDisplayDate(selectedTask.tent_end_dt) || "dd/mm/yyyy"}</span></div>
         </div>
         {/* Task Dependency */}
+        {editingTaskIndex > 0 && (
         <div className="mc-task-dependency-section">
           <div className="mc-dependency-toggle">
             <label className="mc-field toggle-line"><span>Task Dependency Available</span>
@@ -2591,6 +2601,7 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
             </div>
           )}
         </div>
+        )}
         {/* Tabs */}
         <div className="mc-task-tabs">
           <button className={`mc-task-tab ${activeTaskTab === "checklist" ? "active" : ""}`} onClick={() => setActiveTaskTab("checklist")}><ClipboardList size={14} /> Checklist</button>

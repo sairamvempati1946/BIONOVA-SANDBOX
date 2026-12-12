@@ -9,6 +9,7 @@ import {
   Printer,
   Eye,
   Trash2,
+  Edit2,
   Barcode,
   QrCode,
   Layers,
@@ -45,6 +46,7 @@ const SAMPLE_SCAN_TAGS = [];
 const WarehouseWeightbridge = ({ screenPerm }) => {
   const plantScope = getUserPlantScope();
   const [slips, setSlips] = useState([]);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   useEffect(() => {
     getWeighbridgeSlips().then(res => {
@@ -152,6 +154,11 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
 
   const handleSaveInward = (e) => {
     e.preventDefault();
+    const vehicleRegex = /^([A-Z]{2}[-\s]?\d{2}[-\s]?[A-Z]{1,3}[-\s]?\d{4}|\d{2}[-\s]?BH[-\s]?\d{4}[-\s]?[A-Z]{1,2})$/;
+    if (!vehicleRegex.test((formData.vehicleNo || "").trim().toUpperCase())) {
+      alert("Please enter a valid Vehicle Registration No (e.g. TS 08 UB 7712 or 22 BH 1234 AA).");
+      return;
+    }
     const phoneCheck = validateIndianMobile(formData.driverPhone, { required: true });
     if (!phoneCheck.valid) {
       alert(phoneCheck.message);
@@ -160,7 +167,7 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
     const newSlip = {
       id: Date.now(),
       slipNo: `WB-2026-${String(Date.now()).slice(-4)}`,
-      vehicleNo: formData.vehicleNo,
+      vehicleNo: formData.vehicleNo.trim().toUpperCase(),
       transporter: formData.transporter,
       driverName: formData.driverName,
       driverPhone: formData.driverPhone,
@@ -228,10 +235,31 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
     setIsSlipModalOpen(true);
   };
 
+  const handleOpenEdit = (item) => {
+    setFormData({
+      vehicleNo: item.vehicleNo || "",
+      transporter: item.transporter || "",
+      driverName: item.driverName || "",
+      driverPhone: item.driverPhone || "",
+      supplier: item.supplier || "",
+      materialName: item.materialName || "",
+      warehouseZone: item.warehouseZone || "",
+      grossWeightKg: item.grossWeightKg ?? "",
+      tareWeightKg: item.tareWeightKg ?? "",
+      moistureContent: item.moistureContent ?? ""
+    });
+    setSelectedSlip(item);
+    setIsInwardModalOpen(true);
+  };
+
   const handleDelete = (id) => {
-    if (window.confirm("Are you sure you want to delete this weightbridge record?")) {
-      setSlips(slips.filter(s => s.id !== id));
-    }
+    setConfirmDeleteId(id);
+  };
+
+  const confirmDeleteSlip = () => {
+    if (!confirmDeleteId) return;
+    setSlips(slips.filter(s => s.id !== confirmDeleteId));
+    setConfirmDeleteId(null);
   };
 
   const handleExportCSV = () => {
@@ -352,7 +380,29 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
                   type="text"
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.vehicleNo}
-                  onChange={(e) => setFormData({ ...formData, vehicleNo: e.target.value })}
+                  maxLength={14}
+                  onChange={(e) => {
+                    const raw = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+                    const isBH = /^\d/.test(raw);
+                    let out = "";
+                    for (let i = 0; i < raw.length && out.replace(/\s/g, "").length < 10; i++) {
+                      const ch = raw[i];
+                      const len = out.replace(/\s/g, "").length;
+                      if (isBH) {
+                        if (len < 2 && /[0-9]/.test(ch)) out += ch;
+                        else if (len === 2 && ch === "B") out += " B";
+                        else if (len === 3 && ch === "H") out += "H";
+                        else if (len >= 4 && len < 8 && /[0-9]/.test(ch)) out += (len === 4 ? " " : "") + ch;
+                        else if (len >= 8 && len < 10 && /[A-Z]/.test(ch)) out += (len === 8 ? " " : "") + ch;
+                      } else {
+                        if (len < 2 && /[A-Z]/.test(ch)) out += ch;
+                        else if (len >= 2 && len < 4 && /[0-9]/.test(ch)) out += (len === 2 ? " " : "") + ch;
+                        else if (len >= 4 && len < 6 && /[A-Z]/.test(ch)) out += (len === 4 ? " " : "") + ch;
+                        else if (len >= 6 && len < 10 && /[0-9]/.test(ch)) out += (len === 6 ? " " : "") + ch;
+                      }
+                    }
+                    setFormData({ ...formData, vehicleNo: out });
+                  }}
                   placeholder="e.g. TS 08 UB 7712"
                   required
                 />
@@ -841,6 +891,12 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
                                 onClick: () => handleOpenTare(item)
                               },
                               {
+                                label: "Edit Slip",
+                                icon: Edit2,
+                                hidden: !screenPerm.canEdit,
+                                onClick: () => handleOpenEdit(item)
+                              },
+                              {
                                 label: "View / Print Slip",
                                 icon: Printer,
                                 onClick: () => handleOpenSlipModal(item)
@@ -1022,6 +1078,39 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
               </button>
               <button type="button" className="inv-btn-secondary" onClick={() => setIsSlipModalOpen(false)}>
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {confirmDeleteId && (
+        <div className="inv-modal-overlay" onClick={() => setConfirmDeleteId(null)}>
+          <div className="inv-modal-content" style={{ maxWidth: "420px" }} onClick={(e) => e.stopPropagation()}>
+            <div className="inv-modal-header">
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <AlertTriangle size={20} color="#dc2626" />
+                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700" }}>Confirm Weighbridge Deletion</h3>
+              </div>
+              <button className="inv-modal-close" onClick={() => setConfirmDeleteId(null)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="inv-modal-body" style={{ padding: "20px" }}>
+              <p style={{ margin: 0, fontSize: "14px", color: "#334155", lineHeight: 1.5 }}>
+                Are you sure you want to delete this weighbridge record?
+              </p>
+            </div>
+            <div className="inv-modal-footer" style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+              <button type="button" className="inv-btn-secondary" onClick={() => setConfirmDeleteId(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="inv-btn-primary"
+                style={{ backgroundColor: "#dc2626", borderColor: "#dc2626" }}
+                onClick={confirmDeleteSlip}
+              >
+                Delete Record
               </button>
             </div>
           </div>

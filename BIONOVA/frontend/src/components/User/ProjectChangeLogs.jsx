@@ -96,7 +96,8 @@ export default function ProjectChangeLogs({ project, progressData }) {
           if (log.entityTyp === 'TASK') module = 'Task';
 
           // Determine change type: Created if statusFrom is N/A or empty
-          const type = log.statusFrom === 'N/A' || !log.statusFrom ? 'Created' : 'Updated';
+          const isHoldLog = String(log.statusTo || '').toUpperCase().includes('HOLD');
+          const type = isHoldLog ? 'On Hold' : (log.statusFrom === 'N/A' || !log.statusFrom ? 'Created' : 'Updated');
           const recordId = `${module.substring(0, 3).toUpperCase()}-${log.entityId}`;
 
           // Resolve actual user name dynamically without hardcoding static project creator

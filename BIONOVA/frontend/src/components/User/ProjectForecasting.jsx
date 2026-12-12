@@ -147,7 +147,27 @@ export default function ProjectForecasting({ project }) {
   const plannedProgress = forecastData.plannedProgress || 0;
   const rawVariance = forecastData.variance || 0;
   const trendData = forecastData.trendData || [];
-  const scenarios = forecastData.scenarios || [];
+  const rawScenarios = forecastData.scenarios || [];
+  const currentSc = rawScenarios.find(s => s.name === "Current Trend");
+  const scenarios = rawScenarios.map(sc => {
+    if (!currentSc || !currentSc.completionDate) return sc;
+    const baseVar = Number(currentSc.varianceDays || 0);
+    if (sc.name === "Best Case" && sc.completionDate === currentSc.completionDate) {
+      const bestVar = Math.round(baseVar * 0.85);
+      const diff = bestVar - baseVar;
+      const d = new Date(currentSc.completionDate);
+      if (!isNaN(d.getTime())) d.setDate(d.getDate() + diff);
+      return { ...sc, varianceDays: bestVar, completionDate: isNaN(d.getTime()) ? sc.completionDate : d.toISOString().slice(0, 10) };
+    }
+    if (sc.name === "Worst Case" && sc.completionDate === currentSc.completionDate) {
+      const worstVar = Math.round(baseVar * 1.15) + (baseVar === 0 ? 5 : 0);
+      const diff = worstVar - baseVar;
+      const d = new Date(currentSc.completionDate);
+      if (!isNaN(d.getTime())) d.setDate(d.getDate() + diff);
+      return { ...sc, varianceDays: worstVar, completionDate: isNaN(d.getTime()) ? sc.completionDate : d.toISOString().slice(0, 10) };
+    }
+    return sc;
+  });
   const keyFactors = forecastData.keyFactors || [];
   const milestonesImpact = forecastData.milestonesImpact || [];
   const velocity = forecastData.velocity || 1.0;

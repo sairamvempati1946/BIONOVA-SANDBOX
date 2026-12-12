@@ -2184,9 +2184,8 @@ const ProjectCreation = ({ userRole, onLogout }) => {
                               }}>
                                 {project.expectedDeliverables || "N/A"}
                               </td>
-                              {statusTab !== 'Draft' && (
-                                <td data-label="PRIORITY" style={{ padding: '14px 20px', fontSize: '14px', color: '#334155' }}>
-                                  {project.status?.toUpperCase() === 'CLOSED' || project.status?.toUpperCase() === 'COMPLETED' || project.status?.toUpperCase() === 'DRAFT' || project._type?.toLowerCase() === 'draft' ? (
+                              <td data-label="PRIORITY" style={{ padding: '14px 20px', fontSize: '14px', color: '#334155' }}>
+                                {project.status?.toUpperCase() === 'CLOSED' || project.status?.toUpperCase() === 'COMPLETED' ? (
                                     <span style={{ color: "#94a3b8", fontWeight: 600 }}>-</span>
                                   ) : (
                                     <span style={{
@@ -2218,10 +2217,9 @@ const ProjectCreation = ({ userRole, onLogout }) => {
                                       )}`
                                     }}>
                                       {project.priority}
-                                    </span>
-                                  )}
-                                </td>
-                              )}
+                                  </span>
+                                )}
+                              </td>
                               <td data-label="START DATE" style={{ padding: '14px 20px', fontSize: '14px', color: '#334155' }}>{formatListDate(project.startDate)}</td>
                               <td data-label="END DATE" style={{ padding: '14px 20px', fontSize: '14px', color: '#334155' }}>{formatListDate(project.endDate)}</td>
                               <td data-label="TOTAL DAYS" style={{ padding: '14px 20px', fontSize: '14px', color: '#334155' }}>{project.totalProjectDays || "N/A"}</td>

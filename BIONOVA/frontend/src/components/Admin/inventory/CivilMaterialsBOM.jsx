@@ -42,6 +42,7 @@ const STORAGE_KEY = "bionova_civil_materials_bom_v1";
 
 const CivilMaterialsBOM = ({ screenPerm }) => {
   const [materials, setMaterials] = useState([]);
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   useEffect(() => {
     getCivilMaterials().then(res => {
@@ -198,6 +199,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
     const specification = parts.length >= 5 ? parts[3] : (item.specification || "001");
     setFormData({
       ...item,
+      yardLocation: item.yardLocation || item.storageLocation || item.plantLocation || "",
       discipline,
       item: itemCode,
       specification
@@ -218,10 +220,14 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
   };
 
   const handleDelete = (id) => {
-    if (window.confirm("Are you sure you want to delete this civil material BOM record?")) {
-      deleteCivilMaterial(id).catch(err => console.warn(err));
-      setMaterials(materials.filter(m => m.id !== id));
-    }
+    setConfirmDeleteId(id);
+  };
+
+  const confirmDeleteMaterial = () => {
+    if (!confirmDeleteId) return;
+    deleteCivilMaterial(confirmDeleteId).catch(err => console.warn(err));
+    setMaterials(materials.filter(m => m.id !== confirmDeleteId));
+    setConfirmDeleteId(null);
   };
 
   const handleSaveForm = async (e) => {
@@ -326,10 +332,8 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
           deliveryStatus: formData.status || "Adequate"
         };
         const res = await saveCivilMaterial(cleanItem, selectedMaterial.id);
-        if (res && res.id) {
-          setMaterials(prev => prev.map(m => m.id === selectedMaterial.id ? res : m));
-          setIsModalOpen(false);
-        }
+        setMaterials(prev => prev.map(m => String(m.id) === String(selectedMaterial.id) ? { ...m, ...cleanItem, ...(res || {}), id: selectedMaterial.id } : m));
+        setIsModalOpen(false);
       } catch (err) {
         console.error("Failed to update civil material:", err);
         alert("Failed to update BOM item in database. Please try again.");
@@ -1176,7 +1180,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                 </div>
                 <div>
                   <div style={{ fontSize: "12px", color: "#64748b" }}>Storage Yard Location</div>
-                  <div style={{ fontWeight: "600" }}>{selectedMaterial.yardLocation}</div>
+                  <div style={{ fontWeight: "600" }}>{selectedMaterial.yardLocation || selectedMaterial.storageLocation || selectedMaterial.plantLocation || "-"}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: "12px", color: "#64748b" }}>Total BOM Required</div>
@@ -1212,7 +1216,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                 </div>
                 <div style={{ gridColumn: "span 2" }}>
                   <div style={{ fontSize: "12px", color: "#64748b" }}>Approved Supplier / Mill</div>
-                  <div style={{ fontWeight: "600" }}>{selectedMaterial.supplier || "-"}</div>
+                  <div style={{ fontWeight: "600" }}>{selectedMaterial.supplier || selectedMaterial.approvedSupplier || "-"}</div>
                 </div>
                 <div style={{ gridColumn: "span 2", backgroundColor: "#f8fafc", padding: "12px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
                   <div style={{ fontSize: "12px", color: "#64748b" }}>QA / Structural Notes</div>
@@ -1223,6 +1227,39 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
             <div className="inv-modal-footer">
               <button type="button" className="inv-btn-secondary" onClick={() => setIsDetailModalOpen(false)}>
                 Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {confirmDeleteId && (
+        <div className="inv-modal-overlay" onClick={() => setConfirmDeleteId(null)}>
+          <div className="inv-modal-content" style={{ maxWidth: "420px" }} onClick={(e) => e.stopPropagation()}>
+            <div className="inv-modal-header">
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <AlertTriangle size={20} color="#dc2626" />
+                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700" }}>Confirm Material Deletion</h3>
+              </div>
+              <button className="inv-modal-close" onClick={() => setConfirmDeleteId(null)}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="inv-modal-body" style={{ padding: "20px" }}>
+              <p style={{ margin: 0, fontSize: "14px", color: "#334155", lineHeight: 1.5 }}>
+                Are you sure you want to delete this civil material BOM record?
+              </p>
+            </div>
+            <div className="inv-modal-footer" style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+              <button type="button" className="inv-btn-secondary" onClick={() => setConfirmDeleteId(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="inv-btn-primary"
+                style={{ backgroundColor: "#dc2626", borderColor: "#dc2626" }}
+                onClick={confirmDeleteMaterial}
+              >
+                Delete Material
               </button>
             </div>
           </div>

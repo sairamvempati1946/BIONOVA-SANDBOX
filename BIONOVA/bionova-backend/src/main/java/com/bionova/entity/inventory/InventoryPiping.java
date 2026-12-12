@@ -60,6 +60,24 @@ public class InventoryPiping {
     @Column(name = "material_moc", length = 50)
     private String materialMoc;
 
+    @JsonAlias({"end_connection", "endConnection"})
+    @Column(name = "end_connection", length = 100)
+    private String endConnection;
+
+    @JsonAlias({"temp_rating", "tempRating", "operatingTemp"})
+    @Column(name = "temp_rating", length = 100)
+    private String tempRating;
+
+    @JsonProperty("operatingTemp")
+    public void setOperatingTemp(String operatingTemp) {
+        if (operatingTemp != null) this.tempRating = operatingTemp;
+    }
+
+    @JsonProperty("operatingTemp")
+    public String getOperatingTemp() {
+        return this.tempRating;
+    }
+
     @JsonAlias("stock_qty")
     @Column(name = "stock_qty")
     private Integer stockQty;

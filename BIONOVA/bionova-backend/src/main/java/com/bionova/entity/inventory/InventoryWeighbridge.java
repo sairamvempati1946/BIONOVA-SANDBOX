@@ -25,7 +25,7 @@ public class InventoryWeighbridge {
     @Column(name = "vehicle_no", length = 50)
     private String vehicleNo;
 
-    @JsonAlias("transporter_name")
+    @JsonAlias({"transporter", "transporter_name"})
     @Column(name = "transporter_name", length = 100)
     private String transporterName;
 
@@ -33,21 +33,36 @@ public class InventoryWeighbridge {
     @Column(name = "driver_name", length = 100)
     private String driverName;
 
-    @JsonAlias("material_type")
+    @JsonAlias({"driverPhone", "driver_phone"})
+    @Column(name = "driver_phone", length = 30)
+    private String driverPhone;
+
+    @Column(name = "supplier", length = 150)
+    private String supplier;
+
+    @JsonAlias({"warehouseZone", "warehouse_zone"})
+    @Column(name = "warehouse_zone", length = 150)
+    private String warehouseZone;
+
+    @JsonAlias({"materialName", "material_type"})
     @Column(name = "material_type", length = 100)
     private String materialType;
 
-    @JsonAlias("gross_weight")
+    @JsonAlias({"grossWeightKg", "gross_weight"})
     @Column(name = "gross_weight")
     private Double grossWeight;
 
-    @JsonAlias("tare_weight")
+    @JsonAlias({"tareWeightKg", "tare_weight"})
     @Column(name = "tare_weight")
     private Double tareWeight;
 
-    @JsonAlias("net_weight")
+    @JsonAlias({"netWeightKg", "net_weight"})
     @Column(name = "net_weight")
     private Double netWeight;
+
+    @JsonAlias({"moisturePercent", "moisture_percent"})
+    @Column(name = "moisture_percent")
+    private Double moisturePercent;
 
     @Column(name = "uom", length = 20)
     private String uom;
@@ -56,13 +71,20 @@ public class InventoryWeighbridge {
     @Column(name = "weighbridge_operator", length = 100)
     private String weighbridgeOperator;
 
-    @JsonAlias("time_in")
+    @JsonAlias({"inTime", "time_in"})
     @Column(name = "time_in", length = 30)
     private String timeIn;
 
-    @JsonAlias("time_out")
+    @JsonAlias({"outTime", "time_out"})
     @Column(name = "time_out", length = 30)
     private String timeOut;
+
+    @JsonAlias({"date", "slip_date"})
+    @Column(name = "slip_date", length = 30)
+    private String date;
+
+    @Column(name = "notes", length = 500)
+    private String notes;
 
     @Column(name = "status", length = 50)
     private String status;

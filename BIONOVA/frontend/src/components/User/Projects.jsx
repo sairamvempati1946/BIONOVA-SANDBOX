@@ -136,7 +136,7 @@ const MyProjects = ({ userRole, onLogout }) => {
           try {
             const dt = new Date(d);
             if (isNaN(dt.getTime())) return String(d);
-            return dt.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+            return `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}`;
           } catch (e) {
             return String(d);
           }

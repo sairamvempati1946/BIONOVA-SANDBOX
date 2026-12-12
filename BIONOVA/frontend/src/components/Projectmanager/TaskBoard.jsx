@@ -384,7 +384,14 @@ const TaskBoard = ({ userRole, onLogout }) => {
   const [selectedMilestone, setSelectedMilestone] = useState("All Milestones");
   const [selectedAssignee, setSelectedAssignee] = useState("All Employees");
   const [selectedTaskType, setSelectedTaskType] = useState("All");
-  const [selectedPriority, setSelectedPriority] = useState("All");
+  const [selectedPriority, setSelectedPriority] = useState(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return params.get("priority") || "All";
+    } catch {
+      return "All";
+    }
+  });
   const [selectedStatus, setSelectedStatus] = useState("All Statuses");
   const [searchQuery, setSearchQuery] = useState("");
 

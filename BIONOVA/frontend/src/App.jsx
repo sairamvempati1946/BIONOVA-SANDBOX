@@ -54,6 +54,7 @@ const AssetMaintenance = lazy(() => import("./components/Admin/AssetMaintenance"
 const DispatchLogistics = lazy(() => import("./components/Admin/DispatchLogistics"));
 const HarvestingModule = lazy(() => import("./components/Admin/harvesting/HarvestingModule"));
 const DPRManagement = lazy(() => import("./components/Projectmanager/DPRManagement"));
+const BioNovaAssistant = lazy(() => import("./components/Common/BioNovaAssistant"));
 
 const RouteLoader = () => (
   <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: "#f8fafc", color: "#64748b", fontSize: "14px", fontWeight: 600 }}>
@@ -311,6 +312,11 @@ const AppContent = () => {
         <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
+      {isLoggedIn && !pathname.startsWith("/reset-password") && !pathname.startsWith("/external-task") && (
+        <Suspense fallback={null}>
+          <BioNovaAssistant userRole={userRole} />
+        </Suspense>
+      )}
     </ErrorBoundary>
   );
 };

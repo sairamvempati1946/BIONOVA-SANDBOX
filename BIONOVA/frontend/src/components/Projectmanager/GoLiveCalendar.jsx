@@ -47,7 +47,7 @@ const fmtDate = (dateStr) => {
   if (!dateStr) return '—';
   const d = parseLocal(dateStr);
   if (!d) return '—';
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
 };
 
 const calcWorkingDays = (startStr, endStr, skipSat, skipSun, publicHolidayDates = []) => {
@@ -236,6 +236,8 @@ const GoLiveCalendar = ({ project, onCancel, onPreview }) => {
 
       const skipPub = skipPubRequested && publicHolidayDates.length > 0;
 
+      const activeHolidays = skipPub ? publicHolidayDates : [];
+
       const origProjStart = project.startDate || project.tentStDt || project.tent_st_dt || project.start_date || '';
       const origProjEnd   = project.endDate   || project.tentEndDt  || project.tent_end_dt  || project.end_date   || '';
       const todayStr = formatLocal(new Date());
@@ -244,12 +246,10 @@ const GoLiveCalendar = ({ project, onCancel, onPreview }) => {
 
       let totalDays = parseInt(project.totalProjectDays || project.noOfDays || project.no_of_days || 0, 10);
       if (!totalDays && origProjStart && origProjEnd) {
-        const sd = parseLocal(origProjStart);
-        const ed = parseLocal(origProjEnd);
-        if (sd && ed) totalDays = Math.round((ed - sd) / 86400000) + 1;
+        totalDays = calcWorkingDays(origProjStart, origProjEnd, skipSat, skipSun, activeHolidays);
       }
-      const projAdjustedStart = projStart ? getNextWorkingDay(projStart, skipSat, skipSun, publicHolidayDates) : '';
-      const projAdjustedEnd = (totalDays && projAdjustedStart) ? calcEndDate(projAdjustedStart, totalDays, skipSat, skipSun, publicHolidayDates) : (totalDays && projStart ? calcEndDate(projStart, totalDays, skipSat, skipSun, publicHolidayDates) : origProjEnd);
+      const projAdjustedStart = projStart ? getNextWorkingDay(projStart, skipSat, skipSun, activeHolidays) : '';
+      const projAdjustedEnd = (totalDays && projAdjustedStart) ? calcEndDate(projAdjustedStart, totalDays, skipSat, skipSun, activeHolidays) : (totalDays && projStart ? calcEndDate(projStart, totalDays, skipSat, skipSun, activeHolidays) : origProjEnd);
 
       let hierarchy = [];
       const drftPrjId = project.drftPrjId || project.drft_prj_id || project.projectId || project.project_id || project.id;
@@ -285,9 +285,7 @@ const GoLiveCalendar = ({ project, onCancel, onPreview }) => {
             const mEnd = m.tentEndDt || m.tent_end_dt || '';
             let mDays = parseInt(m.mlstnDays || m.mlstn_days || m.workingDays || 0, 10);
             if (!mDays && mStart && mEnd) {
-              const sd = parseLocal(mStart);
-              const ed = parseLocal(mEnd);
-              if (sd && ed) mDays = Math.round((ed - sd) / 86400000) + 1;
+              mDays = calcWorkingDays(mStart, mEnd, skipSat, skipSun, activeHolidays);
             }
 
             let mOffsetDays = 0;
@@ -464,7 +462,10 @@ const GoLiveCalendar = ({ project, onCancel, onPreview }) => {
               }
             });
             const mAdjStart = minTaskAdjStart || fallbackMAdjStart;
-            const mAdjEnd = maxTaskAdjEnd || fallbackMAdjEnd;
+            let mAdjEnd = maxTaskAdjEnd || fallbackMAdjEnd;
+            if (maxTaskAdjEnd && fallbackMAdjEnd && parseLocal(fallbackMAdjEnd) > parseLocal(maxTaskAdjEnd)) {
+              mAdjEnd = fallbackMAdjEnd;
+            }
 
             milestoneMap[mId] = { adjStart: mAdjStart, adjEnd: mAdjEnd };
 

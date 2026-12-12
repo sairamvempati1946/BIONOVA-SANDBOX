@@ -4823,7 +4823,7 @@ const MyTasks = ({ userRole, onLogout }) => {
                   <div style={{ display: "flex", justifyContent: "space-between", padding: "6px 0" }}>
                     <span style={{ fontSize: "13px", color: "#64748b" }}>Link Expiry</span>
                     <span style={{ fontSize: "12px", fontWeight: "600", color: "#059669" }}>
-                      {rawTask?.expiryDt ? new Date(rawTask.expiryDt).toLocaleDateString() : "Active"}
+                      {rawTask?.expiryDt ? (() => { const d = new Date(rawTask.expiryDt); return isNaN(d.getTime()) ? rawTask.expiryDt : `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`; })() : "Active"}
                     </span>
                   </div>
                 )}

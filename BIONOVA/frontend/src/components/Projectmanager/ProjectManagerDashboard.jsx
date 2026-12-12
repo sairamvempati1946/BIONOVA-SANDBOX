@@ -172,6 +172,14 @@ const ProjectManagerDashboard = ({ userRole, onLogout }) => {
     }, 400);
   };
 
+  const handleViewAllHighPriorityTasksClick = (e) => {
+    if (e) e.preventDefault();
+    setIsViewAllLoading(true);
+    setTimeout(() => {
+      navigate('/task-board?priority=High', { state: { fromDashboard: true, priority: 'High' } });
+    }, 400);
+  };
+
   const [loading, setLoading] = useState(false);
   const [dashboardData, setDashboardData] = useState(null);
 
@@ -1519,7 +1527,7 @@ const ProjectManagerDashboard = ({ userRole, onLogout }) => {
               <div className="pm-table-header">
                 <span className="pm-card-title">High Priority Tasks</span>
                 <button
-                  onClick={handleViewAllClick}
+                  onClick={handleViewAllHighPriorityTasksClick}
                   disabled={isViewAllLoading}
                   style={{ background: 'none', border: 'none', color: '#2563eb', fontSize: '13px', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}
                   className="pm-view-all"
@@ -1637,7 +1645,7 @@ const ProjectManagerDashboard = ({ userRole, onLogout }) => {
                 <div>
                   <div className="pm-forecast-sub">Current Progress</div>
                   <div className="pm-forecast-val">{forecast.current}</div>
-                  <div className="pm-forecast-note">As on {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</div>
+                  <div className="pm-forecast-note">As on {(() => { const d = new Date(); return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`; })()}</div>
                 </div>
               </div>
 

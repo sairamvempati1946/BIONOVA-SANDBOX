@@ -1332,8 +1332,16 @@ const UserDashboard = ({ userRole, onLogout }) => {
                 </button>
               </div>
               <div className="ud-projects-list">
-                {projects && projects.length > 0 ? (
-                  projects.slice(0, 4).map((project, index) => {
+                {(() => {
+                  const activeProjects = (projects || []).filter(p => {
+                    const st = (p.status || "").toUpperCase();
+                    if (["COMPLETED", "CLOSED", "DONE"].includes(st)) return false;
+                    let pv = Number(p.progress || 0);
+                    if (pv > 0 && pv <= 1) pv = pv * 100;
+                    return pv < 100;
+                  });
+                  return activeProjects.length > 0 ? (
+                  activeProjects.slice(0, 4).map((project, index) => {
                     let progressValue = project.progress || 0;
                     if (progressValue > 0 && progressValue <= 1) {
                       progressValue = progressValue * 100;
@@ -1405,7 +1413,7 @@ const UserDashboard = ({ userRole, onLogout }) => {
                     <strong>No projects</strong>
                     <span>You are not assigned to any projects yet.</span>
                   </div>
-                )}
+                ); })()}
               </div>
             </div>
 

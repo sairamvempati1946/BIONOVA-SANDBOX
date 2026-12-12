@@ -75,10 +75,10 @@ public class CalendarViewController {
             int daysFromSunday = (firstDayOfWeekVal == 7) ? 0 : firstDayOfWeekVal;
             startDate = firstOfMonth.minusDays(daysFromSunday);
 
-            LocalDate lastOfMonth = refDate.withDayOfMonth(refDate.lengthOfMonth());
-            int lastDayOfWeekVal = lastOfMonth.getDayOfWeek().getValue();
-            int daysToSaturday = (lastDayOfWeekVal == 7) ? 6 : (6 - lastDayOfWeekVal);
-            endDate = lastOfMonth.plusDays(daysToSaturday);
+            // Frontend month grid always pads to 42 cells (6 weeks) from
+            // startDate, so cover the full grid (milestones have no other
+            // frontend source and would be missing on trailing padding days).
+            endDate = startDate.plusDays(41);
         }
 
         List<CalendarEventDto> events = new ArrayList<>();

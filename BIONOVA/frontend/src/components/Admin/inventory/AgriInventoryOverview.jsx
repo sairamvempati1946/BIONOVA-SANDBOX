@@ -753,6 +753,9 @@ const AgriInventoryOverview = ({ screenPerm }) => {
                       fontSize: "13.5px",
                       backgroundColor: plantScope.isPlantRestricted ? "#f8fafc" : "#ffffff",
                       cursor: plantScope.isPlantRestricted ? "not-allowed" : "pointer",
+                      appearance: plantScope.isPlantRestricted ? "none" : "auto",
+                      WebkitAppearance: plantScope.isPlantRestricted ? "none" : "auto",
+                      MozAppearance: plantScope.isPlantRestricted ? "none" : "auto",
                       boxSizing: "border-box"
                     }}
                   >

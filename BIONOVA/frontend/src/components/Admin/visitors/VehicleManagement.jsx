@@ -49,7 +49,6 @@ const getEmptyVehicleForm = () => ({
 const isVehicleInside = (status) => status === "Inside Plant" || status === "Inside";
 
 const readCachedVehicles = () => {
-  const [viewRecord, setViewRecord] = useState(null);
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.VEHICLES);
     if (!raw) return INITIAL_VEHICLES;
@@ -62,6 +61,7 @@ const readCachedVehicles = () => {
 
 const VehicleManagement = ({ onNavigate }) => {
   const plantScope = getUserPlantScope();
+  const [viewRecord, setViewRecord] = useState(null);
   const [vehicles, setVehicles] = useState(() => readCachedVehicles());
   const [isSaving, setIsSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");

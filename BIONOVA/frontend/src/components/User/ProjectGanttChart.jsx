@@ -612,7 +612,7 @@ export default function ProjectGanttChart({ project, userRole, compact = false }
     const daysOff = Math.floor(pxOff / DW);
     const d = new Date(timelineStart);
     d.setDate(d.getDate() + daysOff);
-    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-');
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
   };
 
   /* ── click handlers ── */

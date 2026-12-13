@@ -1254,13 +1254,20 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
     if (rec?.facility) return isPlantMatch(rec.facility, plantScope.userPltNm);
     return Boolean(rec?.assetName && scopedAssetNames.has(rec.assetName.trim().toLowerCase()));
   };
-  const scopedSchedules = schedules.filter(matchesAssetOrFacility);
+  const scopedSchedules = Array.from(new Map(
+    schedules
+      .filter(matchesAssetOrFacility)
+      .map((schedule, index) => [
+        String(schedule.scheduleCode ?? schedule.schedule_code ?? schedule.id ?? `schedule-${index}`),
+        schedule
+      ])
+  ).values());
   const scopedIncidents = incidents.filter(matchesAssetOrFacility);
   const scopedCostLogs = costLogs.filter(matchesAssetOrFacility);
 
   const totalAssetsCount = scopedAssets.length;
-  const activeBreakdownsCount = scopedIncidents.filter(i => i.status !== "Closed" && i.status !== "Resolved").length;
-  const upcomingPmCount = scopedSchedules.filter(s => s.status === "Upcoming" || s.status === "Due").length;
+  const activeBreakdownsCount = scopedIncidents.filter(i => !["closed", "resolved"].includes(String(i.status || "").trim().toLowerCase())).length;
+  const upcomingPmCount = scopedSchedules.filter(s => ["upcoming", "due"].includes(String(s.status || "").trim().toLowerCase())).length;
   const totalMaintenanceCost = scopedCostLogs.reduce((acc, c) => {
     const spares = Number(c.sparesCost ?? c.spares_cost ?? 0);
     const labor = Number(c.laborCost ?? c.labor_cost ?? 0);

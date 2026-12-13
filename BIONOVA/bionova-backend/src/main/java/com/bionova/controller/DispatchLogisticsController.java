@@ -31,6 +31,27 @@ public class DispatchLogisticsController {
     @Autowired
     private PlantScopeService plantScopeService;
 
+    /** Returns a 400 response when the timestamp parses and lies in the future. */
+    private ResponseEntity<?> futureTimestampError(String value, String label) {
+        if (value == null || value.isBlank()) return null;
+        java.time.LocalDateTime parsed = null;
+        String clean = value.trim().replace(" ", "T");
+        try {
+            parsed = java.time.LocalDateTime.parse(clean);
+        } catch (Exception ignored) {
+            try {
+                parsed = java.time.LocalDate.parse(clean).atStartOfDay();
+            } catch (Exception ignored2) {
+                return null; // unparseable legacy values are not rejected here
+            }
+        }
+        if (parsed.isAfter(java.time.LocalDateTime.now())) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message",
+                    label + " cannot be a future date/time. Please select a date/time that is not after today (DD-MM-YYYY)."));
+        }
+        return null;
+    }
+
     // --- Trip Sheets ---
     @GetMapping("/trip-sheets")
     public List<VehicleTripSheet> getTripSheets(@RequestParam(required = false) String plantLocation) {
@@ -47,7 +68,9 @@ public class DispatchLogisticsController {
     }
 
     @PostMapping("/trip-sheets")
-    public ResponseEntity<VehicleTripSheet> createTripSheet(@RequestBody VehicleTripSheet tripSheet) {
+    public ResponseEntity<?> createTripSheet(@RequestBody VehicleTripSheet tripSheet) {
+        ResponseEntity<?> dateError = futureTimestampError(tripSheet.getDispatchDateTime(), "Dispatch Departure Timestamp");
+        if (dateError != null) return dateError;
         tripSheet.setId(null);
         if (tripSheet.getPlantLocation() == null || tripSheet.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
@@ -57,7 +80,9 @@ public class DispatchLogisticsController {
     }
 
     @PutMapping("/trip-sheets/{id}")
-    public ResponseEntity<VehicleTripSheet> updateTripSheet(@PathVariable Long id, @RequestBody VehicleTripSheet updated) {
+    public ResponseEntity<?> updateTripSheet(@PathVariable Long id, @RequestBody VehicleTripSheet updated) {
+        ResponseEntity<?> dateError = futureTimestampError(updated.getDispatchDateTime(), "Dispatch Departure Timestamp");
+        if (dateError != null) return dateError;
         return tripSheetRepository.findById(id).map(existing -> {
             existing.setTripNumber(updated.getTripNumber());
             existing.setOrigin(updated.getOrigin());
@@ -143,7 +168,9 @@ public class DispatchLogisticsController {
     }
 
     @PostMapping("/weighbridge-slips")
-    public ResponseEntity<LogisticsWeighbridgeSlip> createWeighbridgeSlip(@RequestBody LogisticsWeighbridgeSlip slip) {
+    public ResponseEntity<?> createWeighbridgeSlip(@RequestBody LogisticsWeighbridgeSlip slip) {
+        ResponseEntity<?> dateError = futureTimestampError(slip.getScaleTimestamp(), "Scale Timestamp");
+        if (dateError != null) return dateError;
         slip.setId(null);
         if (slip.getPlantLocation() == null || slip.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
@@ -153,7 +180,9 @@ public class DispatchLogisticsController {
     }
 
     @PutMapping("/weighbridge-slips/{id}")
-    public ResponseEntity<LogisticsWeighbridgeSlip> updateWeighbridgeSlip(@PathVariable Long id, @RequestBody LogisticsWeighbridgeSlip updated) {
+    public ResponseEntity<?> updateWeighbridgeSlip(@PathVariable Long id, @RequestBody LogisticsWeighbridgeSlip updated) {
+        ResponseEntity<?> dateError = futureTimestampError(updated.getScaleTimestamp(), "Scale Timestamp");
+        if (dateError != null) return dateError;
         return weighbridgeSlipRepository.findById(id).map(existing -> {
             existing.setSlipNumber(updated.getSlipNumber());
             existing.setTripNumber(updated.getTripNumber());
@@ -193,7 +222,9 @@ public class DispatchLogisticsController {
     }
 
     @PostMapping("/temperature-logs")
-    public ResponseEntity<TransitTemperatureLog> createTemperatureLog(@RequestBody TransitTemperatureLog log) {
+    public ResponseEntity<?> createTemperatureLog(@RequestBody TransitTemperatureLog log) {
+        ResponseEntity<?> dateError = futureTimestampError(log.getLogTimestamp(), "Log Timestamp");
+        if (dateError != null) return dateError;
         log.setId(null);
         if (log.getPlantLocation() == null || log.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
@@ -203,7 +234,9 @@ public class DispatchLogisticsController {
     }
 
     @PutMapping("/temperature-logs/{id}")
-    public ResponseEntity<TransitTemperatureLog> updateTemperatureLog(@PathVariable Long id, @RequestBody TransitTemperatureLog updated) {
+    public ResponseEntity<?> updateTemperatureLog(@PathVariable Long id, @RequestBody TransitTemperatureLog updated) {
+        ResponseEntity<?> dateError = futureTimestampError(updated.getLogTimestamp(), "Log Timestamp");
+        if (dateError != null) return dateError;
         return temperatureLogRepository.findById(id).map(existing -> {
             existing.setSensorTag(updated.getSensorTag());
             existing.setTripNumber(updated.getTripNumber());

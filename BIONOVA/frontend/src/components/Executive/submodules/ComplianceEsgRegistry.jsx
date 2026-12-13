@@ -54,14 +54,14 @@ const ComplianceEsgRegistry = () => {
     id: "",
     title: "",
     authority: "",
-    plant: "Plant 1 - Hyderabad East CBG",
+    plant: "",
     category: "",
     licenseNo: "",
     issueDate: "",
     expiryDate: "",
     esgPillar: "",
     riskLevel: "",
-    status: "Valid & Compliant",
+    status: "",
     officer: "",
     auditScore: ""
   });
@@ -74,10 +74,10 @@ const ComplianceEsgRegistry = () => {
 
   const filteredRecords = records.filter((r) => {
     const matchesSearch =
-      r.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      r.authority.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      r.licenseNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      r.officer.toLowerCase().includes(searchQuery.toLowerCase());
+      String(r.title || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(r.authority || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(r.licenseNo || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(r.officer || "").toLowerCase().includes(searchQuery.toLowerCase());
     const matchesCat = categoryFilter === "All Categories" || r.category === categoryFilter;
     const days = getDaysLeft(r.expiryDate);
     let matchesStatus = true;
@@ -88,7 +88,7 @@ const ComplianceEsgRegistry = () => {
   });
 
   const expiringCount = records.filter((r) => getDaysLeft(r.expiryDate) <= 45).length;
-  const compliantCount = records.filter((r) => r.status.includes("Valid")).length;
+  const compliantCount = records.filter((r) => String(r.status || "").includes("Valid")).length;
 
   const handleOpenModal = (item = null) => {
     if (item) {
@@ -101,16 +101,16 @@ const ComplianceEsgRegistry = () => {
         id: nextId,
         title: "",
         authority: "",
-        plant: "Plant 1 - Hyderabad East CBG",
+        plant: "",
         category: "",
         licenseNo: "",
         issueDate: new Date().toISOString().split("T")[0],
-        expiryDate: "2027-12-31",
+        expiryDate: "",
         esgPillar: "",
         riskLevel: "",
-        status: "Valid & Compliant",
+        status: "",
         officer: "",
-        auditScore: "95/100"
+        auditScore: ""
       });
     }
     setIsModalOpen(true);
@@ -120,6 +120,14 @@ const ComplianceEsgRegistry = () => {
     e.preventDefault();
     if (!formData.title || !formData.licenseNo) {
       alert("Please provide Title and License Number.");
+      return;
+    }
+    const duplicateLicense = records.some(record =>
+      String(record.licenseNo || "").trim().toLowerCase() === String(formData.licenseNo || "").trim().toLowerCase() &&
+      String(record.id) !== String(editingItem?.id ?? "")
+    );
+    if (duplicateLicense) {
+      alert("Already Exists: a compliance record with this license or certificate number is already registered.");
       return;
     }
 
@@ -336,7 +344,7 @@ const ComplianceEsgRegistry = () => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. PESO/SC/2026/88"
+                    placeholder="Enter license / certificate number"
                     value={formData.licenseNo}
                     onChange={(e) => setFormData({ ...formData, licenseNo: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
@@ -363,7 +371,7 @@ const ComplianceEsgRegistry = () => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. PESO Gas Storage & Cascade Dispensing License"
+                    placeholder="Enter license title"
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
@@ -377,7 +385,7 @@ const ComplianceEsgRegistry = () => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Petroleum and Explosives Safety Organisation (PESO)"
+                    placeholder="Enter issuing authority"
                     value={formData.authority}
                     onChange={(e) => setFormData({ ...formData, authority: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
@@ -462,7 +470,7 @@ const ComplianceEsgRegistry = () => {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. S. Venkat Raman"
+                    placeholder="Enter compliance officer name"
                     value={formData.officer}
                     onChange={(e) => setFormData({ ...formData, officer: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
@@ -475,7 +483,7 @@ const ComplianceEsgRegistry = () => {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. 98/100"
+                    placeholder="Enter audit score"
                     value={formData.auditScore}
                     onChange={(e) => setFormData({ ...formData, auditScore: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}

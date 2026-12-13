@@ -1,0 +1,1066 @@
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::               (v3.5.15)
+
+2026-12-13T14:58:41.404+05:30  INFO 24532 --- [bionova-backend] [           main] com.bionova.BionovaBackendApplication    : Starting BionovaBackendApplication v0.0.1-SNAPSHOT using Java 17.0.12 with PID 24532 (D:\sample\bionova-backend\target\bionova-backend-0.0.1-SNAPSHOT.jar started by DELL in D:\sample\bionova-backend)
+2026-12-13T14:58:41.405+05:30  INFO 24532 --- [bionova-backend] [           main] com.bionova.BionovaBackendApplication    : No active profile set, falling back to 1 default profile: "default"
+2026-12-13T14:58:44.470+05:30  INFO 24532 --- [bionova-backend] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-13T14:58:45.039+05:30  INFO 24532 --- [bionova-backend] [           main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 548 ms. Found 78 JPA repository interfaces.
+2026-12-13T14:58:47.150+05:30  INFO 24532 --- [bionova-backend] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat initialized with port 8080 (http)
+2026-12-13T14:58:47.192+05:30  INFO 24532 --- [bionova-backend] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-13T14:58:47.192+05:30  INFO 24532 --- [bionova-backend] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/10.1.55]
+2026-12-13T14:58:47.298+05:30  INFO 24532 --- [bionova-backend] [           main] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring embedded WebApplicationContext
+2026-12-13T14:58:47.302+05:30  INFO 24532 --- [bionova-backend] [           main] w.s.c.ServletWebServerApplicationContext : Root WebApplicationContext: initialization completed in 5743 ms
+2026-12-13T14:58:47.756+05:30  INFO 24532 --- [bionova-backend] [           main] o.hibernate.jpa.internal.util.LogHelper  : HHH000204: Processing PersistenceUnitInfo [name: default]
+2026-12-13T14:58:47.894+05:30  INFO 24532 --- [bionova-backend] [           main] org.hibernate.Version                    : HHH000412: Hibernate ORM core version 6.6.53.Final
+2026-12-13T14:58:47.988+05:30  INFO 24532 --- [bionova-backend] [           main] o.h.c.internal.RegionFactoryInitiator    : HHH000026: Second-level cache disabled
+2026-12-13T14:58:48.918+05:30  INFO 24532 --- [bionova-backend] [           main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-13T14:58:49.017+05:30  INFO 24532 --- [bionova-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-13T14:58:50.320+05:30  INFO 24532 --- [bionova-backend] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@1bbb48dd
+2026-12-13T14:58:50.324+05:30  INFO 24532 --- [bionova-backend] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-13T14:58:50.870+05:30  INFO 24532 --- [bionova-backend] [           main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [Connecting through datasource 'HikariDataSource (HikariPool-1)']
+	Database driver: undefined/unknown
+	Database version: 17.6
+	Autocommit mode: undefined/unknown
+	Isolation level: undefined/unknown
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-13T14:58:57.181+05:30  INFO 24532 --- [bionova-backend] [           main] o.h.e.t.j.p.i.JtaPlatformInitiator       : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-13T14:58:58.116+05:30  WARN 24532 --- [bionova-backend] [           main] o.h.t.s.i.ExceptionHandlerLoggedImpl     : GenerationTarget encountered exception accepting command : Error executing DDL "create index idx_asgn_coy_id on employee_individual_task_master (coy_id)" via JDBC [ERROR: column "coy_id" does not exist]
+
+org.hibernate.tool.schema.spi.CommandAcceptanceException: Error executing DDL "create index idx_asgn_coy_id on employee_individual_task_master (coy_id)" via JDBC [ERROR: column "coy_id" does not exist]
+	at org.hibernate.tool.schema.internal.exec.GenerationTargetToDatabase.accept(GenerationTargetToDatabase.java:94) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.AbstractSchemaMigrator.applySqlString(AbstractSchemaMigrator.java:576) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.AbstractSchemaMigrator.applySqlStrings(AbstractSchemaMigrator.java:516) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.AbstractSchemaMigrator.applyIndexes(AbstractSchemaMigrator.java:361) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.GroupedSchemaMigratorImpl.performTablesMigration(GroupedSchemaMigratorImpl.java:96) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.AbstractSchemaMigrator.performMigration(AbstractSchemaMigrator.java:233) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.AbstractSchemaMigrator.doMigration(AbstractSchemaMigrator.java:112) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.spi.SchemaManagementToolCoordinator.performDatabaseAction(SchemaManagementToolCoordinator.java:280) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.spi.SchemaManagementToolCoordinator.lambda$process$5(SchemaManagementToolCoordinator.java:144) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at java.base/java.util.HashMap.forEach(HashMap.java:1421) ~[na:na]
+	at org.hibernate.tool.schema.spi.SchemaManagementToolCoordinator.process(SchemaManagementToolCoordinator.java:141) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.boot.internal.SessionFactoryObserverForSchemaExport.sessionFactoryCreated(SessionFactoryObserverForSchemaExport.java:37) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.internal.SessionFactoryObserverChain.sessionFactoryCreated(SessionFactoryObserverChain.java:35) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.internal.SessionFactoryImpl.<init>(SessionFactoryImpl.java:324) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.boot.internal.SessionFactoryBuilderImpl.build(SessionFactoryBuilderImpl.java:463) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.jpa.boot.internal.EntityManagerFactoryBuilderImpl.build(EntityManagerFactoryBuilderImpl.java:1517) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.springframework.orm.jpa.vendor.SpringHibernateJpaPersistenceProvider.createContainerEntityManagerFactory(SpringHibernateJpaPersistenceProvider.java:66) ~[spring-orm-6.2.19.jar!/:6.2.19]
+	at org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean.createNativeEntityManagerFactory(LocalContainerEntityManagerFactoryBean.java:388) ~[spring-orm-6.2.19.jar!/:6.2.19]
+	at org.springframework.orm.jpa.AbstractEntityManagerFactoryBean.buildNativeEntityManagerFactory(AbstractEntityManagerFactoryBean.java:419) ~[spring-orm-6.2.19.jar!/:6.2.19]
+	at org.springframework.orm.jpa.AbstractEntityManagerFactoryBean.afterPropertiesSet(AbstractEntityManagerFactoryBean.java:400) ~[spring-orm-6.2.19.jar!/:6.2.19]
+	at org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean.afterPropertiesSet(LocalContainerEntityManagerFactoryBean.java:364) ~[spring-orm-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.invokeInitMethods(AbstractAutowireCapableBeanFactory.java:1871) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.initializeBean(AbstractAutowireCapableBeanFactory.java:1820) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:607) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:202) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveReference(BeanDefinitionValueResolver.java:365) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveValueIfNecessary(BeanDefinitionValueResolver.java:135) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.ConstructorResolver.resolveConstructorArguments(ConstructorResolver.java:691) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.ConstructorResolver.instantiateUsingFactoryMethod(ConstructorResolver.java:513) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.instantiateUsingFactoryMethod(AbstractAutowireCapableBeanFactory.java:1373) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBeanInstance(AbstractAutowireCapableBeanFactory.java:1203) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:569) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:202) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveReference(BeanDefinitionValueResolver.java:365) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveValueIfNecessary(BeanDefinitionValueResolver.java:135) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.applyPropertyValues(AbstractAutowireCapableBeanFactory.java:1723) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.populateBean(AbstractAutowireCapableBeanFactory.java:1472) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:606) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:202) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.config.DependencyDescriptor.resolveCandidate(DependencyDescriptor.java:254) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.doResolveDependency(DefaultListableBeanFactory.java:1777) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.resolveDependency(DefaultListableBeanFactory.java:1660) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.ConstructorResolver.resolveAutowiredArgument(ConstructorResolver.java:913) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.ConstructorResolver.createArgumentArray(ConstructorResolver.java:791) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.ConstructorResolver.autowireConstructor(ConstructorResolver.java:240) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.autowireConstructor(AbstractAutowireCapableBeanFactory.java:1393) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBeanInstance(AbstractAutowireCapableBeanFactory.java:1230) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:569) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:207) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.getOrderedBeansOfType(ServletContextInitializerBeans.java:230) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.addAsRegistrationBean(ServletContextInitializerBeans.java:184) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.addAsRegistrationBean(ServletContextInitializerBeans.java:179) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.addAdaptableBeans(ServletContextInitializerBeans.java:164) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.<init>(ServletContextInitializerBeans.java:96) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.getServletContextInitializerBeans(ServletWebServerApplicationContext.java:271) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.selfInitialize(ServletWebServerApplicationContext.java:245) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.embedded.tomcat.TomcatStarter.onStartup(TomcatStarter.java:52) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.apache.catalina.core.StandardContext.startInternal(StandardContext.java:4456) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1201) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1191) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264) ~[na:na]
+	at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:81) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:145) ~[na:na]
+	at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:747) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.StandardHost.startInternal(StandardHost.java:783) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1201) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1191) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264) ~[na:na]
+	at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:81) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:145) ~[na:na]
+	at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:747) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.StandardEngine.startInternal(StandardEngine.java:201) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.StandardService.startInternal(StandardService.java:410) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.StandardServer.startInternal(StandardServer.java:868) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.startup.Tomcat.start(Tomcat.java:436) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.springframework.boot.web.embedded.tomcat.TomcatWebServer.initialize(TomcatWebServer.java:128) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.embedded.tomcat.TomcatWebServer.<init>(TomcatWebServer.java:107) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory.getTomcatWebServer(TomcatServletWebServerFactory.java:517) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory.getWebServer(TomcatServletWebServerFactory.java:219) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.createWebServer(ServletWebServerApplicationContext.java:193) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.onRefresh(ServletWebServerApplicationContext.java:167) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.context.support.AbstractApplicationContext.refresh(AbstractApplicationContext.java:622) ~[spring-context-6.2.19.jar!/:6.2.19]
+	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.refresh(ServletWebServerApplicationContext.java:146) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.SpringApplication.refresh(SpringApplication.java:752) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.SpringApplication.refreshContext(SpringApplication.java:439) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:318) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:1361) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:1350) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at com.bionova.BionovaBackendApplication.main(BionovaBackendApplication.java:20) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method) ~[na:na]
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77) ~[na:na]
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:568) ~[na:na]
+	at org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:106) ~[bionova-backend-0.0.1-SNAPSHOT.jar:0.0.1-SNAPSHOT]
+	at org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:64) ~[bionova-backend-0.0.1-SNAPSHOT.jar:0.0.1-SNAPSHOT]
+	at org.springframework.boot.loader.launch.JarLauncher.main(JarLauncher.java:40) ~[bionova-backend-0.0.1-SNAPSHOT.jar:0.0.1-SNAPSHOT]
+Caused by: org.postgresql.util.PSQLException: ERROR: column "coy_id" does not exist
+	at org.postgresql.core.v3.QueryExecutorImpl.receiveErrorResponse(QueryExecutorImpl.java:2904) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2589) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:431) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:534) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:437) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.executeWithFlags(PgStatement.java:359) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.executeCachedSql(PgStatement.java:344) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.executeWithFlags(PgStatement.java:320) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:315) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at com.zaxxer.hikari.pool.ProxyStatement.execute(ProxyStatement.java:95) ~[HikariCP-6.3.3.jar!/:na]
+	at com.zaxxer.hikari.pool.HikariProxyStatement.execute(HikariProxyStatement.java) ~[HikariCP-6.3.3.jar!/:na]
+	at org.hibernate.tool.schema.internal.exec.GenerationTargetToDatabase.accept(GenerationTargetToDatabase.java:80) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	... 116 common frames omitted
+
+2026-12-13T14:58:58.240+05:30  WARN 24532 --- [bionova-backend] [           main] o.h.t.s.i.ExceptionHandlerLoggedImpl     : GenerationTarget encountered exception accepting command : Error executing DDL "create index idx_emp_prnt_coy_id on employee_master (prnt_coy_id)" via JDBC [ERROR: column "prnt_coy_id" does not exist]
+
+org.hibernate.tool.schema.spi.CommandAcceptanceException: Error executing DDL "create index idx_emp_prnt_coy_id on employee_master (prnt_coy_id)" via JDBC [ERROR: column "prnt_coy_id" does not exist]
+	at org.hibernate.tool.schema.internal.exec.GenerationTargetToDatabase.accept(GenerationTargetToDatabase.java:94) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.AbstractSchemaMigrator.applySqlString(AbstractSchemaMigrator.java:576) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.AbstractSchemaMigrator.applySqlStrings(AbstractSchemaMigrator.java:516) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.AbstractSchemaMigrator.applyIndexes(AbstractSchemaMigrator.java:361) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.GroupedSchemaMigratorImpl.performTablesMigration(GroupedSchemaMigratorImpl.java:96) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.AbstractSchemaMigrator.performMigration(AbstractSchemaMigrator.java:233) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.AbstractSchemaMigrator.doMigration(AbstractSchemaMigrator.java:112) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.spi.SchemaManagementToolCoordinator.performDatabaseAction(SchemaManagementToolCoordinator.java:280) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.spi.SchemaManagementToolCoordinator.lambda$process$5(SchemaManagementToolCoordinator.java:144) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at java.base/java.util.HashMap.forEach(HashMap.java:1421) ~[na:na]
+	at org.hibernate.tool.schema.spi.SchemaManagementToolCoordinator.process(SchemaManagementToolCoordinator.java:141) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.boot.internal.SessionFactoryObserverForSchemaExport.sessionFactoryCreated(SessionFactoryObserverForSchemaExport.java:37) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.internal.SessionFactoryObserverChain.sessionFactoryCreated(SessionFactoryObserverChain.java:35) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.internal.SessionFactoryImpl.<init>(SessionFactoryImpl.java:324) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.boot.internal.SessionFactoryBuilderImpl.build(SessionFactoryBuilderImpl.java:463) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.jpa.boot.internal.EntityManagerFactoryBuilderImpl.build(EntityManagerFactoryBuilderImpl.java:1517) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.springframework.orm.jpa.vendor.SpringHibernateJpaPersistenceProvider.createContainerEntityManagerFactory(SpringHibernateJpaPersistenceProvider.java:66) ~[spring-orm-6.2.19.jar!/:6.2.19]
+	at org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean.createNativeEntityManagerFactory(LocalContainerEntityManagerFactoryBean.java:388) ~[spring-orm-6.2.19.jar!/:6.2.19]
+	at org.springframework.orm.jpa.AbstractEntityManagerFactoryBean.buildNativeEntityManagerFactory(AbstractEntityManagerFactoryBean.java:419) ~[spring-orm-6.2.19.jar!/:6.2.19]
+	at org.springframework.orm.jpa.AbstractEntityManagerFactoryBean.afterPropertiesSet(AbstractEntityManagerFactoryBean.java:400) ~[spring-orm-6.2.19.jar!/:6.2.19]
+	at org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean.afterPropertiesSet(LocalContainerEntityManagerFactoryBean.java:364) ~[spring-orm-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.invokeInitMethods(AbstractAutowireCapableBeanFactory.java:1871) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.initializeBean(AbstractAutowireCapableBeanFactory.java:1820) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:607) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:202) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveReference(BeanDefinitionValueResolver.java:365) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveValueIfNecessary(BeanDefinitionValueResolver.java:135) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.ConstructorResolver.resolveConstructorArguments(ConstructorResolver.java:691) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.ConstructorResolver.instantiateUsingFactoryMethod(ConstructorResolver.java:513) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.instantiateUsingFactoryMethod(AbstractAutowireCapableBeanFactory.java:1373) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBeanInstance(AbstractAutowireCapableBeanFactory.java:1203) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:569) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:202) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveReference(BeanDefinitionValueResolver.java:365) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveValueIfNecessary(BeanDefinitionValueResolver.java:135) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.applyPropertyValues(AbstractAutowireCapableBeanFactory.java:1723) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.populateBean(AbstractAutowireCapableBeanFactory.java:1472) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:606) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:202) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.config.DependencyDescriptor.resolveCandidate(DependencyDescriptor.java:254) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.doResolveDependency(DefaultListableBeanFactory.java:1777) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.resolveDependency(DefaultListableBeanFactory.java:1660) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.ConstructorResolver.resolveAutowiredArgument(ConstructorResolver.java:913) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.ConstructorResolver.createArgumentArray(ConstructorResolver.java:791) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.ConstructorResolver.autowireConstructor(ConstructorResolver.java:240) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.autowireConstructor(AbstractAutowireCapableBeanFactory.java:1393) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBeanInstance(AbstractAutowireCapableBeanFactory.java:1230) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:569) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:207) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.getOrderedBeansOfType(ServletContextInitializerBeans.java:230) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.addAsRegistrationBean(ServletContextInitializerBeans.java:184) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.addAsRegistrationBean(ServletContextInitializerBeans.java:179) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.addAdaptableBeans(ServletContextInitializerBeans.java:164) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.<init>(ServletContextInitializerBeans.java:96) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.getServletContextInitializerBeans(ServletWebServerApplicationContext.java:271) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.selfInitialize(ServletWebServerApplicationContext.java:245) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.embedded.tomcat.TomcatStarter.onStartup(TomcatStarter.java:52) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.apache.catalina.core.StandardContext.startInternal(StandardContext.java:4456) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1201) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1191) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264) ~[na:na]
+	at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:81) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:145) ~[na:na]
+	at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:747) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.StandardHost.startInternal(StandardHost.java:783) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1201) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1191) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264) ~[na:na]
+	at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:81) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:145) ~[na:na]
+	at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:747) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.StandardEngine.startInternal(StandardEngine.java:201) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.StandardService.startInternal(StandardService.java:410) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.StandardServer.startInternal(StandardServer.java:868) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.startup.Tomcat.start(Tomcat.java:436) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.springframework.boot.web.embedded.tomcat.TomcatWebServer.initialize(TomcatWebServer.java:128) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.embedded.tomcat.TomcatWebServer.<init>(TomcatWebServer.java:107) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory.getTomcatWebServer(TomcatServletWebServerFactory.java:517) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory.getWebServer(TomcatServletWebServerFactory.java:219) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.createWebServer(ServletWebServerApplicationContext.java:193) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.onRefresh(ServletWebServerApplicationContext.java:167) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.context.support.AbstractApplicationContext.refresh(AbstractApplicationContext.java:622) ~[spring-context-6.2.19.jar!/:6.2.19]
+	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.refresh(ServletWebServerApplicationContext.java:146) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.SpringApplication.refresh(SpringApplication.java:752) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.SpringApplication.refreshContext(SpringApplication.java:439) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:318) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:1361) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:1350) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at com.bionova.BionovaBackendApplication.main(BionovaBackendApplication.java:20) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method) ~[na:na]
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77) ~[na:na]
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:568) ~[na:na]
+	at org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:106) ~[bionova-backend-0.0.1-SNAPSHOT.jar:0.0.1-SNAPSHOT]
+	at org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:64) ~[bionova-backend-0.0.1-SNAPSHOT.jar:0.0.1-SNAPSHOT]
+	at org.springframework.boot.loader.launch.JarLauncher.main(JarLauncher.java:40) ~[bionova-backend-0.0.1-SNAPSHOT.jar:0.0.1-SNAPSHOT]
+Caused by: org.postgresql.util.PSQLException: ERROR: column "prnt_coy_id" does not exist
+	at org.postgresql.core.v3.QueryExecutorImpl.receiveErrorResponse(QueryExecutorImpl.java:2904) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2589) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:431) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:534) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:437) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.executeWithFlags(PgStatement.java:359) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.executeCachedSql(PgStatement.java:344) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.executeWithFlags(PgStatement.java:320) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:315) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at com.zaxxer.hikari.pool.ProxyStatement.execute(ProxyStatement.java:95) ~[HikariCP-6.3.3.jar!/:na]
+	at com.zaxxer.hikari.pool.HikariProxyStatement.execute(HikariProxyStatement.java) ~[HikariCP-6.3.3.jar!/:na]
+	at org.hibernate.tool.schema.internal.exec.GenerationTargetToDatabase.accept(GenerationTargetToDatabase.java:80) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	... 116 common frames omitted
+
+2026-12-13T14:58:58.780+05:30  WARN 24532 --- [bionova-backend] [           main] o.h.t.s.i.ExceptionHandlerLoggedImpl     : GenerationTarget encountered exception accepting command : Error executing DDL "create index idx_task_live_assigned_by on task_live_master (assigned_by)" via JDBC [ERROR: column "assigned_by" does not exist]
+
+org.hibernate.tool.schema.spi.CommandAcceptanceException: Error executing DDL "create index idx_task_live_assigned_by on task_live_master (assigned_by)" via JDBC [ERROR: column "assigned_by" does not exist]
+	at org.hibernate.tool.schema.internal.exec.GenerationTargetToDatabase.accept(GenerationTargetToDatabase.java:94) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.AbstractSchemaMigrator.applySqlString(AbstractSchemaMigrator.java:576) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.AbstractSchemaMigrator.applySqlStrings(AbstractSchemaMigrator.java:516) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.AbstractSchemaMigrator.applyIndexes(AbstractSchemaMigrator.java:361) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.GroupedSchemaMigratorImpl.performTablesMigration(GroupedSchemaMigratorImpl.java:96) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.AbstractSchemaMigrator.performMigration(AbstractSchemaMigrator.java:233) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.internal.AbstractSchemaMigrator.doMigration(AbstractSchemaMigrator.java:112) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.spi.SchemaManagementToolCoordinator.performDatabaseAction(SchemaManagementToolCoordinator.java:280) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.tool.schema.spi.SchemaManagementToolCoordinator.lambda$process$5(SchemaManagementToolCoordinator.java:144) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at java.base/java.util.HashMap.forEach(HashMap.java:1421) ~[na:na]
+	at org.hibernate.tool.schema.spi.SchemaManagementToolCoordinator.process(SchemaManagementToolCoordinator.java:141) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.boot.internal.SessionFactoryObserverForSchemaExport.sessionFactoryCreated(SessionFactoryObserverForSchemaExport.java:37) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.internal.SessionFactoryObserverChain.sessionFactoryCreated(SessionFactoryObserverChain.java:35) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.internal.SessionFactoryImpl.<init>(SessionFactoryImpl.java:324) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.boot.internal.SessionFactoryBuilderImpl.build(SessionFactoryBuilderImpl.java:463) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.hibernate.jpa.boot.internal.EntityManagerFactoryBuilderImpl.build(EntityManagerFactoryBuilderImpl.java:1517) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	at org.springframework.orm.jpa.vendor.SpringHibernateJpaPersistenceProvider.createContainerEntityManagerFactory(SpringHibernateJpaPersistenceProvider.java:66) ~[spring-orm-6.2.19.jar!/:6.2.19]
+	at org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean.createNativeEntityManagerFactory(LocalContainerEntityManagerFactoryBean.java:388) ~[spring-orm-6.2.19.jar!/:6.2.19]
+	at org.springframework.orm.jpa.AbstractEntityManagerFactoryBean.buildNativeEntityManagerFactory(AbstractEntityManagerFactoryBean.java:419) ~[spring-orm-6.2.19.jar!/:6.2.19]
+	at org.springframework.orm.jpa.AbstractEntityManagerFactoryBean.afterPropertiesSet(AbstractEntityManagerFactoryBean.java:400) ~[spring-orm-6.2.19.jar!/:6.2.19]
+	at org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean.afterPropertiesSet(LocalContainerEntityManagerFactoryBean.java:364) ~[spring-orm-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.invokeInitMethods(AbstractAutowireCapableBeanFactory.java:1871) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.initializeBean(AbstractAutowireCapableBeanFactory.java:1820) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:607) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:202) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveReference(BeanDefinitionValueResolver.java:365) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveValueIfNecessary(BeanDefinitionValueResolver.java:135) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.ConstructorResolver.resolveConstructorArguments(ConstructorResolver.java:691) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.ConstructorResolver.instantiateUsingFactoryMethod(ConstructorResolver.java:513) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.instantiateUsingFactoryMethod(AbstractAutowireCapableBeanFactory.java:1373) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBeanInstance(AbstractAutowireCapableBeanFactory.java:1203) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:569) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:202) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveReference(BeanDefinitionValueResolver.java:365) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.BeanDefinitionValueResolver.resolveValueIfNecessary(BeanDefinitionValueResolver.java:135) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.applyPropertyValues(AbstractAutowireCapableBeanFactory.java:1723) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.populateBean(AbstractAutowireCapableBeanFactory.java:1472) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:606) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:202) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.config.DependencyDescriptor.resolveCandidate(DependencyDescriptor.java:254) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.doResolveDependency(DefaultListableBeanFactory.java:1777) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultListableBeanFactory.resolveDependency(DefaultListableBeanFactory.java:1660) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.ConstructorResolver.resolveAutowiredArgument(ConstructorResolver.java:913) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.ConstructorResolver.createArgumentArray(ConstructorResolver.java:791) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.ConstructorResolver.autowireConstructor(ConstructorResolver.java:240) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.autowireConstructor(AbstractAutowireCapableBeanFactory.java:1393) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBeanInstance(AbstractAutowireCapableBeanFactory.java:1230) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.doCreateBean(AbstractAutowireCapableBeanFactory.java:569) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractAutowireCapableBeanFactory.createBean(AbstractAutowireCapableBeanFactory.java:529) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.lambda$doGetBean$0(AbstractBeanFactory.java:339) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.DefaultSingletonBeanRegistry.getSingleton(DefaultSingletonBeanRegistry.java:373) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.doGetBean(AbstractBeanFactory.java:337) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.beans.factory.support.AbstractBeanFactory.getBean(AbstractBeanFactory.java:207) ~[spring-beans-6.2.19.jar!/:6.2.19]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.getOrderedBeansOfType(ServletContextInitializerBeans.java:230) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.addAsRegistrationBean(ServletContextInitializerBeans.java:184) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.addAsRegistrationBean(ServletContextInitializerBeans.java:179) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.addAdaptableBeans(ServletContextInitializerBeans.java:164) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.ServletContextInitializerBeans.<init>(ServletContextInitializerBeans.java:96) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.getServletContextInitializerBeans(ServletWebServerApplicationContext.java:271) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.selfInitialize(ServletWebServerApplicationContext.java:245) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.embedded.tomcat.TomcatStarter.onStartup(TomcatStarter.java:52) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.apache.catalina.core.StandardContext.startInternal(StandardContext.java:4456) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1201) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1191) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264) ~[na:na]
+	at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:81) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:145) ~[na:na]
+	at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:747) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.StandardHost.startInternal(StandardHost.java:783) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1201) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.ContainerBase$StartChild.call(ContainerBase.java:1191) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at java.base/java.util.concurrent.FutureTask.run(FutureTask.java:264) ~[na:na]
+	at org.apache.tomcat.util.threads.InlineExecutorService.execute(InlineExecutorService.java:81) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at java.base/java.util.concurrent.AbstractExecutorService.submit(AbstractExecutorService.java:145) ~[na:na]
+	at org.apache.catalina.core.ContainerBase.startInternal(ContainerBase.java:747) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.StandardEngine.startInternal(StandardEngine.java:201) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.StandardService.startInternal(StandardService.java:410) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.core.StandardServer.startInternal(StandardServer.java:868) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.util.LifecycleBase.start(LifecycleBase.java:164) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.apache.catalina.startup.Tomcat.start(Tomcat.java:436) ~[tomcat-embed-core-10.1.55.jar!/:na]
+	at org.springframework.boot.web.embedded.tomcat.TomcatWebServer.initialize(TomcatWebServer.java:128) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.embedded.tomcat.TomcatWebServer.<init>(TomcatWebServer.java:107) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory.getTomcatWebServer(TomcatServletWebServerFactory.java:517) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.embedded.tomcat.TomcatServletWebServerFactory.getWebServer(TomcatServletWebServerFactory.java:219) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.createWebServer(ServletWebServerApplicationContext.java:193) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.onRefresh(ServletWebServerApplicationContext.java:167) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.context.support.AbstractApplicationContext.refresh(AbstractApplicationContext.java:622) ~[spring-context-6.2.19.jar!/:6.2.19]
+	at org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext.refresh(ServletWebServerApplicationContext.java:146) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.SpringApplication.refresh(SpringApplication.java:752) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.SpringApplication.refreshContext(SpringApplication.java:439) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:318) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:1361) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at org.springframework.boot.SpringApplication.run(SpringApplication.java:1350) ~[spring-boot-3.5.15.jar!/:3.5.15]
+	at com.bionova.BionovaBackendApplication.main(BionovaBackendApplication.java:20) ~[!/:0.0.1-SNAPSHOT]
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke0(Native Method) ~[na:na]
+	at java.base/jdk.internal.reflect.NativeMethodAccessorImpl.invoke(NativeMethodAccessorImpl.java:77) ~[na:na]
+	at java.base/jdk.internal.reflect.DelegatingMethodAccessorImpl.invoke(DelegatingMethodAccessorImpl.java:43) ~[na:na]
+	at java.base/java.lang.reflect.Method.invoke(Method.java:568) ~[na:na]
+	at org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:106) ~[bionova-backend-0.0.1-SNAPSHOT.jar:0.0.1-SNAPSHOT]
+	at org.springframework.boot.loader.launch.Launcher.launch(Launcher.java:64) ~[bionova-backend-0.0.1-SNAPSHOT.jar:0.0.1-SNAPSHOT]
+	at org.springframework.boot.loader.launch.JarLauncher.main(JarLauncher.java:40) ~[bionova-backend-0.0.1-SNAPSHOT.jar:0.0.1-SNAPSHOT]
+Caused by: org.postgresql.util.PSQLException: ERROR: column "assigned_by" does not exist
+	at org.postgresql.core.v3.QueryExecutorImpl.receiveErrorResponse(QueryExecutorImpl.java:2904) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.core.v3.QueryExecutorImpl.processResults(QueryExecutorImpl.java:2589) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.core.v3.QueryExecutorImpl.execute(QueryExecutorImpl.java:431) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.executeInternal(PgStatement.java:534) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:437) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.executeWithFlags(PgStatement.java:359) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.executeCachedSql(PgStatement.java:344) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.executeWithFlags(PgStatement.java:320) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at org.postgresql.jdbc.PgStatement.execute(PgStatement.java:315) ~[postgresql-42.7.11.jar!/:42.7.11]
+	at com.zaxxer.hikari.pool.ProxyStatement.execute(ProxyStatement.java:95) ~[HikariCP-6.3.3.jar!/:na]
+	at com.zaxxer.hikari.pool.HikariProxyStatement.execute(HikariProxyStatement.java) ~[HikariCP-6.3.3.jar!/:na]
+	at org.hibernate.tool.schema.internal.exec.GenerationTargetToDatabase.accept(GenerationTargetToDatabase.java:80) ~[hibernate-core-6.6.53.Final.jar!/:6.6.53.Final]
+	... 116 common frames omitted
+
+2026-12-13T14:59:01.007+05:30  INFO 24532 --- [bionova-backend] [           main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-13T14:59:01.971+05:30  INFO 24532 --- [bionova-backend] [           main] o.s.d.j.r.query.QueryEnhancerFactory     : Hibernate is in classpath; If applicable, HQL parser will be used.
+2026-12-13T14:59:10.428+05:30  WARN 24532 --- [bionova-backend] [           main] JpaBaseConfiguration$JpaWebConfiguration : spring.jpa.open-in-view is enabled by default. Therefore, database queries may be performed during view rendering. Explicitly configure spring.jpa.open-in-view to disable this warning
+2026-12-13T14:59:10.546+05:30  WARN 24532 --- [bionova-backend] [           main] .s.s.UserDetailsServiceAutoConfiguration : 
+
+Using generated security password: 1453fb7f-294c-4f83-bd42-3d183b3874ca
+
+This generated password is for development use only. Your security configuration must be updated before running your application in production.
+
+2026-12-13T14:59:10.578+05:30  INFO 24532 --- [bionova-backend] [           main] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2026-12-13T14:59:12.472+05:30  INFO 24532 --- [bionova-backend] [           main] o.s.m.s.b.SimpleBrokerMessageHandler     : Starting...
+2026-12-13T14:59:12.472+05:30  INFO 24532 --- [bionova-backend] [           main] o.s.m.s.b.SimpleBrokerMessageHandler     : BrokerAvailabilityEvent[available=true, SimpleBrokerMessageHandler [org.springframework.messaging.simp.broker.DefaultSubscriptionRegistry@3657adf7]]
+2026-12-13T14:59:12.475+05:30  INFO 24532 --- [bionova-backend] [           main] o.s.m.s.b.SimpleBrokerMessageHandler     : Started.
+2026-12-13T14:59:12.504+05:30  INFO 24532 --- [bionova-backend] [           main] o.s.b.w.embedded.tomcat.TomcatWebServer  : Tomcat started on port 8080 (http) with context path '/'
+2026-12-13T14:59:12.533+05:30  INFO 24532 --- [bionova-backend] [           main] com.bionova.BionovaBackendApplication    : Started BionovaBackendApplication in 32.555 seconds (process running for 34.22)
+--- Running DataInitializer ---
+Initializing status change triggers in PostgreSQL...
+Processing reminders check for projects, milestones, and tasks...
+2026-12-13T14:59:13.588+05:30  INFO 24532 --- [bionova-backend] [nio-8080-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-13T14:59:13.589+05:30  INFO 24532 --- [bionova-backend] [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-13T14:59:13.593+05:30  INFO 24532 --- [bionova-backend] [nio-8080-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 3 ms
+Status change triggers initialized successfully.
+
+=== CHECKING DB AND RBAC ROLES ===
+Updated Company 1 logo to a valid URL in company_master
+Updated Plant 1 logo to a valid URL in plant_master
+--- Screen Master entries: ---
+Screen ID: 1, Name: Admin Dashboard, Code: ADMIN_DASHBOARD, Group: Company Master
+Screen ID: 2, Name: Company Creation, Code: COMPANY_CREATION, Group: Company Master
+Screen ID: 3, Name: Plant Creation, Code: PLANT_CREATION, Group: Company Master
+Screen ID: 4, Name: Land Creation, Code: LAND_CREATION, Group: Company Master
+Screen ID: 5, Name: Department Creation, Code: DEPARTMENT_CREATION, Group: Company Master
+Screen ID: 6, Name: Department Mapping, Code: DEPARTMENT_MAPPING, Group: Company Master
+Screen ID: 7, Name: Employee Creation, Code: EMPLOYEE_CREATION, Group: Company Master
+Screen ID: 8, Name: Project Creation, Code: PROJECT_CREATION, Group: Project
+Screen ID: 9, Name: Milestone & Task Creation, Code: MILESTONE_CREATION, Group: Project
+Screen ID: 10, Name: Project Dashboard, Code: PROJECT_DASHBOARD, Group: Project
+Screen ID: 11, Name: Live Projects List, Code: LIVE_PROJECT_LIST, Group: Project
+Screen ID: 12, Name: Project Task Board, Code: TASK_BOARD, Group: Project
+Screen ID: 13, Name: Gantt Chart (All Projects), Code: GANTT_CHART, Group: Project
+Screen ID: 14, Name: User Dashboard, Code: USER_DASHBOARD, Group: User
+Screen ID: 15, Name: My Task, Code: MY_TASK, Group: User
+Screen ID: 16, Name: My Projects, Code: MY_PROJECTS, Group: User
+Screen ID: 17, Name: Calendar, Code: CALENDAR, Group: User
+Screen ID: 18, Name: User Task Board, Code: USER_TASK_BOARD, Group: User
+Screen ID: 19, Name: Public Holidays, Code: PUBLIC_HOLIDAYS, Group: Individual Screens
+Screen ID: 20, Name: Profile, Code: PROFILE, Group: Individual Screens
+Screen ID: 21, Name: Individual Task, Code: INDIVIDUAL_TASK, Group: Individual Screens
+Screen ID: 22, Name: Assign Access Control, Code: ASSIGN_ACCESS, Group: Access Control
+Screen ID: 23, Name: Project Access Control, Code: PROJECT_ACCESS, Group: Access Control
+Screen ID: 25, Name: Designation Creation, Code: DESIGNATION_CREATION, Group: Company Master
+Screen ID: 26, Name: Executive Overview, Code: EXECUTIVE_MODULE, Group: Executive
+Screen ID: 27, Name: Inventory Management, Code: INVENTORY_MANAGEMENT, Group: Operations
+Screen ID: 28, Name: Visitor Management, Code: VISITOR_MANAGEMENT, Group: Operations
+Screen ID: 29, Name: Procurement & PO Management, Code: PROCUREMENT_MANAGEMENT, Group: Supply Chain & Operations
+Screen ID: 30, Name: Equipment & Asset Maintenance (CMMS), Code: ASSET_MAINTENANCE, Group: Supply Chain & Operations
+Screen ID: 31, Name: Fleet & Dispatch Logistics, Code: FLEET_DISPATCH, Group: Supply Chain & Operations
+Screen ID: 32, Name: Harvesting & Feedstock Batches, Code: HARVESTING_MODULE, Group: Operations
+Screen ID: 33, Name: Daily Progress Report (DPR), Code: DPR_MANAGEMENT, Group: Operations
+Screen ID: 34, Name: Vendor Management, Code: VENDOR_MANAGEMENT, Group: Operations
+
+Inspecting user: vkpraveen216@gmail.com
+Employee ID: 5, Name: Vutukuri Kumar Praveen, Status: true
+  Mapped to Role ID: 20
+  RBAC permissions for Role ID 20:
+    Screen: Admin Dashboard (ADMIN_DASHBOARD) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Company Creation (COMPANY_CREATION) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Plant Creation (PLANT_CREATION) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Land Creation (LAND_CREATION) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Department Creation (DEPARTMENT_CREATION) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Department Mapping (DEPARTMENT_MAPPING) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Employee Creation (EMPLOYEE_CREATION) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Project Creation (PROJECT_CREATION) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Milestone & Task Creation (MILESTONE_CREATION) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Project Dashboard (PROJECT_DASHBOARD) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Live Projects List (LIVE_PROJECT_LIST) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Project Task Board (TASK_BOARD) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Gantt Chart (All Projects) (GANTT_CHART) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: User Dashboard (USER_DASHBOARD) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: My Task (MY_TASK) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: My Projects (MY_PROJECTS) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Calendar (CALENDAR) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: User Task Board (USER_TASK_BOARD) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Public Holidays (PUBLIC_HOLIDAYS) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Profile (PROFILE) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Individual Task (INDIVIDUAL_TASK) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Assign Access Control (ASSIGN_ACCESS) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Project Access Control (PROJECT_ACCESS) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Designation Creation (DESIGNATION_CREATION) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Executive Overview (EXECUTIVE_MODULE) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Inventory Management (INVENTORY_MANAGEMENT) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Visitor Management (VISITOR_MANAGEMENT) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Procurement & PO Management (PROCUREMENT_MANAGEMENT) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Equipment & Asset Maintenance (CMMS) (ASSET_MAINTENANCE) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Fleet & Dispatch Logistics (FLEET_DISPATCH) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Harvesting & Feedstock Batches (HARVESTING_MODULE) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Daily Progress Report (DPR) (DPR_MANAGEMENT) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Vendor Management (VENDOR_MANAGEMENT) -> View: true, Add: true, Edit: true, Delete: true
+  Testing stored procedure execution for empId: 5
+  SUCCESS! Stored procedure returned: {"profile": {"role": "Asst Site Engineer", "empId": 5, "fullName": "Vutukuri Kumar Praveen", "photoU...
+
+Inspecting user: gaddamdeekshitha1@gmail.com
+Employee ID: 7, Name: Gaddam Deekshitha, Status: true
+  Mapped to Role ID: 16
+  RBAC permissions for Role ID 16:
+    Screen: Admin Dashboard (ADMIN_DASHBOARD) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Company Creation (COMPANY_CREATION) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Plant Creation (PLANT_CREATION) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Land Creation (LAND_CREATION) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Department Creation (DEPARTMENT_CREATION) -> View: false, Add: false, Edit: false, Delete: false
+2026-12-13T14:59:25.288+05:30  INFO 24532 --- [bionova-backend] [nio-8080-exec-9] o.springdoc.api.AbstractOpenApiResource  : Init duration for springdoc-openapi is: 6731 ms
+    Screen: Department Mapping (DEPARTMENT_MAPPING) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Employee Creation (EMPLOYEE_CREATION) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Project Creation (PROJECT_CREATION) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Milestone & Task Creation (MILESTONE_CREATION) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Project Dashboard (PROJECT_DASHBOARD) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Live Projects List (LIVE_PROJECT_LIST) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Project Task Board (TASK_BOARD) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Gantt Chart (All Projects) (GANTT_CHART) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: User Dashboard (USER_DASHBOARD) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: My Task (MY_TASK) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: My Projects (MY_PROJECTS) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Calendar (CALENDAR) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: User Task Board (USER_TASK_BOARD) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Public Holidays (PUBLIC_HOLIDAYS) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Profile (PROFILE) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Individual Task (INDIVIDUAL_TASK) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Assign Access Control (ASSIGN_ACCESS) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Project Access Control (PROJECT_ACCESS) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Designation Creation (DESIGNATION_CREATION) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Executive Overview (EXECUTIVE_MODULE) -> View: true, Add: true, Edit: true, Delete: true
+    Screen: Inventory Management (INVENTORY_MANAGEMENT) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Visitor Management (VISITOR_MANAGEMENT) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Procurement & PO Management (PROCUREMENT_MANAGEMENT) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Equipment & Asset Maintenance (CMMS) (ASSET_MAINTENANCE) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Fleet & Dispatch Logistics (FLEET_DISPATCH) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Harvesting & Feedstock Batches (HARVESTING_MODULE) -> View: false, Add: false, Edit: false, Delete: false
+    Screen: Daily Progress Report (DPR) (DPR_MANAGEMENT) -> View: false, Add: false, Edit: false, Delete: false
+  Testing stored procedure execution for empId: 7
+  SUCCESS! Stored procedure returned: {"profile": {"role": "Asst Site Engineer", "empId": 7, "fullName": "Gaddam Deekshitha", "photoUrl": ...
+=== END OF CHECKING DB AND RBAC ROLES ===
+
+SUCCESS: Dropped NOT NULL constraint on checklist_master.task_id
+SUCCESS: Dropped NOT NULL constraint on process_config.task_id
+SUCCESS: Dropped NOT NULL constraint on process_master.task_id
+SUCCESS: Cleaned up duplicate process_config rows
+SUCCESS: Verified & created SKU tables and columns in Supabase Postgres
+2026-12-13T14:59:31.788+05:30  INFO 24532 --- [bionova-backend] [onPool-worker-6] com.bionova.service.EmailService         : SMTP probe to smtp.gmail.com resolved port=465
+2026-12-13T15:00:12.506+05:30  INFO 24532 --- [bionova-backend] [MessageBroker-4] o.s.w.s.c.WebSocketMessageBrokerStats    : WebSocketSession[4 current WS(4)-HttpStream(0)-HttpPoll(0), 10 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(10)-CONNECTED(10)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 16, active threads = 0, queued tasks = 0, completed tasks = 120], outboundChannel[pool size = 16, active threads = 0, queued tasks = 0, completed tasks = 16], sockJsScheduler[pool size = 8, active threads = 1, queued tasks = 2, completed tasks = 7]
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Saved AppNotification reminder for TASK ID: 94
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-001
+Saved AppNotification reminder for TASK ID: 76
+Sent email reminder to: shaikaathikafarheen@gmail.com for TASK: TSK-5872
+Saved AppNotification reminder for TASK ID: 82
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5874
+Saved AppNotification reminder for TASK ID: 59
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-5860
+Saved AppNotification reminder for TASK ID: 102
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK5855
+Saved AppNotification reminder for TASK ID: 18
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-11
+Saved AppNotification reminder for TASK ID: 70
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5882
+Saved AppNotification reminder for TASK ID: 71
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5883
+Saved AppNotification reminder for TASK ID: 24
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK9673
+Saved AppNotification reminder for TASK ID: 16
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-9
+Saved AppNotification reminder for TASK ID: 15
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-8
+Saved AppNotification reminder for TASK ID: 17
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-10
+Saved AppNotification reminder for TASK ID: 12
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5
+Saved AppNotification reminder for TASK ID: 11
+Sent email reminder to: sd.johnybasha03@gmail.com for TASK: TSK-4
+Saved AppNotification reminder for TASK ID: 57
+Sent email reminder to: anushatangella03@gmail.com for TASK: TSK-5858
+Saved AppNotification reminder for TASK ID: 60
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5861
+Saved AppNotification reminder for TASK ID: 95
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5891
+Saved AppNotification reminder for TASK ID: 75
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5871
+Saved AppNotification reminder for TASK ID: 96
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5892
+Saved AppNotification reminder for TASK ID: 97
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5894
+Saved AppNotification reminder for TASK ID: 13
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-6
+Saved AppNotification reminder for TASK ID: 77
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5873
+Saved AppNotification reminder for TASK ID: 78
+Sent email reminder to: giridhar@gmail.com for TASK: TSK-5878
+Saved AppNotification reminder for TASK ID: 14
+Sent email reminder to: gaddamdeekshitha1@gmail.com for TASK: TSK-7
+Saved AppNotification reminder for TASK ID: 79
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5879
+Saved AppNotification reminder for TASK ID: 93
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5890
+Saved AppNotification reminder for TASK ID: 85
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5877
+Saved AppNotification reminder for TASK ID: 89
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5886
+Saved AppNotification reminder for TASK ID: 80
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5880
+Saved AppNotification reminder for TASK ID: 99
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5896
+Saved AppNotification reminder for TASK ID: 63
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-5864
+Saved AppNotification reminder for TASK ID: 65
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5866
+Saved AppNotification reminder for TASK ID: 64
+Sent email reminder to: gaddamdeekshitha1@gmail.com for TASK: TSK-5865
+Saved AppNotification reminder for TASK ID: 62
+Sent email reminder to: sd.johnybasha03@gmail.com for TASK: TSK-5863
+Saved AppNotification reminder for TASK ID: 105
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-7960
+Saved AppNotification reminder for TASK ID: 83
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5875
+Saved AppNotification reminder for TASK ID: 100
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5897
+Saved AppNotification reminder for TASK ID: 104
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-7959
+Saved AppNotification reminder for TASK ID: 67
+Sent email reminder to: anushatangella03@gmail.com for TASK: TSK-5868
+Saved AppNotification reminder for TASK ID: 101
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5898
+Saved AppNotification reminder for TASK ID: 84
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5876
+Saved AppNotification reminder for MILESTONE ID: 34
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 8
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS1PRJ5
+Saved AppNotification reminder for MILESTONE ID: 9
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS8190
+Saved AppNotification reminder for MILESTONE ID: 40
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 28
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 36
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-111
+Saved AppNotification reminder for MILESTONE ID: 38
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-113
+Saved AppNotification reminder for MILESTONE ID: 42
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 43
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 44
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 46
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 45
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 47
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS5855
+Saved AppNotification reminder for MILESTONE ID: 49
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 29
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 14
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS1725
+Saved AppNotification reminder for MILESTONE ID: 15
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS9673
+Saved AppNotification reminder for MILESTONE ID: 31
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 10
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS7197
+Saved AppNotification reminder for MILESTONE ID: 11
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS1150
+Saved AppNotification reminder for MILESTONE ID: 30
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for PROJECT ID: 34
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-021
+Saved AppNotification reminder for PROJECT ID: 58
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-031
+Saved AppNotification reminder for PROJECT ID: 55
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-030
+Saved AppNotification reminder for PROJECT ID: 20
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ9673
+Saved AppNotification reminder for PROJECT ID: 12
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-06
+Saved AppNotification reminder for PROJECT ID: 44
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-023
+Saved AppNotification reminder for PROJECT ID: 11
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-05
+Saved AppNotification reminder for PROJECT ID: 45
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-028
+Saved AppNotification reminder for PROJECT ID: 40
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-027
+Saved AppNotification reminder for PROJECT ID: 33
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-020
+Saved AppNotification reminder for PROJECT ID: 47
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-029
+Saved AppNotification reminder for PROJECT ID: 56
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ5855
+Processing reminders check for projects, milestones, and tasks...
+2026-12-13T15:30:12.525+05:30  INFO 24532 --- [bionova-backend] [MessageBroker-1] o.s.w.s.c.WebSocketMessageBrokerStats    : WebSocketSession[4 current WS(4)-HttpStream(0)-HttpPoll(0), 26 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(26)-CONNECTED(26)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 297], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 48], sockJsScheduler[pool size = 8, active threads = 1, queued tasks = 2, completed tasks = 190]
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+2026-12-13T16:00:12.548+05:30  INFO 24532 --- [bionova-backend] [MessageBroker-3] o.s.w.s.c.WebSocketMessageBrokerStats    : WebSocketSession[4 current WS(4)-HttpStream(0)-HttpPoll(0), 26 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(26)-CONNECTED(26)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 297], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 48], sockJsScheduler[pool size = 8, active threads = 1, queued tasks = 2, completed tasks = 373]
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Saved AppNotification reminder for TASK ID: 94
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-001
+Saved AppNotification reminder for TASK ID: 76
+Sent email reminder to: shaikaathikafarheen@gmail.com for TASK: TSK-5872
+Saved AppNotification reminder for TASK ID: 82
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5874
+Saved AppNotification reminder for TASK ID: 59
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-5860
+Saved AppNotification reminder for TASK ID: 102
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK5855
+Saved AppNotification reminder for TASK ID: 18
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-11
+Saved AppNotification reminder for TASK ID: 70
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5882
+Saved AppNotification reminder for TASK ID: 71
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5883
+Saved AppNotification reminder for TASK ID: 24
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK9673
+Saved AppNotification reminder for TASK ID: 16
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-9
+Saved AppNotification reminder for TASK ID: 15
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-8
+Saved AppNotification reminder for TASK ID: 17
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-10
+Saved AppNotification reminder for TASK ID: 12
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5
+Saved AppNotification reminder for TASK ID: 11
+Sent email reminder to: sd.johnybasha03@gmail.com for TASK: TSK-4
+Saved AppNotification reminder for TASK ID: 57
+Sent email reminder to: anushatangella03@gmail.com for TASK: TSK-5858
+Saved AppNotification reminder for TASK ID: 60
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5861
+Saved AppNotification reminder for TASK ID: 95
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5891
+Saved AppNotification reminder for TASK ID: 75
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5871
+Saved AppNotification reminder for TASK ID: 96
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5892
+Saved AppNotification reminder for TASK ID: 97
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5894
+Saved AppNotification reminder for TASK ID: 13
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-6
+Saved AppNotification reminder for TASK ID: 77
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5873
+Saved AppNotification reminder for TASK ID: 78
+Sent email reminder to: giridhar@gmail.com for TASK: TSK-5878
+Saved AppNotification reminder for TASK ID: 14
+Sent email reminder to: gaddamdeekshitha1@gmail.com for TASK: TSK-7
+Saved AppNotification reminder for TASK ID: 79
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5879
+Saved AppNotification reminder for TASK ID: 93
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5890
+Saved AppNotification reminder for TASK ID: 85
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5877
+Saved AppNotification reminder for TASK ID: 89
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5886
+Saved AppNotification reminder for TASK ID: 80
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5880
+Saved AppNotification reminder for TASK ID: 99
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5896
+Saved AppNotification reminder for TASK ID: 63
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-5864
+Saved AppNotification reminder for TASK ID: 65
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5866
+Saved AppNotification reminder for TASK ID: 64
+Sent email reminder to: gaddamdeekshitha1@gmail.com for TASK: TSK-5865
+Saved AppNotification reminder for TASK ID: 62
+Sent email reminder to: sd.johnybasha03@gmail.com for TASK: TSK-5863
+Saved AppNotification reminder for TASK ID: 105
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-7960
+Saved AppNotification reminder for TASK ID: 83
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5875
+Saved AppNotification reminder for TASK ID: 100
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5897
+Saved AppNotification reminder for TASK ID: 104
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-7959
+Saved AppNotification reminder for TASK ID: 67
+Sent email reminder to: anushatangella03@gmail.com for TASK: TSK-5868
+Saved AppNotification reminder for TASK ID: 101
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5898
+Saved AppNotification reminder for TASK ID: 84
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5876
+Saved AppNotification reminder for MILESTONE ID: 34
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 8
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS1PRJ5
+Saved AppNotification reminder for MILESTONE ID: 9
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS8190
+Saved AppNotification reminder for MILESTONE ID: 40
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 28
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 36
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-111
+Saved AppNotification reminder for MILESTONE ID: 38
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-113
+Saved AppNotification reminder for MILESTONE ID: 42
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 43
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 44
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 46
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 45
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 47
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS5855
+Saved AppNotification reminder for MILESTONE ID: 49
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 29
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 14
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS1725
+Saved AppNotification reminder for MILESTONE ID: 15
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS9673
+Saved AppNotification reminder for MILESTONE ID: 31
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 10
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS7197
+Saved AppNotification reminder for MILESTONE ID: 11
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS1150
+Saved AppNotification reminder for MILESTONE ID: 30
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for PROJECT ID: 34
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-021
+Saved AppNotification reminder for PROJECT ID: 58
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-031
+Saved AppNotification reminder for PROJECT ID: 55
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-030
+Saved AppNotification reminder for PROJECT ID: 20
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ9673
+Saved AppNotification reminder for PROJECT ID: 12
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-06
+Saved AppNotification reminder for PROJECT ID: 44
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-023
+Saved AppNotification reminder for PROJECT ID: 11
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-05
+Saved AppNotification reminder for PROJECT ID: 45
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-028
+Saved AppNotification reminder for PROJECT ID: 40
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-027
+Saved AppNotification reminder for PROJECT ID: 33
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-020
+Saved AppNotification reminder for PROJECT ID: 47
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-029
+Saved AppNotification reminder for PROJECT ID: 56
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ5855
+2026-12-13T16:30:12.567+05:30  INFO 24532 --- [bionova-backend] [MessageBroker-5] o.s.w.s.c.WebSocketMessageBrokerStats    : WebSocketSession[2 current WS(2)-HttpStream(0)-HttpPoll(0), 26 total, 0 closed abnormally (0 connect failure, 0 send limit, 0 transport error)], stompSubProtocol[processed CONNECT(26)-CONNECTED(26)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 303], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 50], sockJsScheduler[pool size = 8, active threads = 1, queued tasks = 2, completed tasks = 555]
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+2026-12-13T17:10:00.994+05:30  INFO 24532 --- [bionova-backend] [MessageBroker-4] o.s.w.s.c.WebSocketMessageBrokerStats    : WebSocketSession[0 current WS(0)-HttpStream(0)-HttpPoll(0), 30 total, 0 closed abnormally (0 connect failure, 0 send limit, 2 transport error)], stompSubProtocol[processed CONNECT(30)-CONNECTED(30)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 6, active threads = 0, queued tasks = 0, completed tasks = 351], outboundChannel[pool size = 2, active threads = 0, queued tasks = 0, completed tasks = 60], sockJsScheduler[pool size = 8, active threads = 3, queued tasks = 0, completed tasks = 623]
+2026-12-13T17:10:07.791+05:30  WARN 24532 --- [bionova-backend] [l-1:housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=29m15s483ms394µs500ns).
+2026-12-13T17:10:11.027+05:30  WARN 24532 --- [bionova-backend] [MessageBroker-3] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@424ac709 (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-13T17:10:11.027+05:30  WARN 24532 --- [bionova-backend] [MessageBroker-7] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@204c785e (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Saved AppNotification reminder for TASK ID: 94
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-001
+Saved AppNotification reminder for TASK ID: 76
+Sent email reminder to: shaikaathikafarheen@gmail.com for TASK: TSK-5872
+Saved AppNotification reminder for TASK ID: 82
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5874
+Saved AppNotification reminder for TASK ID: 59
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-5860
+Saved AppNotification reminder for TASK ID: 102
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK5855
+Saved AppNotification reminder for TASK ID: 18
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-11
+Saved AppNotification reminder for TASK ID: 70
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5882
+Saved AppNotification reminder for TASK ID: 71
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5883
+Saved AppNotification reminder for TASK ID: 24
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK9673
+Saved AppNotification reminder for TASK ID: 16
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-9
+Saved AppNotification reminder for TASK ID: 15
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-8
+Saved AppNotification reminder for TASK ID: 17
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-10
+Saved AppNotification reminder for TASK ID: 12
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5
+Saved AppNotification reminder for TASK ID: 11
+Sent email reminder to: sd.johnybasha03@gmail.com for TASK: TSK-4
+Saved AppNotification reminder for TASK ID: 57
+Sent email reminder to: anushatangella03@gmail.com for TASK: TSK-5858
+Saved AppNotification reminder for TASK ID: 60
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5861
+Saved AppNotification reminder for TASK ID: 95
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5891
+Saved AppNotification reminder for TASK ID: 75
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5871
+Saved AppNotification reminder for TASK ID: 96
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5892
+Saved AppNotification reminder for TASK ID: 97
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5894
+Saved AppNotification reminder for TASK ID: 13
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-6
+Saved AppNotification reminder for TASK ID: 77
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5873
+Saved AppNotification reminder for TASK ID: 78
+Sent email reminder to: giridhar@gmail.com for TASK: TSK-5878
+Saved AppNotification reminder for TASK ID: 14
+Sent email reminder to: gaddamdeekshitha1@gmail.com for TASK: TSK-7
+Saved AppNotification reminder for TASK ID: 79
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5879
+Saved AppNotification reminder for TASK ID: 93
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5890
+Saved AppNotification reminder for TASK ID: 85
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5877
+Saved AppNotification reminder for TASK ID: 89
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5886
+Saved AppNotification reminder for TASK ID: 80
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5880
+Saved AppNotification reminder for TASK ID: 99
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5896
+Saved AppNotification reminder for TASK ID: 63
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-5864
+Saved AppNotification reminder for TASK ID: 65
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5866
+Saved AppNotification reminder for TASK ID: 64
+Sent email reminder to: gaddamdeekshitha1@gmail.com for TASK: TSK-5865
+Saved AppNotification reminder for TASK ID: 62
+Sent email reminder to: sd.johnybasha03@gmail.com for TASK: TSK-5863
+Saved AppNotification reminder for TASK ID: 105
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-7960
+Saved AppNotification reminder for TASK ID: 83
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5875
+Saved AppNotification reminder for TASK ID: 100
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5897
+Saved AppNotification reminder for TASK ID: 104
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-7959
+Saved AppNotification reminder for TASK ID: 67
+Sent email reminder to: anushatangella03@gmail.com for TASK: TSK-5868
+Saved AppNotification reminder for TASK ID: 101
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5898
+Saved AppNotification reminder for TASK ID: 84
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5876
+Saved AppNotification reminder for MILESTONE ID: 34
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 8
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS1PRJ5
+Saved AppNotification reminder for MILESTONE ID: 9
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS8190
+Saved AppNotification reminder for MILESTONE ID: 40
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 28
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 36
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-111
+Saved AppNotification reminder for MILESTONE ID: 38
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-113
+Saved AppNotification reminder for MILESTONE ID: 42
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 43
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 44
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 46
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 45
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 47
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS5855
+Saved AppNotification reminder for MILESTONE ID: 49
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 29
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 14
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS1725
+Saved AppNotification reminder for MILESTONE ID: 15
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS9673
+Saved AppNotification reminder for MILESTONE ID: 31
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 10
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS7197
+Saved AppNotification reminder for MILESTONE ID: 11
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS1150
+Saved AppNotification reminder for MILESTONE ID: 30
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for PROJECT ID: 34
+Saved AppNotification reminder for PROJECT ID: 58
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-031
+Saved AppNotification reminder for PROJECT ID: 55
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-030
+Saved AppNotification reminder for PROJECT ID: 20
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ9673
+Saved AppNotification reminder for PROJECT ID: 12
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-06
+Saved AppNotification reminder for PROJECT ID: 44
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-023
+Saved AppNotification reminder for PROJECT ID: 11
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-05
+Saved AppNotification reminder for PROJECT ID: 45
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-028
+Saved AppNotification reminder for PROJECT ID: 40
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-027
+Saved AppNotification reminder for PROJECT ID: 33
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-020
+Saved AppNotification reminder for PROJECT ID: 47
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-029
+Saved AppNotification reminder for PROJECT ID: 56
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ5855
+Processing reminders check for projects, milestones, and tasks...
+2026-12-13T17:40:01.000+05:30  INFO 24532 --- [bionova-backend] [MessageBroker-4] o.s.w.s.c.WebSocketMessageBrokerStats    : WebSocketSession[2 current WS(2)-HttpStream(0)-HttpPoll(0), 34 total, 0 closed abnormally (0 connect failure, 0 send limit, 2 transport error)], stompSubProtocol[processed CONNECT(34)-CONNECTED(34)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 396], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 66], sockJsScheduler[pool size = 8, active threads = 1, queued tasks = 2, completed tasks = 805]
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...

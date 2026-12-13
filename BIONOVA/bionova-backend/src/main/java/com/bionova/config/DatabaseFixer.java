@@ -93,6 +93,23 @@ public class DatabaseFixer implements CommandLineRunner {
                 jdbcTemplate.execute("ALTER TABLE inventory_civil_bom ADD COLUMN IF NOT EXISTS sku VARCHAR(100)");
                 jdbcTemplate.execute("ALTER TABLE inventory_fasteners ADD COLUMN IF NOT EXISTS sku VARCHAR(100)");
                 jdbcTemplate.execute("ALTER TABLE inventory_piping ADD COLUMN IF NOT EXISTS sku VARCHAR(100)");
+                // Persist previously-transient Civil BOM attributes
+                jdbcTemplate.execute("ALTER TABLE inventory_civil_bom ADD COLUMN IF NOT EXISTS grade_spec VARCHAR(150)");
+                jdbcTemplate.execute("ALTER TABLE inventory_civil_bom ADD COLUMN IF NOT EXISTS current_stock DOUBLE PRECISION");
+                jdbcTemplate.execute("ALTER TABLE inventory_civil_bom ADD COLUMN IF NOT EXISTS procured_qty DOUBLE PRECISION");
+                jdbcTemplate.execute("ALTER TABLE inventory_civil_bom ADD COLUMN IF NOT EXISTS allocated_structure VARCHAR(255)");
+                // Persist vendor form attributes that had no column
+                jdbcTemplate.execute("ALTER TABLE inventory_vendors ADD COLUMN IF NOT EXISTS payment_terms VARCHAR(100)");
+                jdbcTemplate.execute("ALTER TABLE inventory_vendors ADD COLUMN IF NOT EXISTS credit_limit DOUBLE PRECISION");
+                jdbcTemplate.execute("ALTER TABLE inventory_vendors ADD COLUMN IF NOT EXISTS contract_value VARCHAR(50)");
+                jdbcTemplate.execute("ALTER TABLE inventory_vendors ADD COLUMN IF NOT EXISTS on_time_delivery_rate DOUBLE PRECISION");
+                jdbcTemplate.execute("ALTER TABLE inventory_vendors ADD COLUMN IF NOT EXISTS quality_acceptance_rate DOUBLE PRECISION");
+                jdbcTemplate.execute("ALTER TABLE inventory_vendors ADD COLUMN IF NOT EXISTS performance_grade VARCHAR(100)");
+                jdbcTemplate.execute("ALTER TABLE inventory_vendors ADD COLUMN IF NOT EXISTS address VARCHAR(255)");
+                jdbcTemplate.execute("ALTER TABLE inventory_vendors ADD COLUMN IF NOT EXISTS active_contract_ref VARCHAR(100)");
+                jdbcTemplate.execute("ALTER TABLE inventory_vendors ADD COLUMN IF NOT EXISTS contract_start_date VARCHAR(20)");
+                jdbcTemplate.execute("ALTER TABLE inventory_vendors ADD COLUMN IF NOT EXISTS contract_end_date VARCHAR(20)");
+                jdbcTemplate.execute("ALTER TABLE inventory_vendors ADD COLUMN IF NOT EXISTS notes TEXT");
                 System.out.println("SUCCESS: Verified & created SKU tables and columns in Supabase Postgres");
             } catch (Exception e) {
                 System.err.println("Notice on SKU tables creation: " + e.getMessage());

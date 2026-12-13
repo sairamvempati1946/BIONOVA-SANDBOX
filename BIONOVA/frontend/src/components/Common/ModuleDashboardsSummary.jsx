@@ -18,9 +18,9 @@ import { getUserPlantScope } from "../../utils/plantContext";
 
 const formatInrCompact = (amount) => {
   const num = Number(amount || 0);
-  if (num >= 10000000) return `₹${(num / 10000000).toFixed(2)} Cr`;
-  if (num >= 100000) return `₹${(num / 100000).toFixed(2)} L`;
-  return `₹${Math.round(num).toLocaleString("en-IN")}`;
+  if (num >= 10000000) return `â‚¹${(num / 10000000).toFixed(2)} Cr`;
+  if (num >= 100000) return `â‚¹${(num / 100000).toFixed(2)} L`;
+  return `â‚¹${Math.round(num).toLocaleString("en-IN")}`;
 };
 
 /**
@@ -41,6 +41,7 @@ const ModuleDashboardsSummary = ({
 
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const loadSummary = async () => {
     setLoading(true);
@@ -53,13 +54,22 @@ const ModuleDashboardsSummary = ({
       const res = await apiGet(`/api/dashboard/modules-summary?${params.toString()}`);
       if (res && typeof res === "object") {
         setSummary(res);
+        setLoadFailed(false);
+      } else {
+        setLoadFailed(true);
       }
     } catch (e) {
       console.warn("Failed to load modules summary:", e);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
   };
+
+  // Until the database-backed summary arrives, show a placeholder instead of
+  // misleading zeroes that look like real (empty) database counts.
+  const hasSummary = !!summary;
+  const live = (value) => (hasSummary ? value : "â€”");
 
   useEffect(() => {
     loadSummary();
@@ -88,7 +98,7 @@ const ModuleDashboardsSummary = ({
       icon: Boxes,
       color: "#2563eb",
       bg: "#eff6ff",
-      primaryValue: `${inv.totalSkus ?? 0} SKUs`,
+      primaryValue: live(`${inv.totalSkus ?? 0} SKUs`),
       primaryLabel: formatInrCompact(inv.estimatedStockValueInr),
       stats: [
         { label: "Alerts / Low", value: `${inv.activeAlerts ?? 0} / ${inv.lowStockCount ?? 0}` },
@@ -103,7 +113,7 @@ const ModuleDashboardsSummary = ({
       icon: Sprout,
       color: "#059669",
       bg: "#ecfdf5",
-      primaryValue: `${harv.harvestedMT ?? 0} MT`,
+      primaryValue: live(`${harv.harvestedMT ?? 0} MT`),
       primaryLabel: `${harv.totalBatches ?? 0} Cycles`,
       stats: [
         { label: "Blocks", value: `${harv.plantationParcels ?? 0} (${harv.totalAcreage ?? 0} Ac)` },
@@ -118,7 +128,7 @@ const ModuleDashboardsSummary = ({
       icon: ShoppingCart,
       color: "#7c3aed",
       bg: "#f5f3ff",
-      primaryValue: `${proc.totalPOs ?? 0} POs`,
+      primaryValue: live(`${proc.totalPOs ?? 0} POs`),
       primaryLabel: formatInrCompact(proc.totalPoSpendInr),
       stats: [
         { label: "Pending PRs", value: `${proc.pendingPRs ?? 0}` },
@@ -133,7 +143,7 @@ const ModuleDashboardsSummary = ({
       icon: Wrench,
       color: "#d97706",
       bg: "#fffbeb",
-      primaryValue: `${cmms.totalAssets ?? 0} Assets`,
+      primaryValue: live(`${cmms.totalAssets ?? 0} Assets`),
       primaryLabel: formatInrCompact(cmms.totalServicingCostInr),
       stats: [
         { label: "Operational", value: `${cmms.operationalAssets ?? 0}` },
@@ -148,7 +158,7 @@ const ModuleDashboardsSummary = ({
       icon: Truck,
       color: "#0284c7",
       bg: "#f0f9ff",
-      primaryValue: `${disp.totalTrips ?? 0} Trips`,
+      primaryValue: live(`${disp.totalTrips ?? 0} Trips`),
       primaryLabel: `${disp.activeRoutes ?? 0} Routes`,
       stats: [
         { label: "In-Transit", value: `${disp.activeTransitTrips ?? 0}` },
@@ -163,7 +173,7 @@ const ModuleDashboardsSummary = ({
       icon: ShieldCheck,
       color: "#0f766e",
       bg: "#f0fdfa",
-      primaryValue: `${vis.checkedIn ?? 0} Inside`,
+      primaryValue: live(`${vis.checkedIn ?? 0} Inside`),
       primaryLabel: `${vis.totalVisitors ?? 0} Total`,
       stats: [
         { label: "Pending", value: `${vis.pendingApprovals ?? 0}` },
@@ -178,7 +188,7 @@ const ModuleDashboardsSummary = ({
       icon: ClipboardList,
       color: "#4338ca",
       bg: "#eef2ff",
-      primaryValue: `${dpr.totalDprs ?? 0} Reports`,
+      primaryValue: live(`${dpr.totalDprs ?? 0} Reports`),
       primaryLabel: `${dpr.approvedDprs ?? 0} Approved`,
       stats: [
         { label: "Pending", value: `${dpr.pendingDprs ?? 0}` },
@@ -188,7 +198,7 @@ const ModuleDashboardsSummary = ({
   ];
 
   const badgeText = isAllScope
-    ? `Enterprise Scope: All Plants (${summary?.totalPlants ?? "—"} Plants)`
+    ? `Enterprise Scope: All Plants (${summary?.totalPlants ?? "â€”"} Plants)`
     : `Plant Scope: ${summary?.effectivePlant || effectivePlant || "Assigned Plant"}`;
 
   return (
@@ -218,6 +228,11 @@ const ModuleDashboardsSummary = ({
               ? "Live aggregated KPIs across all plants for Inventory, Harvesting, Supply Chain, Visitors & DPR"
               : "Live operational metrics scoped exclusively to your assigned plant across all modules")}
           </p>
+          {loadFailed && !hasSummary && (
+            <p style={{ margin: "4px 0 0 0", fontSize: "12.5px", color: "#b45309", fontWeight: 600 }}>
+              Live database counts could not be loaded — values shown as “—”. Use Refresh to retry.
+            </p>
+          )}
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>

@@ -37,15 +37,18 @@ const AssetMaintenanceDashboard = ({
   onOpenCreateCost
 }) => {
   const stats = useMemo(() => {
-    const operationalCount = assets.filter((a) => (a.operatingStatus || "Operational").toLowerCase().includes("operat")).length;
-    const availabilityPct = assets.length > 0 ? Math.round((operationalCount / assets.length) * 100) : 100;
+    // Exact match only: "Non-Operational" must not count as operational.
+    const operationalCount = assets.filter((a) => (a.operatingStatus || "").trim().toLowerCase() === "operational").length;
+    const availabilityPct = assets.length > 0 ? Math.round((operationalCount / assets.length) * 100) : 0;
 
     const statusMap = {};
     assets.forEach((a) => {
-      const st = a.operatingStatus || "Operational";
+      const st = (a.operatingStatus || "").trim() || "Operational";
       statusMap[st] = (statusMap[st] || 0) + 1;
     });
-    const assetStatusData = Object.entries(statusMap).map(([name, value]) => ({ name, value }));
+    const assetStatusData = Object.entries(statusMap)
+      .map(([name, value]) => ({ name, value }))
+      .filter((d) => Number(d.value) > 0);
 
     const sparesTotal = costLogs.reduce((sum, c) => sum + (Number(c.sparesCost) || 0), 0);
     const laborTotal = costLogs.reduce((sum, c) => sum + (Number(c.laborCost) || 0), 0);
@@ -127,19 +130,19 @@ const AssetMaintenanceDashboard = ({
 
       {/* Charts */}
       <div className="sco-dashboard-grid">
-        <div className="sco-card" style={{ marginBottom: 0 }}>
+        <div className="sco-card" style={{ marginBottom: 0, minWidth: 0 }}>
           <div className="sco-card-header">
             <h3 className="sco-card-title">
               <Cpu size={18} color="#2563eb" /> Machinery Operational Status
             </h3>
           </div>
-          <div className="sco-card-body" style={{ height: 270 }}>
+          <div className="sco-card-body" style={{ height: 270, minWidth: 0 }}>
             {stats.assetStatusData.length === 0 ? (
               <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", fontSize: "13px" }}>
                 No machinery assets registered yet.
               </div>
             ) : (
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 270 }}>
                 <PieChart>
                   <Pie
                     data={stats.assetStatusData}
@@ -163,14 +166,14 @@ const AssetMaintenanceDashboard = ({
           </div>
         </div>
 
-        <div className="sco-card" style={{ marginBottom: 0 }}>
+        <div className="sco-card" style={{ marginBottom: 0, minWidth: 0 }}>
           <div className="sco-card-header">
             <h3 className="sco-card-title">
               <DollarSign size={18} color="#16a34a" /> Maintenance Cost Distribution (₹)
             </h3>
           </div>
-          <div className="sco-card-body" style={{ height: 270 }}>
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="sco-card-body" style={{ height: 270, minWidth: 0 }}>
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 270 }}>
               <BarChart data={stats.costBreakdownData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#475569" }} />
@@ -185,7 +188,7 @@ const AssetMaintenanceDashboard = ({
 
       {/* Active Incidents & Upcoming PMs */}
       <div className="sco-dashboard-grid">
-        <div className="sco-card" style={{ marginBottom: 0 }}>
+        <div className="sco-card" style={{ marginBottom: 0, minWidth: 0 }}>
           <div className="sco-card-header">
             <h3 className="sco-card-title">
               <AlertTriangle size={18} color="#dc2626" /> Active Breakdown Watchlist
@@ -216,7 +219,7 @@ const AssetMaintenanceDashboard = ({
           </div>
         </div>
 
-        <div className="sco-card" style={{ marginBottom: 0 }}>
+        <div className="sco-card" style={{ marginBottom: 0, minWidth: 0 }}>
           <div className="sco-card-header">
             <h3 className="sco-card-title">
               <Wrench size={18} color="#2563eb" /> Preventive Maintenance Queue

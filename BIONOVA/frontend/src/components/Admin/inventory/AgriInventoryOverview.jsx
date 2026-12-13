@@ -871,7 +871,7 @@ const AgriInventoryOverview = ({ screenPerm }) => {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Telangana State Agro Federation"
+                    placeholder="Enter supplier / manufacturer"
                     value={formData.supplier}
                     onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}

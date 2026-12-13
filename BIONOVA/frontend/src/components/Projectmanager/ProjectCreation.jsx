@@ -169,7 +169,7 @@ const SearchableSelect = ({ options, value, onChange, placeholder, name, style, 
 };
 
 // ========== Custom DatePicker (with calendar icon) ==========
-const DatePicker = ({ value, onChange, placeholder, name, minDate, onError }) => {
+const DatePicker = ({ value, onChange, placeholder, name, minDate, onError, allowFutureYears = false }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [displayValue, setDisplayValue] = useState('');
   const [viewDate, setViewDate] = useState(new Date());
@@ -201,7 +201,7 @@ const DatePicker = ({ value, onChange, placeholder, name, minDate, onError }) =>
   const isBeforeMin = (date) => {
     if (!date) return false;
     const currentYear = new Date().getFullYear();
-    if (date.getFullYear() !== currentYear) return true;
+    if (date.getFullYear() < currentYear || (!allowFutureYears && date.getFullYear() !== currentYear)) return true;
 
     if (minDate) {
       const parts = minDate.split('-');
@@ -231,7 +231,7 @@ const DatePicker = ({ value, onChange, placeholder, name, minDate, onError }) =>
       const month = parseInt(match[2], 10);
       const year = parseInt(match[3], 10);
       const currentYear = new Date().getFullYear();
-      if (year !== currentYear) return null;
+      if (year < currentYear || (!allowFutureYears && year !== currentYear)) return null;
 
       if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
         const d = new Date(year, month - 1, day);
@@ -282,7 +282,7 @@ const DatePicker = ({ value, onChange, placeholder, name, minDate, onError }) =>
     const parsed = parseTypedDate(formatted);
     if (parsed) {
       if (isBeforeMin(parsed)) {
-        if (onError) onError("Past and future years will not be accepted. Please enter a date in the present year.");
+        if (onError) onError(allowFutureYears ? "Past years will not be accepted. Please enter a date in the present or a future year." : "Past and future years will not be accepted. Please enter a date in the present year.");
         onChange({ target: { name, value: '' } });
       } else {
         const year = parsed.getFullYear();
@@ -294,7 +294,7 @@ const DatePicker = ({ value, onChange, placeholder, name, minDate, onError }) =>
       }
     } else {
       if (formatted.length === 10 && onError) {
-        onError("Past and future years will not be accepted. Please enter a date in the present year.");
+        onError(allowFutureYears ? "Past years will not be accepted. Please enter a date in the present or a future year." : "Past and future years will not be accepted. Please enter a date in the present year.");
       }
       onChange({ target: { name, value: '' } });
     }
@@ -313,7 +313,7 @@ const DatePicker = ({ value, onChange, placeholder, name, minDate, onError }) =>
 
   const handleDateSelect = (date) => {
     if (isBeforeMin(date)) {
-      if (onError) onError("Past and future years will not be accepted. Please select a date in the present year.");
+      if (onError) onError(allowFutureYears ? "Past years will not be accepted. Please select a date in the present or a future year." : "Past and future years will not be accepted. Please select a date in the present year.");
       return;
     }
     const year = date.getFullYear();
@@ -374,7 +374,7 @@ const DatePicker = ({ value, onChange, placeholder, name, minDate, onError }) =>
     const newDate = new Date(viewDate);
     newDate.setMonth(newDate.getMonth() + delta);
     const currentYear = new Date().getFullYear();
-    if (newDate.getFullYear() === currentYear) {
+    if (newDate.getFullYear() >= currentYear && (allowFutureYears || newDate.getFullYear() === currentYear)) {
       setViewDate(newDate);
     }
   };
@@ -997,8 +997,8 @@ const ProjectCreation = ({ userRole, onLogout }) => {
       if (startParts.length === 3 && endParts.length === 3) {
         const startYear = parseInt(startParts[0], 10);
         const endYear = parseInt(endParts[0], 10);
-        if (startYear !== currentYear || endYear !== currentYear) {
-          triggerAlert("error", "Validation Error", `Start Date and End Date must be in the present year (${currentYear}). Past and future years are not allowed.`);
+        if (startYear !== currentYear || endYear < currentYear) {
+          triggerAlert("error", "Validation Error", `Start Date must be in the present year (${currentYear}), and End Date must be in the present or a future year.`);
           return;
         }
         const start = new Date(startYear, parseInt(startParts[1], 10) - 1, parseInt(startParts[2], 10));
@@ -1865,6 +1865,7 @@ const ProjectCreation = ({ userRole, onLogout }) => {
                             onError={(msg) => triggerAlert("warning", "Invalid Year", msg)}
                             placeholder="dd/mm/yyyy"
                             minDate={form.startDate}
+                            allowFutureYears
                           />
                           <small style={{ color: '#64748b', fontSize: '12px', marginTop: '4px' }}>(End Date Will Auto Calculate)</small>
                         </label>

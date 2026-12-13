@@ -259,8 +259,10 @@ public class ModulesSummaryService {
         long activeTransitTrips = trips.stream().filter(t ->
                 t.getStatus() != null && (t.getStatus().toLowerCase().contains("transit") || t.getStatus().toLowerCase().contains("route") || t.getStatus().toLowerCase().contains("dispatch"))
         ).count();
+        // Count only explicitly "Available" drivers so this KPI matches the
+        // Fleet & Dispatch dashboard (a null duty status is not availability).
         long availableDrivers = drivers.stream().filter(d ->
-                d.getDutyStatus() == null || "Available".equalsIgnoreCase(d.getDutyStatus())
+                "Available".equalsIgnoreCase(d.getDutyStatus())
         ).count();
         double logisticsMT = logWeighbridge.stream().mapToDouble(w ->
                 w.getNetWeightMT() != null ? w.getNetWeightMT() : 0.0

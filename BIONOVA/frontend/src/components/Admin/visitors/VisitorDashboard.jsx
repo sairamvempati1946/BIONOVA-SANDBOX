@@ -41,6 +41,10 @@ import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantCon
 
 const VisitorDashboard = ({ onNavigate }) => {
   const navigate = useNavigate();
+  // Fall back to direct route navigation when no onNavigate prop is supplied.
+  // Previously a missing callback threw on KPI-card clicks (e.g. "Active
+  // Vehicles Inside"), leaving a blank page via the error boundary.
+  const handleNavigate = onNavigate || ((key) => navigate(`/visitor-management/${key}`));
   const plantScope = getUserPlantScope();
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
@@ -60,6 +64,9 @@ const VisitorDashboard = ({ onNavigate }) => {
   const [materialOutward, setMaterialOutward] = useState(() =>
     getStoredData(STORAGE_KEYS.MATERIAL_OUTWARD, [])
   );
+  const [safetyClearances, setSafetyClearances] = useState(() =>
+    getStoredData(STORAGE_KEYS.SAFETY_CLEARANCE, [])
+  );
   const [filterType, setFilterType] = useState("All");
 
   const refreshData = () => {
@@ -69,6 +76,7 @@ const VisitorDashboard = ({ onNavigate }) => {
     setVehicles(getStoredData(STORAGE_KEYS.VEHICLES, []));
     setMaterialInward(getStoredData(STORAGE_KEYS.MATERIAL_INWARD, []));
     setMaterialOutward(getStoredData(STORAGE_KEYS.MATERIAL_OUTWARD, []));
+    setSafetyClearances(getStoredData(STORAGE_KEYS.SAFETY_CLEARANCE, []));
   };
 
   useEffect(() => {
@@ -97,23 +105,33 @@ const VisitorDashboard = ({ onNavigate }) => {
   const scopedMatOutward = plantScope.isPlantRestricted
     ? filterRecordsByPlant(materialOutward, (m) => m.plantLocation)
     : materialOutward;
+  const scopedSafetyClearances = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(safetyClearances, (record) => record.plantLocation)
+    : safetyClearances;
 
-  const liveCount = scopedVisitors.filter((v) => v.status === "Checked-In").length;
+  const normalizedStatus = (visitor) => String(visitor.status || visitor.visitStatus || "").toLowerCase().replace(/[_-]+/g, " ").trim();
+  const liveCount = scopedVisitors.filter((v) => ["checked in", "inside", "inside plant"].includes(normalizedStatus(v))).length;
   const totalToday = scopedVisitors.length;
-  const pendingApprovals = scopedVisitors.filter((v) => v.status === "Pending Approval").length;
-  const checkedOutCount = scopedVisitors.filter((v) => v.status === "Checked-Out").length;
-  const overdueCount = scopedVisitors.filter((v) => v.isOverdue || (v.status === "Checked-In" && v.overdueMinutes > 0)).length;
-  const safetyClearanceCount = scopedVisitors.filter((v) => v.safetyDisclaimerSigned && v.ppeIssued).length;
-  const activeVehiclesCount = scopedVehicles.filter((v) => v.status === "Inside Plant" || v.status === "Inside").length;
+  const pendingApprovals =
+    scopedVisitors.filter((v) => ["pending approval", "under review"].includes(normalizedStatus(v))).length +
+    scopedRequests.filter((request) => ["pending approval", "under review"].includes(String(request.status || "").toLowerCase())).length +
+    scopedAppointments.filter((appointment) => ["pending approval", "under review", "pending"].includes(String(appointment.status || "").toLowerCase())).length;
+  const checkedOutCount = scopedVisitors.filter((v) => ["checked out", "exited", "outside"].includes(normalizedStatus(v))).length;
+  const overdueCount = scopedVisitors.filter((v) => v.isOverdue || normalizedStatus(v) === "overdue" || (["checked in", "inside", "inside plant"].includes(normalizedStatus(v)) && Number(v.overdueMinutes) > 0)).length;
+  const safetyClearanceCount = scopedSafetyClearances.filter((record) => !record.status || String(record.status).toLowerCase() === "cleared").length;
+  const activeVehiclesCount = scopedVehicles.filter((v) => ["inside plant", "inside"].includes(String(v.status || v.vehicleStatus || "").toLowerCase().replace(/[_-]+/g, " ").trim())).length;
+  const checkedInChartCount = scopedVisitors.filter((v) =>
+    ["checked in", "inside", "inside plant"].includes(normalizedStatus(v)) && !v.isOverdue && !(Number(v.overdueMinutes) > 0)
+  ).length;
 
   const statusChartData = useMemo(() => {
     return [
-      { name: "Checked-In", value: liveCount, color: "#2563eb" },
+      { name: "Checked-In", value: checkedInChartCount, color: "#2563eb" },
       { name: "Pending Approval", value: pendingApprovals, color: "#f59e0b" },
       { name: "Checked-Out", value: checkedOutCount, color: "#10b981" },
       { name: "Overdue", value: overdueCount, color: "#ef4444" }
     ].filter((d) => d.value > 0);
-  }, [liveCount, pendingApprovals, checkedOutCount, overdueCount]);
+  }, [checkedInChartCount, pendingApprovals, checkedOutCount, overdueCount]);
 
   const gateActivityData = useMemo(() => ([
     { name: "Visitors", count: totalToday },
@@ -151,7 +169,7 @@ const VisitorDashboard = ({ onNavigate }) => {
             </div>
           </div>
           <button
-            onClick={() => onNavigate("overdue-tracking")}
+            onClick={() => handleNavigate("overdue-tracking")}
             className="vm-btn-secondary text-xs font-semibold"
             style={{ padding: "6px 14px", borderColor: "#f59e0b", color: "#b45309" }}
           >
@@ -174,14 +192,14 @@ const VisitorDashboard = ({ onNavigate }) => {
             <RefreshCw size={14} /> Refresh
           </button>
           <button
-            onClick={() => onNavigate("gate-checkin")}
+            onClick={() => handleNavigate("gate-checkin")}
             className="vm-btn-secondary text-xs font-semibold"
             style={{ borderColor: "#10b981", color: "#047857" }}
           >
             <UserCheck size={14} /> Quick Check-In
           </button>
           <button
-            onClick={() => onNavigate("registration")}
+            onClick={() => handleNavigate("registration")}
             className="vm-btn-primary text-xs"
           >
             <Plus size={16} /> New Visitor Pass
@@ -191,7 +209,7 @@ const VisitorDashboard = ({ onNavigate }) => {
 
       {/* KPI Cards Grid */}
       <div className="vm-kpi-grid">
-        <div className="vm-kpi-card" onClick={() => onNavigate("live-tracking")} style={{ cursor: "pointer" }}>
+        <div className="vm-kpi-card" onClick={() => handleNavigate("live-tracking")} style={{ cursor: "pointer" }}>
           <div className="vm-kpi-icon" style={{ backgroundColor: "#dbeafe", color: "#2563eb" }}>
             <Users size={24} />
           </div>
@@ -204,20 +222,20 @@ const VisitorDashboard = ({ onNavigate }) => {
           </div>
         </div>
 
-        <div className="vm-kpi-card" onClick={() => onNavigate("list")} style={{ cursor: "pointer" }}>
+        <div className="vm-kpi-card" onClick={() => handleNavigate("list")} style={{ cursor: "pointer" }}>
           <div className="vm-kpi-icon" style={{ backgroundColor: "#e0e7ff", color: "#4f46e5" }}>
             <FileBadge size={24} />
           </div>
           <div className="vm-kpi-info">
-            <h3>Total Passes Today</h3>
+            <h3>Total Visitor Passes</h3>
             <div className="d-flex align-items-baseline gap-2">
               <span className="vm-kpi-value text-slate-800">{totalToday}</span>
-              <span className="text-xs text-slate-500">Issued Passes</span>
+              <span className="text-xs text-slate-500">Database records</span>
             </div>
           </div>
         </div>
 
-        <div className="vm-kpi-card" onClick={() => onNavigate("approvals")} style={{ cursor: "pointer" }}>
+        <div className="vm-kpi-card" onClick={() => handleNavigate("approvals")} style={{ cursor: "pointer" }}>
           <div className="vm-kpi-icon" style={{ backgroundColor: "#fef3c7", color: "#d97706" }}>
             <Clock size={24} />
           </div>
@@ -230,7 +248,7 @@ const VisitorDashboard = ({ onNavigate }) => {
           </div>
         </div>
 
-        <div className="vm-kpi-card" onClick={() => onNavigate("overdue-tracking")} style={{ cursor: "pointer" }}>
+        <div className="vm-kpi-card" onClick={() => handleNavigate("overdue-tracking")} style={{ cursor: "pointer" }}>
           <div className="vm-kpi-icon" style={{ backgroundColor: overdueCount > 0 ? "#fee2e2" : "#f1f5f9", color: overdueCount > 0 ? "#dc2626" : "#64748b" }}>
             <AlertTriangle size={24} />
           </div>
@@ -245,7 +263,7 @@ const VisitorDashboard = ({ onNavigate }) => {
           </div>
         </div>
 
-        <div className="vm-kpi-card" onClick={() => onNavigate("safety-clearance")} style={{ cursor: "pointer" }}>
+        <div className="vm-kpi-card" onClick={() => handleNavigate("safety-clearance")} style={{ cursor: "pointer" }}>
           <div className="vm-kpi-icon" style={{ backgroundColor: "#d1fae5", color: "#059669" }}>
             <HardHat size={24} />
           </div>
@@ -258,7 +276,7 @@ const VisitorDashboard = ({ onNavigate }) => {
           </div>
         </div>
 
-        <div className="vm-kpi-card" onClick={() => onNavigate("security-vehicles")} style={{ cursor: "pointer" }}>
+        <div className="vm-kpi-card" onClick={() => handleNavigate("security-vehicles")} style={{ cursor: "pointer" }}>
           <div className="vm-kpi-icon" style={{ backgroundColor: "#f3e8ff", color: "#7c3aed" }}>
             <Car size={24} />
           </div>
@@ -271,28 +289,28 @@ const VisitorDashboard = ({ onNavigate }) => {
           </div>
         </div>
 
-        <div className="vm-kpi-card" onClick={() => onNavigate("material-inward")} style={{ cursor: "pointer" }}>
+        <div className="vm-kpi-card" onClick={() => handleNavigate("material-inward")} style={{ cursor: "pointer" }}>
           <div className="vm-kpi-icon" style={{ backgroundColor: "#e0f2fe", color: "#0284c7" }}>
             <Package size={24} />
           </div>
           <div className="vm-kpi-info">
             <h3>Material Gate Logs</h3>
             <div className="d-flex align-items-baseline gap-2">
-              <span className="vm-kpi-value text-blue-700">{materialInward.length + materialOutward.length}</span>
-              <span className="text-xs text-slate-500">{materialInward.length} In / {materialOutward.length} Out</span>
+              <span className="vm-kpi-value text-blue-700">{scopedMatInward.length + scopedMatOutward.length}</span>
+              <span className="text-xs text-slate-500">{scopedMatInward.length} In / {scopedMatOutward.length} Out</span>
             </div>
           </div>
         </div>
 
-        <div className="vm-kpi-card" onClick={() => onNavigate("appointments")} style={{ cursor: "pointer" }}>
+        <div className="vm-kpi-card" onClick={() => handleNavigate("appointments")} style={{ cursor: "pointer" }}>
           <div className="vm-kpi-icon" style={{ backgroundColor: "#ecfdf5", color: "#059669" }}>
             <CalendarClock size={24} />
           </div>
           <div className="vm-kpi-info">
             <h3>Scheduled Appointments</h3>
             <div className="d-flex align-items-baseline gap-2">
-              <span className="vm-kpi-value text-emerald-700">{appointments.length}</span>
-              <span className="text-xs text-slate-500">{requests.length} pre-visit reqs</span>
+              <span className="vm-kpi-value text-emerald-700">{scopedAppointments.length}</span>
+              <span className="text-xs text-slate-500">{scopedRequests.length} pre-visit reqs</span>
             </div>
           </div>
         </div>
@@ -300,43 +318,44 @@ const VisitorDashboard = ({ onNavigate }) => {
 
       {/* Analytics Charts Grid */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "18px", marginBottom: "20px" }}>
-        <div className="vm-table-card" style={{ padding: "18px", marginBottom: 0 }}>
+        <div className="vm-table-card" style={{ padding: "18px", marginBottom: 0, minWidth: 0 }}>
           <div style={{ marginBottom: "10px" }}>
             <h3 className="vm-table-title" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               <ShieldCheck size={17} color="#2563eb" /> Gate & Security Activity Volume
             </h3>
             <p className="vm-table-subtitle">Live counts across visitor passes, appointments, vehicles & material gates</p>
           </div>
-          <div style={{ width: "100%", height: 220 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={gateActivityData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#475569" }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#475569" }} />
-                <Tooltip />
-                <Bar dataKey="count" name="Records" fill="#2563eb" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+          <div style={{ width: "100%", height: 220, minWidth: 0 }}>
+            {gateActivityData.some((item) => item.count > 0) ? (
+              <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 220 }}>
+                <BarChart data={gateActivityData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#475569" }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#475569" }} />
+                  <Tooltip />
+                  <Bar dataKey="count" name="Records" fill="#2563eb" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", fontSize: "13px" }}>
+                No gate or security activity recorded yet.
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="vm-table-card" style={{ padding: "18px", marginBottom: 0 }}>
+        <div className="vm-table-card" style={{ padding: "18px", marginBottom: 0, minWidth: 0 }}>
           <div style={{ marginBottom: "10px" }}>
             <h3 className="vm-table-title" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <Users size={17} color="#059669" /> Visitor Perimeter Status Mix
+              <Users size={17} color="#059669" /> Visitor Perimeter Mix
             </h3>
             <p className="vm-table-subtitle">Real-time split of inside, pending, checked-out & overdue passes</p>
           </div>
-          <div style={{ width: "100%", height: 220 }}>
-            {statusChartData.length === 0 ? (
-              <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", fontSize: "13px" }}>
-                No visitor records logged yet.
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
+          <div style={{ width: "100%", height: 220, minWidth: 0 }}>
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 220 }}>
                 <PieChart>
                   <Pie
-                    data={statusChartData}
+                    data={statusChartData.length ? statusChartData : [{ name: "No visitors", value: 1, color: "#cbd5e1", isPlaceholder: true }]}
                     dataKey="value"
                     nameKey="name"
                     cx="50%"
@@ -345,14 +364,18 @@ const VisitorDashboard = ({ onNavigate }) => {
                     outerRadius={78}
                     paddingAngle={4}
                   >
-                    {statusChartData.map((entry) => (
+                    {(statusChartData.length ? statusChartData : [{ name: "No visitors", value: 1, color: "#cbd5e1" }]).map((entry) => (
                       <Cell key={entry.name} fill={entry.color} />
                     ))}
                   </Pie>
                   <Tooltip />
                   <Legend />
                 </PieChart>
-              </ResponsiveContainer>
+            </ResponsiveContainer>
+            {statusChartData.length === 0 && (
+              <div style={{ marginTop: "-28px", position: "relative", textAlign: "center", color: "#64748b", fontSize: "12px", pointerEvents: "none" }}>
+                No visitor records logged yet.
+              </div>
             )}
           </div>
         </div>
@@ -360,7 +383,7 @@ const VisitorDashboard = ({ onNavigate }) => {
 
       {/* Feature Navigation Tiles */}
       <div className="vm-features-banner mb-4">
-        <div className="vm-feature-tile" onClick={() => onNavigate("registration")}>
+        <div className="vm-feature-tile" onClick={() => handleNavigate("registration")}>
           <div className="vm-feature-icon bg-blue-50 text-blue-600">
             <Plus size={20} />
           </div>
@@ -370,7 +393,7 @@ const VisitorDashboard = ({ onNavigate }) => {
           </div>
         </div>
 
-        <div className="vm-feature-tile" onClick={() => onNavigate("gate-checkin")}>
+        <div className="vm-feature-tile" onClick={() => handleNavigate("gate-checkin")}>
           <div className="vm-feature-icon bg-emerald-50 text-emerald-600">
             <UserCheck size={20} />
           </div>
@@ -380,7 +403,7 @@ const VisitorDashboard = ({ onNavigate }) => {
           </div>
         </div>
 
-        <div className="vm-feature-tile" onClick={() => onNavigate("gate-checkout")}>
+        <div className="vm-feature-tile" onClick={() => handleNavigate("gate-checkout")}>
           <div className="vm-feature-icon bg-slate-100 text-slate-700">
             <LogOut size={20} />
           </div>
@@ -390,7 +413,7 @@ const VisitorDashboard = ({ onNavigate }) => {
           </div>
         </div>
 
-        <div className="vm-feature-tile" onClick={() => onNavigate("gate-pass")}>
+        <div className="vm-feature-tile" onClick={() => handleNavigate("gate-pass")}>
           <div className="vm-feature-icon bg-indigo-50 text-indigo-600">
             <FileBadge size={20} />
           </div>
@@ -400,7 +423,7 @@ const VisitorDashboard = ({ onNavigate }) => {
           </div>
         </div>
 
-        <div className="vm-feature-tile" onClick={() => onNavigate("qr-verification")}>
+        <div className="vm-feature-tile" onClick={() => handleNavigate("qr-verification")}>
           <div className="vm-feature-icon bg-cyan-50 text-cyan-600">
             <QrCode size={20} />
           </div>
@@ -427,7 +450,7 @@ const VisitorDashboard = ({ onNavigate }) => {
                 className={`vm-filter-pill ${filterType === "All" ? "active" : ""}`}
                 onClick={() => setFilterType("All")}
               >
-                All ({visitors.length})
+                All ({scopedVisitors.length})
               </button>
               <button
                 className={`vm-filter-pill ${filterType === "Inside" ? "active" : ""}`}
@@ -449,7 +472,7 @@ const VisitorDashboard = ({ onNavigate }) => {
               </button>
             </div>
             <button
-              onClick={() => onNavigate("list")}
+              onClick={() => handleNavigate("list")}
               className="vm-btn-secondary text-xs"
             >
               View Full Directory <ArrowRight size={14} />
@@ -559,21 +582,21 @@ const VisitorDashboard = ({ onNavigate }) => {
                         {
                           label: "View Gate Pass",
                           icon: FileBadge,
-                          onClick: () => onNavigate("gate-pass")
+                          onClick: () => handleNavigate("gate-pass")
                         },
                         {
                           label: "Check-Out",
                           icon: LogOut,
                           color: "#d97706",
                           hidden: v.status !== "Checked-In",
-                          onClick: () => onNavigate("gate-checkout")
+                          onClick: () => handleNavigate("gate-checkout")
                         },
                         {
                           label: "Review Approval",
                           icon: CheckCircle2,
                           color: "#059669",
                           hidden: v.status !== "Pending Approval",
-                          onClick: () => onNavigate("approvals")
+                          onClick: () => handleNavigate("approvals")
                         }
                       ]}
                     />

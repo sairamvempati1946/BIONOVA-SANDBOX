@@ -144,15 +144,15 @@ export function passesCalendarFilters(evt, filters) {
   }
 
   if (kind === 'milestone') {
+    if (closed) return Boolean(showCompleted && filterMilestones);
     if (filterMilestones) return true;
-    if (closed && showCompleted) return true;
     return false;
   }
 
   if (kind === 'task') {
+    if (closed) return Boolean(showCompleted && (filterTasks || filterOverdue));
     if (filterTasks) return true;
     if (isEventOverdue(evt) && filterOverdue) return true;
-    if (closed && showCompleted) return true;
     return false;
   }
 

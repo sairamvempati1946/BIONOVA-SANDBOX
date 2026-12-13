@@ -8,7 +8,7 @@ function isPersistedId(id) {
   return typeof id === "number" && id > 0 && id < 1000000000000;
 }
 
-function createInventoryCrud(endpoint, mapper) {
+function createInventoryCrud(endpoint, mapper, normalizePayload = null) {
   return {
     async getAll() {
       try {
@@ -25,7 +25,17 @@ function createInventoryCrud(endpoint, mapper) {
     async save(item, id = null) {
       const candidateId = id ?? item.id;
       const isUpdate = isPersistedId(candidateId);
-      const payload = { ...item, id: isUpdate ? candidateId : undefined };
+      // Send only canonical backend fields. UI records carry duplicate alias
+      // keys (e.g. pan + panNo, name + vendorName, code + sku + specCode);
+      // sending the stale aliases alongside edited values made the backend
+      // overwrite the new value depending on JSON key order.
+      const payload = normalizePayload ? normalizePayload(item) : { ...item };
+      if (isUpdate) {
+        payload.id = candidateId;
+      } else {
+        // Creates must not send a temporary client-side id to the backend.
+        payload.id = undefined;
+      }
       try {
         const apiRes = isUpdate
           ? await apiPut(`/api/inventory/${endpoint}/${candidateId}`, payload)
@@ -33,10 +43,15 @@ function createInventoryCrud(endpoint, mapper) {
         if (apiRes && apiRes.id) {
           return mapper(apiRes);
         }
+        console.error(`Save to /api/inventory/${endpoint} returned no record:`, apiRes);
+        return null;
       } catch (err) {
+        // Do NOT fabricate a local record on failure: callers must be able to
+        // tell the save did not persist (previously the optimistic local copy
+        // vanished on page refresh).
         console.error(`Failed to save /api/inventory/${endpoint}:`, err);
+        return null;
       }
-      return { ...item, id: candidateId || Date.now() };
     },
 
     async remove(id) {
@@ -56,22 +71,33 @@ function createInventoryCrud(endpoint, mapper) {
 // 1. ITEMS (inventory_items)
 // ─────────────────────────────────────────────────────────────────────────────
 function mapItemFromDb(r) {
+  // Item Type / Grade / Pack Size are segments of the SKU
+  // (AGR-[ITEM]-[GRADE]-[PACK]-[SERIAL]); surface them so edits to the
+  // Feed Item Quality Grade persist and are reflected in the UI after reload.
+  const skuParts = String(r.sku || "").split("-");
+  const fromSku = skuParts.length >= 5 ? { itemType: skuParts[1], grade: skuParts[2], packSize: skuParts[3] } : {};
+  const isBiomass = /biomass|grass|feedstock/i.test(`${r.category || ""} ${r.name || ""}`) && (fromSku.itemType || r.itemType) !== "BIO";
   return {
     id: r.id,
     sku: r.sku || "",
+    itemType: r.itemType || fromSku.itemType || "",
+    grade: r.grade || fromSku.grade || "",
+    packSize: r.packSize || fromSku.packSize || "",
     name: r.name || "",
     category: r.category || "Seeds",
     batchNo: r.batch_no || r.batchNo || "",
     currentStock: r.current_stock !== undefined && r.current_stock !== null ? Number(r.current_stock) : (r.currentStock || 0),
     reorderThreshold: r.reorder_threshold !== undefined && r.reorder_threshold !== null ? Number(r.reorder_threshold) : (r.reorderThreshold || 0),
-    uom: r.uom || "Kg",
+    uom: (isBiomass && String(r.uom || "").toLowerCase() === "liters")
+      ? "Kg"
+      : (r.uom || "Kg"),
     plantLocation: r.plant_location || r.plantLocation || "",
     unitCost: r.unit_cost !== undefined && r.unit_cost !== null ? Number(r.unit_cost) : (r.unitCost || 0),
     expiryDate: r.expiry_date || r.expiryDate || "",
     status: r.status || "In Stock",
     notes: r.remarks || r.notes || "",
     remarks: r.remarks || r.notes || "",
-    supplier: r.supplier || "BioNova Registered Vendor"
+    supplier: r.supplier || ""
   };
 }
 
@@ -86,35 +112,62 @@ export const deleteInventoryItem = itemsCrud.remove;
 function mapCivilFromDb(r) {
   const p = r.planned_qty ?? r.bomRequiredQty ?? r.plannedQty ?? 0;
   const i = r.issued_qty ?? r.allocatedQty ?? r.issuedQty ?? 0;
+  const allocatedStructure = r.allocated_structure || r.allocatedStructure || r.target_structure || r.targetStructure || "";
+  const currentStockRaw = r.current_stock ?? r.currentStock;
+  const procuredQtyRaw = r.procured_qty ?? r.procuredQty;
   return {
     id: r.id,
-    code: r.spec_code || r.code || r.specCode || "",
-    specCode: r.spec_code || r.specCode || "",
+    code: r.spec_code || r.code || r.specCode || r.sku || "",
+    sku: r.spec_code || r.code || r.specCode || r.sku || "",
+    specCode: r.spec_code || r.specCode || r.code || r.sku || "",
     name: r.material_name || r.name || r.materialName || "",
-    materialName: r.material_name || r.materialName || "",
-    stage: r.stage || "",
-    category: r.stage || "Structural Steel",
+    materialName: r.material_name || r.materialName || r.name || "",
+    stage: r.stage || r.category || "",
+    category: r.stage || r.category || "",
     bomRequiredQty: Number(p),
     plannedQty: Number(p),
     allocatedQty: Number(i),
     issuedQty: Number(i),
-    procuredQty: Number(p),
-    currentStock: Math.max(0, Number(p) - Number(i)),
-    uom: r.uom || "MT",
+    procuredQty: procuredQtyRaw !== null && procuredQtyRaw !== undefined ? Number(procuredQtyRaw) : Number(p),
+    currentStock: currentStockRaw !== null && currentStockRaw !== undefined ? Number(currentStockRaw) : Math.max(0, Number(p) - Number(i)),
+    uom: r.uom || "",
     supplier: r.supplier || "",
-    deliveryStatus: r.delivery_status || r.deliveryStatus || "Stock Available",
-    status: r.delivery_status || r.status || r.deliveryStatus || "Stock Available",
+    deliveryStatus: r.delivery_status || r.deliveryStatus || r.status || "",
+    status: r.delivery_status || r.status || r.deliveryStatus || "",
     unitCost: Number(r.cost_per_unit ?? r.unitCost ?? r.costPerUnit ?? 0),
     costPerUnit: Number(r.cost_per_unit ?? r.costPerUnit ?? r.unitCost ?? 0),
-    inspectionStatus: r.inspection_status || r.inspectionStatus || "Passed 3rd-Party QC",
-    gradeSpec: r.grade_spec || r.gradeSpec || "IS Standard Grade",
-    targetStructure: r.target_structure || r.targetStructure || "Anaerobic Digester Complex",
-    allocatedStructure: r.target_structure || r.targetStructure || r.allocatedStructure || "",
+    inspectionStatus: r.inspection_status || r.inspectionStatus || "",
+    gradeSpec: r.grade_spec || r.gradeSpec || "",
+    targetStructure: allocatedStructure,
+    allocatedStructure,
     plantLocation: r.plant_location || r.plantLocation || ""
   };
 }
 
-const civilCrud = createInventoryCrud("civil-bom", mapCivilFromDb);
+/** Sends only canonical Civil BOM fields so edited SKU/material values cannot
+ *  be overwritten by stale alias copies (code/sku/specCode, name/materialName…). */
+function normalizeCivilPayload(item) {
+  const specCode = item.specCode || item.code || item.sku || "";
+  return {
+    specCode,
+    materialName: item.materialName || item.name || "",
+    stage: item.stage || item.category || "",
+    plannedQty: Number(item.plannedQty ?? item.bomRequiredQty ?? 0),
+    issuedQty: Number(item.issuedQty ?? item.allocatedQty ?? 0),
+    uom: item.uom || "",
+    supplier: item.supplier || "",
+    deliveryStatus: item.deliveryStatus || item.status || "",
+    costPerUnit: Number(item.costPerUnit ?? item.unitCost ?? 0),
+    inspectionStatus: item.inspectionStatus || "",
+    gradeSpec: item.gradeSpec || "",
+    procuredQty: Number(item.procuredQty ?? item.plannedQty ?? item.bomRequiredQty ?? 0),
+    currentStock: Number(item.currentStock ?? 0),
+    allocatedStructure: item.allocatedStructure || item.targetStructure || "",
+    plantLocation: item.plantLocation || ""
+  };
+}
+
+const civilCrud = createInventoryCrud("civil-bom", mapCivilFromDb, normalizeCivilPayload);
 export const getCivilMaterials = civilCrud.getAll;
 export const saveCivilMaterial = civilCrud.save;
 export const deleteCivilMaterial = civilCrud.remove;
@@ -129,30 +182,52 @@ function mapFastenerFromDb(r) {
     itemCode: r.item_code || r.itemCode || "",
     name: r.description || r.name || "",
     description: r.description || r.name || "",
-    category: r.category || "High-Tensile Bolts",
-    grade: r.grade || "Grade 10.9",
+    category: r.category || "",
+    grade: r.grade || "",
     threadSpec: r.size || r.threadSpec || "",
     size: r.size || r.threadSpec || "",
-    coating: r.coating || "Hot-Dip Galvanized",
-    batchNo: r.batch_no || r.batchNo || "BAT-2026-FST01",
-    heatNo: r.heat_no || r.heatNo || "HT-77210",
+    coating: r.coating || "",
+    batchNo: r.batch_no || r.batchNo || "",
+    heatNo: r.heat_no || r.heatNo || "",
     mtcCertNo: r.standard_cert || r.mtcCertNo || r.standardCert || "",
     standardCert: r.standard_cert || r.standardCert || "",
-    location: r.bin_location || r.location || r.binLocation || "Rack B-04 / Bin 12",
-    binLocation: r.bin_location || r.binLocation || "Rack B-04 / Bin 12",
+    location: r.bin_location || r.location || r.binLocation || "",
+    binLocation: r.bin_location || r.binLocation || r.location || "",
     currentStock: Number(r.in_stock ?? r.currentStock ?? r.inStock ?? 0),
     inStock: Number(r.in_stock ?? r.inStock ?? r.currentStock ?? 0),
     reorderThreshold: Number(r.reorder_level ?? r.reorderThreshold ?? r.reorderLevel ?? 0),
     reorderLevel: Number(r.reorder_level ?? r.reorderLevel ?? r.reorderThreshold ?? 0),
-    uom: r.uom || "Nos",
-    unitCost: Number(r.unit_cost ?? r.unitCost ?? 85),
-    supplier: r.supplier || "Sundram Fasteners Ltd",
-    application: r.application || "Plant Infrastructure Assembly",
+    uom: r.uom || "",
+    unitCost: Number(r.unit_cost ?? r.unitCost ?? 0),
+    supplier: r.supplier || "",
+    application: r.application || "",
     plantLocation: r.plant_location || r.plantLocation || ""
   };
 }
 
-const fastenersCrud = createInventoryCrud("fasteners", mapFastenerFromDb);
+function normalizeFastenerPayload(item) {
+  return {
+    item_code: item.sku || item.itemCode || "",
+    description: item.name || item.description || "",
+    category: item.category || "",
+    grade: item.grade || "",
+    size: item.threadSpec || item.size || "",
+    coating: item.coating || "",
+    batch_no: item.batchNo || "",
+    heat_no: item.heatNo || "",
+    standard_cert: item.mtcCertNo || item.standardCert || "",
+    bin_location: item.location || item.binLocation || "",
+    in_stock: Number(item.currentStock ?? item.inStock ?? 0),
+    reorder_level: Number(item.reorderThreshold ?? item.reorderLevel ?? 0),
+    uom: item.uom || "",
+    unit_cost: Number(item.unitCost ?? 0),
+    supplier: item.supplier || "",
+    application: item.application || "",
+    plant_location: item.plantLocation || ""
+  };
+}
+
+const fastenersCrud = createInventoryCrud("fasteners", mapFastenerFromDb, normalizeFastenerPayload);
 export const getFasteners = fastenersCrud.getAll;
 export const saveFastener = fastenersCrud.save;
 export const deleteFastener = fastenersCrud.remove;
@@ -169,29 +244,50 @@ function mapPipingFromDb(r) {
     componentName: r.component_name || r.componentName || "",
     pidLineRef: r.pnd_ref || r.pidLineRef || r.pndRef || "",
     pndRef: r.pnd_ref || r.pndRef || "",
-    sizeRating: r.pressure_rating || r.line_size || r.sizeRating || "DN80 ANSI 150# RF",
-    pressureRating: r.pressure_rating || r.pressureRating || "ANSI 150# RF",
-    lineSize: r.line_size || r.lineSize || "DN80",
-    material: r.material_moc || r.material || r.materialMoc || "SS 316L",
-    materialMoc: r.material_moc || r.materialMoc || "SS 316L",
+    sizeRating: r.pressure_rating || r.line_size || r.sizeRating || "",
+    pressureRating: r.pressure_rating || r.pressureRating || "",
+    lineSize: r.line_size || r.lineSize || "",
+    material: r.material_moc || r.material || r.materialMoc || "",
+    materialMoc: r.material_moc || r.materialMoc || r.material || "",
     endConnection: r.end_connection || r.endConnection || "",
     operatingTemp: r.operatingTemp || r.temp_rating || r.tempRating || "",
     currentStock: Number(r.stock_qty ?? r.currentStock ?? r.stockQty ?? 0),
     stockQty: Number(r.stock_qty ?? r.stockQty ?? r.currentStock ?? 0),
     reorderThreshold: Number(r.reorder_point ?? r.reorderThreshold ?? r.reorderPoint ?? 0),
     reorderPoint: Number(r.reorder_point ?? r.reorderPoint ?? r.reorderThreshold ?? 0),
-    category: r.valve_type || r.category || r.valveType || "Manual Valves",
-    valveType: r.valve_type || r.valveType || "Manual Valves",
+    category: r.valve_type || r.category || r.valveType || "",
+    valveType: r.valve_type || r.valveType || r.category || "",
     location: r.plant_location || r.location || r.plantLocation || "",
     plantLocation: r.plant_location || r.plantLocation || "",
-    uom: r.uom || "Units",
-    unitCost: Number(r.unit_cost ?? r.unitCost ?? 45000),
-    supplier: r.supplier || "L&T Valves Limited",
+    uom: r.uom || "",
+    unitCost: Number(r.unit_cost ?? r.unitCost ?? 0),
+    supplier: r.supplier || "",
     notes: r.notes || ""
   };
 }
 
-const pipingCrud = createInventoryCrud("piping", mapPipingFromDb);
+function normalizePipingPayload(item) {
+  return {
+    tag_no: item.tagNo || item.sku || item.tag_no || "",
+    component_name: item.name || item.componentName || "",
+    pnd_ref: item.pidLineRef || item.pndRef || "",
+    pressure_rating: item.pressureRating || item.sizeRating || "",
+    line_size: item.lineSize || item.sizeRating || "",
+    material_moc: item.material || item.materialMoc || "",
+    end_connection: item.endConnection || "",
+    temp_rating: item.operatingTemp || item.tempRating || "",
+    stock_qty: Number(item.currentStock ?? item.stockQty ?? 0),
+    reorder_point: Number(item.reorderThreshold ?? item.reorderPoint ?? 0),
+    valve_type: item.category || item.valveType || "",
+    plant_location: item.plantLocation || item.location || "",
+    uom: item.uom || "",
+    unit_cost: Number(item.unitCost ?? 0),
+    supplier: item.supplier || "",
+    notes: item.notes || ""
+  };
+}
+
+const pipingCrud = createInventoryCrud("piping", mapPipingFromDb, normalizePipingPayload);
 export const getPipingSpares = pipingCrud.getAll;
 export const savePipingSpare = pipingCrud.save;
 export const deletePipingSpare = pipingCrud.remove;
@@ -211,7 +307,7 @@ function mapWarrantyFromDb(r) {
     oem: r.oem_vendor || r.oem || r.oemVendor || "",
     oemVendor: r.oem_vendor || r.oemVendor || "",
     plantLocation: r.plant_location || r.plantLocation || "",
-    purchaseDate: r.purchase_date || r.purchaseDate || "2025-01-15",
+    purchaseDate: r.purchase_date || r.purchaseDate || "",
     commissionDate: r.commissioning_date || r.commissionDate || r.commissioningDate || "",
     commissioningDate: r.commissioning_date || r.commissioningDate || "",
     warrantyStartDate: r.warranty_start_date || r.warrantyStartDate || r.commissioning_date || r.commissioningDate || "",
@@ -222,9 +318,9 @@ function mapWarrantyFromDb(r) {
     serviceContact: r.amc_vendor || r.serviceContact || r.amcVendor || "",
     amcVendor: r.amc_vendor || r.amcVendor || "",
     amcActive: Boolean(r.amc_active ?? r.amcActive),
-    claimHistory: r.claim_history || r.claimHistory || "None",
-    status: r.status || "Active",
-    serialNo: r.serial_no || r.serialNo || "SN-2026-001"
+    claimHistory: r.claim_history || r.claimHistory || "",
+    status: r.status || "",
+    serialNo: r.serial_no || r.serialNo || ""
   };
 }
 
@@ -427,14 +523,14 @@ function mapWeighbridgeFromDb(r) {
     netWeightKg: netRaw !== null && netRaw !== undefined ? Number(netRaw) : null,
     netWeight: netRaw !== null && netRaw !== undefined ? Number(netRaw) : null,
     uom: r.uom || "Kg",
-    weighbridgeOperator: r.weighbridge_operator || r.weighbridgeOperator || "M. Ramesh (Gate Scale 1)",
+    weighbridgeOperator: r.weighbridge_operator || r.weighbridgeOperator || "",
     inTime: r.time_in || r.inTime || r.timeIn || "",
     timeIn: r.time_in || r.timeIn || "",
     outTime: r.time_out || r.outTime || r.timeOut || "",
     timeOut: r.time_out || r.timeOut || "",
     status: r.status || "Gross Weighed (Pending Tare)",
-    warehouseZone: r.warehouse_zone || r.warehouseZone || "Zone 1 - Raw Biomass Yard",
-    supplier: r.supplier || "BioNova Registered Vendor",
+    warehouseZone: r.warehouse_zone || r.warehouseZone || "",
+    supplier: r.supplier || "",
     plantLocation: r.plant_location || r.plantLocation || "",
     notes: r.notes || ""
   };
@@ -449,14 +545,34 @@ export const deleteWeighbridgeSlip = weighbridgeCrud.remove;
 // 8. MULTI-TIER VENDORS (inventory_vendors)
 // ─────────────────────────────────────────────────────────────────────────────
 function mapVendorFromDb(r) {
+  const rating = Number(r.rating ?? r.ratingStars ?? 0);
+  const rawTier = String(r.tier ?? "").trim();
+  const tierNumber = rawTier.match(/^(?:tier\s*)?(1|2|3)$/i)?.[1];
+  const tier = tierNumber
+    ? ({
+        1: "Tier 1 - Strategic EPC / OEM",
+        2: "Tier 2 - Equipment / Fabricator",
+        3: "Tier 3 - Feedstock & Consumables"
+      }[tierNumber])
+    : rawTier;
+  const rawSlaStatus = String(r.sla_status ?? r.slaStatus ?? "").trim();
+  const slaStatus = /satisfactory/i.test(rawSlaStatus)
+    ? "Satisfactory"
+    : /review/i.test(rawSlaStatus)
+    ? "Review Required"
+    : /breach/i.test(rawSlaStatus)
+    ? "Breach Penalty"
+    : /compliant/i.test(rawSlaStatus)
+    ? "100% Compliant"
+    : rawSlaStatus;
   return {
     id: r.id,
-    vendorCode: r.vendor_code || r.vendorCode || "",
-    vendor_code: r.vendor_code || r.vendorCode || "",
+    vendorCode: r.vendor_code || r.vendorCode || r.code || "",
+    vendor_code: r.vendor_code || r.vendorCode || r.code || "",
     name: r.vendor_name || r.name || r.vendorName || "",
     vendorName: r.vendor_name || r.vendorName || r.name || "",
-    tier: r.tier || "Tier 1 - Strategic EPC / OEM",
-    category: r.category || "Plant Construction & Civil",
+    tier,
+    category: r.category || "",
     plantLocation: r.plant_location || r.plantLocation || "",
     contactPerson: r.contact_person || r.contactPerson || "",
     phone: r.phone || "",
@@ -464,26 +580,64 @@ function mapVendorFromDb(r) {
     gstin: r.gstin || "",
     panNo: r.pan || r.panNo || "",
     pan: r.pan || r.panNo || "",
-    msmeStatus: r.msme_status || r.msmeStatus || "Small Enterprise",
-    ratingStars: Number(r.rating ?? r.ratingStars ?? 4.8),
-    rating: Number(r.rating ?? r.ratingStars ?? 4.8),
-    paymentTerms: r.payment_terms || r.paymentTerms || "Net 30 Days",
-    creditLimit: Number(r.contract_value ?? r.contractValue ?? r.creditLimit ?? 5.0),
-    contractValue: r.contract_value || r.contractValue || "5000000",
-    slaStatus: r.sla_status || r.slaStatus || "100% Compliant",
-    onTimeDeliveryRate: 96.0,
-    qualityAcceptanceRate: 98.8,
-    performanceGrade: "Grade A+ (Preferred Partner)",
-    address: "Industrial Growth Corridor, Telangana",
-    activeContractRef: `VND-BN-SLA-2026-0${r.id}`,
-    contractStartDate: "2026-01-01",
-    contractEndDate: "2027-12-31",
-    slaResponseHours: 24,
-    notes: "Approved supplier for BioNova industrial supply chain and plant fabrication."
+    udyamRegNo: r.udyam_reg_no || r.udyamRegNo || "",
+    msmeStatus: r.msme_status || r.msmeStatus || "",
+    ratingStars: rating,
+    rating,
+    paymentTerms: r.payment_terms || r.paymentTerms || "",
+    creditLimit: Number(r.credit_limit ?? r.creditLimit ?? r.contract_value ?? r.contractValue ?? 0),
+    contractValue: r.contract_value || r.contractValue || "",
+    slaStatus,
+    onTimeDeliveryRate: Number(r.on_time_delivery_rate ?? r.onTimeDeliveryRate ?? 0),
+    qualityAcceptanceRate: Number(r.quality_acceptance_rate ?? r.qualityAcceptanceRate ?? 0),
+    performanceGrade: r.performance_grade || r.performanceGrade || "",
+    address: r.address || "",
+    activeContractRef: r.active_contract_ref || r.activeContractRef || "",
+    contractStartDate: r.contract_start_date || r.contractStartDate || "",
+    contractEndDate: r.contract_end_date || r.contractEndDate || "",
+    slaResponseHours: r.sla_response_hours ?? r.slaResponseHours ?? "",
+    notes: r.notes || ""
   };
 }
 
-const vendorsCrud = createInventoryCrud("vendors", mapVendorFromDb);
+/** Sends only canonical vendor fields. In particular the edited `name`
+ *  (Company Legal Name) and `panNo` (PAN) are sent without their stale
+ *  alias copies (`vendorName`, `pan`, `vendor_code`, `code`) that used to
+ *  overwrite the new values on the backend during JSON deserialization. */
+function normalizeVendorPayload(item) {
+  return {
+    vendorCode: item.vendorCode || item.vendor_code || item.code || "",
+    name: item.name || item.vendorName || "",
+    tier: item.tier || "",
+    category: item.category || "",
+    plantLocation: item.plantLocation || item.plant_location || "",
+    contactPerson: item.contactPerson || item.contact_person || "",
+    phone: item.phone || "",
+    email: item.email || "",
+    gstin: item.gstin || "",
+    panNo: item.panNo || item.pan || "",
+    udyamRegNo: item.udyamRegNo || item.udyam_reg_no || "",
+    msmeStatus: item.msmeStatus || item.msme_status || "",
+    rating: Number(item.rating ?? item.ratingStars ?? 0),
+    paymentTerms: item.paymentTerms || item.payment_terms || "",
+    creditLimit: Number(item.creditLimit ?? item.contractValue ?? 0),
+    contractValue: item.contractValue || "",
+    slaStatus: item.slaStatus || item.sla_status || "",
+    slaResponseHours: item.slaResponseHours === "" || item.slaResponseHours === null || item.slaResponseHours === undefined
+      ? null
+      : Number(item.slaResponseHours),
+    onTimeDeliveryRate: Number(item.onTimeDeliveryRate ?? 0),
+    qualityAcceptanceRate: Number(item.qualityAcceptanceRate ?? 0),
+    performanceGrade: item.performanceGrade || item.performance_grade || "",
+    address: item.address || "",
+    activeContractRef: item.activeContractRef || item.active_contract_ref || "",
+    contractStartDate: item.contractStartDate || item.contract_start_date || "",
+    contractEndDate: item.contractEndDate || item.contract_end_date || "",
+    notes: item.notes || ""
+  };
+}
+
+const vendorsCrud = createInventoryCrud("vendors", mapVendorFromDb, normalizeVendorPayload);
 export const getInventoryVendors = vendorsCrud.getAll;
 export const saveInventoryVendor = vendorsCrud.save;
 export const deleteInventoryVendor = vendorsCrud.remove;

@@ -29,6 +29,21 @@ import TableActionMenu from "../../TableActionMenu.jsx";
 
 const INITIAL_ANALYTICS = [];
 
+const calculatePlannedProgress = (project) => {
+  const persisted = project.plannedProgress ?? project.plannedPct ?? project.plannedCompletionPct;
+  if (persisted !== undefined && persisted !== null && persisted !== "" && Number.isFinite(Number(persisted))) {
+    return Number(persisted);
+  }
+  const startValue = project.startDate || project.start_date || project.startDt || project.start_dt;
+  const endValue = project.targetCommissioning || project.target_commissioning || project.plannedFinish;
+  if (!startValue || !endValue) return 0;
+  const start = new Date(startValue);
+  const end = new Date(endValue);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) return 0;
+  const now = new Date();
+  return Math.max(0, Math.min(100, Math.round(((now - start) / (end - start)) * 100)));
+};
+
 const CapexAnalyticsDashboard = () => {
   const [viewRecord, setViewRecord] = useState(null);
   const [data, setData] = useState([]);
@@ -42,8 +57,8 @@ const CapexAnalyticsDashboard = () => {
           engineeringPackage: p.upcomingMilestone || p.stage || "Civil Works",
           approvedCapex: Number(p.capexApproved || 0),
           actualSpent: Number(p.capexSpent || 0),
-          plannedProgress: Number(p.completionPct || 0),
-          actualProgress: Number(p.completionPct || 0),
+          plannedProgress: calculatePlannedProgress(p),
+          actualProgress: Number(p.actualProgress ?? p.completionPct ?? 0),
           monthlyBurn: 0,
           digesterCapacity: p.capacity || "",
           gasCompressionSkid: "",
@@ -77,10 +92,10 @@ const CapexAnalyticsDashboard = () => {
 
   const filteredData = data.filter((item) => {
     const matchesSearch =
-      item.project.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.engineeringPackage.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.leadEngineer.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.id.toLowerCase().includes(searchQuery.toLowerCase());
+      String(item.project || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(item.engineeringPackage || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(item.leadEngineer || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(item.id ?? "").toLowerCase().includes(searchQuery.toLowerCase());
     const matchesStatus = statusFilter === "All" || item.health === statusFilter;
     return matchesSearch && matchesStatus;
   });
@@ -140,6 +155,8 @@ const CapexAnalyticsDashboard = () => {
       capexApproved: cleanItem.approvedCapex,
       capexSpent: cleanItem.actualSpent,
       completionPct: cleanItem.actualProgress,
+      plannedProgress: cleanItem.plannedProgress,
+      actualProgress: cleanItem.actualProgress,
       capacity: cleanItem.digesterCapacity,
       targetCommissioning: cleanItem.plannedFinish,
       status: cleanItem.health,

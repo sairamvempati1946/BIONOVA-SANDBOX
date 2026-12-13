@@ -1178,6 +1178,11 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
 
   const toggleTaskDependency = () => {
     const current = selectedTask.task_dep_flg;
+    const isFirstTask = editingTaskIndex === 0 || (editingTaskIndex === null && tasks.length === 0);
+    if (!current && isFirstTask) {
+      triggerAlert("warning", "Dependency Not Available", "The first task has no preceding task to depend on. Add or select a later task to configure a dependency.");
+      return;
+    }
     const updated = { ...selectedTask, task_dep_flg: !current };
     if (!current) updated.task_dep_typ = "";
     else { updated.task_dep_typ = ""; updated.dep_task_id = ""; }
@@ -2567,7 +2572,7 @@ const MilestoneCreation = ({ onLogout, userRole }) => {
           <div className="mc-auto-date-item"><span className="mc-auto-date-label">Auto-calculated End:</span><span className="mc-auto-date-value">{formatDisplayDate(selectedTask.tent_end_dt) || "dd/mm/yyyy"}</span></div>
         </div>
         {/* Task Dependency */}
-        {editingTaskIndex > 0 && (
+        {selectedTask && (
         <div className="mc-task-dependency-section">
           <div className="mc-dependency-toggle">
             <label className="mc-field toggle-line"><span>Task Dependency Available</span>

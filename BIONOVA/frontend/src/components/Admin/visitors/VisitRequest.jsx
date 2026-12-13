@@ -1,10 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   FileText,
   Plus,
   Clock,
   CheckCircle2,
-  XCircle,
   AlertCircle,
   Building,
   UserCheck,
@@ -22,12 +21,152 @@ import {
   saveStoredData
 } from "./visitorData";
 import TableActionMenu from "../../TableActionMenu.jsx";
-import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+
+const getEmptyRequestForm = (plantLocation = "") => ({
+  requesterName: "",
+  organization: "",
+  email: "",
+  phone: "",
+  visitorCategory: "",
+  hostName: "",
+  plantLocation,
+  requestedDate: "",
+  requestedTime: "",
+  purpose: "",
+  visitorCount: ""
+});
+
+const formatRequestedDateInput = (value, previousValue = "") => {
+  const digits = value.replace(/\D/g, "").slice(0, 8);
+  if (digits.length === 0) return "";
+  const day = digits.slice(0, 2);
+  const month = digits.slice(2, 4);
+  const year = digits.slice(4, 8);
+  if ((day.length === 1 && Number(day) > 3) || (day.length === 2 && (Number(day) < 1 || Number(day) > 31))) return null;
+  if (month.length === 1 && Number(month) > 1) return null;
+  if (month.length === 2 && (Number(month) < 1 || Number(month) > 12)) return null;
+  if (day.length === 2 && month.length === 2) {
+    const maxDay = new Date(year.length === 4 ? Number(year) : 2000, Number(month), 0).getDate();
+    if (Number(day) > maxDay) return null;
+  }
+  const formatted = digits.length <= 2
+    ? day
+    : digits.length <= 4
+      ? `${day}-${month || digits.slice(2)}`
+      : `${day}-${month}-${year}`;
+  if (digits.length === 8 && !parseRequestedDate(formatted)) return null;
+  return formatted || previousValue;
+};
+
+const formatRequestedTimeInput = (value) => {
+  const candidate = value.toUpperCase();
+  if (!/^[0-9: ]*[APM]*$/.test(candidate) || (candidate.match(/:/g) || []).length > 1) return null;
+  if (!candidate.includes(":")) {
+    if (candidate.length > 2 || (candidate.length === 2 && (Number(candidate) < 1 || Number(candidate) > 12))) return null;
+    return candidate;
+  }
+  const [hour, rest] = candidate.split(":");
+  if (!hour || hour.length > 2 || Number(hour) < 1 || Number(hour) > 12) return null;
+  const minute = rest.match(/^\d{0,2}/)?.[0] || "";
+  const suffix = rest.slice(minute.length);
+  if (minute.length === 2 && Number(minute) > 59) return null;
+  if (!/^(?: ?| ?A| ?AM| ?P| ?PM)$/.test(suffix) || (suffix.trim() && minute.length !== 2)) return null;
+  return candidate;
+};
+
+const parseRequestedDate = (value) => {
+  const match = value.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (!match) return null;
+  const [, day, month, year] = match;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  if (date.getFullYear() !== Number(year) || date.getMonth() !== Number(month) - 1 || date.getDate() !== Number(day)) return null;
+  return `${year}-${month}-${day}`;
+};
+
+const displayRequestedDate = (value) => {
+  if (!value) return "";
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : value;
+};
+
+const getLocalISODate = () => {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, "0");
+  const day = String(today.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const parseRequestedTimeMinutes = (value) => {
+  const match = value.trim().match(/^(0?[1-9]|1[0-2]):([0-5]\d)\s?(AM|PM)$/i);
+  if (!match) return null;
+  let hours = Number(match[1]) % 12;
+  if (match[3].toUpperCase() === "PM") hours += 12;
+  return hours * 60 + Number(match[2]);
+};
+
+const isValidEmail = (value) => {
+  const email = value.trim();
+  const [local = ""] = email.split("@");
+  return /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)+$/.test(email) &&
+    !local.startsWith(".") && !local.endsWith(".") && !local.includes("..");
+};
+
+const isEmailInputPrefix = (value) => {
+  if (!/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~@-]*$/.test(value)) return false;
+  const parts = value.split("@");
+  if (parts.length > 2) return false;
+  const local = parts[0];
+  if (!local || local.startsWith(".") || local.includes("..")) return false;
+  if (parts.length === 1) return true;
+  const domain = parts[1];
+  if (!/^[A-Za-z0-9.-]*$/.test(domain) || domain.startsWith(".") || domain.startsWith("-") || domain.includes("..")) return false;
+  const labels = domain.split(".");
+  return labels.every((label, index) => {
+    const isTrailingEmptyLabel = index === labels.length - 1 && label === "";
+    return isTrailingEmptyLabel || (label.length <= 63 && !label.startsWith("-"));
+  });
+};
+
+const getVisitRequestErrors = (form) => {
+  const errors = {};
+  const name = form.requesterName.trim();
+  const organization = form.organization.trim();
+  if (!name) errors.requesterName = "Requester name is required.";
+  else if (!/^[\p{L}\p{M} .'-]+$/u.test(name) || (name.match(/[\p{L}]/gu) || []).length < 2) errors.requesterName = "Enter a valid name using letters.";
+  if (!organization) errors.organization = "Organization / Company is required.";
+  else if (organization.length < 2 || !/^[\p{L}][\p{L}\p{M}0-9 .,'&()/-]*$/u.test(organization)) errors.organization = "Enter a valid organization name starting with a letter.";
+  if (form.email && !isValidEmail(form.email)) errors.email = "Enter a valid email address (for example, name@example.com).";
+  if (form.phone && !/^[6-9]\d{9}$/.test(form.phone)) errors.phone = "Enter 10 digits starting with 6, 7, 8, or 9.";
+  const requestedDateISO = parseRequestedDate(form.requestedDate);
+  if (!form.requestedDate) errors.requestedDate = "Requested date is required.";
+  else if (!requestedDateISO) errors.requestedDate = "Enter a valid date in DD-MM-YYYY format.";
+  else if (requestedDateISO < getLocalISODate()) errors.requestedDate = "Past dates are not allowed. Select today or a future date.";
+  if (form.requestedTime && !/^(0?[1-9]|1[0-2]):[0-5]\d\s?(AM|PM)$/i.test(form.requestedTime.trim())) errors.requestedTime = "Enter time as hh:mm AM/PM (for example, 11:30 AM).";
+  if (!form.requestedTime.trim()) errors.requestedTime = "Requested time is required.";
+  else if (requestedDateISO === getLocalISODate() && form.requestedTime) {
+    const selectedMinutes = parseRequestedTimeMinutes(form.requestedTime);
+    const now = new Date();
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+    if (selectedMinutes !== null && selectedMinutes <= currentMinutes) errors.requestedTime = "For today, choose a time later than the current time.";
+  }
+  if (!form.visitorCategory) errors.visitorCategory = "Select a visitor category.";
+  if (!form.hostName.trim()) errors.hostName = "Host name is required.";
+  if (!form.plantLocation) errors.plantLocation = "Select a plant facility.";
+  if (!form.purpose.trim()) errors.purpose = "Purpose of visit is required.";
+  if (form.visitorCount !== "" && (!Number.isInteger(Number(form.visitorCount)) || Number(form.visitorCount) < 1)) errors.visitorCount = "Group size must be a whole number greater than zero.";
+  if (form.purpose.trim() && (form.purpose.trim().length < 3 || !/[\p{L}]/u.test(form.purpose))) errors.purpose = "Enter a purpose with at least 3 characters and letters.";
+  return errors;
+};
+
+const validationStyle = { display: "block", marginTop: "4px", color: "#dc2626", fontSize: "12px" };
 
 const VisitRequest = ({ onNavigate }) => {
   const [viewRecord, setViewRecord] = useState(null);
   const plantScope = getUserPlantScope();
   const defaultPlant = plantScope.isPlantRestricted ? plantScope.userPltNm : "";
+  const [plants, setPlants] = useState([]);
   const [requests, setRequests] = useState(() =>
     getStoredData(STORAGE_KEYS.REQUESTS, INITIAL_REQUESTS)
   );
@@ -44,34 +183,32 @@ const VisitRequest = ({ onNavigate }) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterStatus, setFilterStatus] = useState("All");
 
-  const [formData, setFormData] = useState({
-    requesterName: "",
-    organization: "",
-    email: "",
-    phone: "",
-    visitorCategory: "",
-    hostName: "",
-    plantLocation: defaultPlant,
-    requestedDate: new Date().toISOString().slice(0, 10),
-    requestedTime: "",
-    purpose: "",
-    visitorCount: ""
-  });
+  const [formData, setFormData] = useState(() => getEmptyRequestForm(defaultPlant));
+  const [showValidation, setShowValidation] = useState(false);
+  const formErrors = getVisitRequestErrors(formData);
+  const requestedDatePickerRef = useRef(null);
 
-  const handleStatusChange = (id, newStatus) => {
-    const updated = requests.map((r) => (r.id === id ? { ...r, status: newStatus } : r));
-    setRequests(updated);
-    saveStoredData(STORAGE_KEYS.REQUESTS, updated);
-  };
+  useEffect(() => {
+    const loadPlants = () => fetchActivePlants().then((data) => setPlants(Array.isArray(data) ? data : [])).catch(() => setPlants([]));
+    loadPlants();
+    window.addEventListener("plantsUpdated", loadPlants);
+    return () => window.removeEventListener("plantsUpdated", loadPlants);
+  }, []);
 
   const handleCreateRequest = (e) => {
     e.preventDefault();
-    if (!formData.requesterName.trim() || !formData.organization.trim()) return;
+    setShowValidation(true);
+    const errors = formErrors;
+    if (Object.keys(errors).length) return;
+    const requestedDate = parseRequestedDate(formData.requestedDate);
+    const visitorCount = formData.visitorCount === "" ? "" : Number(formData.visitorCount);
 
     const newReq = {
       id: `VR-2026-${String(requests.length + 104).padStart(4, "0")}`,
       ...formData,
-      status: "Under Review",
+      requestedDate,
+      visitorCount,
+      status: "Pending Approval",
       submittedAt: new Date().toLocaleString()
     };
 
@@ -79,19 +216,9 @@ const VisitRequest = ({ onNavigate }) => {
     setRequests(updated);
     saveStoredData(STORAGE_KEYS.REQUESTS, updated);
     setIsNewModalOpen(false);
-    setFormData({
-      requesterName: "",
-      organization: "",
-      email: "",
-      phone: "",
-      visitorCategory: "",
-      hostName: "",
-      plantLocation: defaultPlant,
-      requestedDate: new Date().toISOString().slice(0, 10),
-      requestedTime: "11:00 AM",
-      purpose: "",
-      visitorCount: 1
-    });
+    setFormData(getEmptyRequestForm(defaultPlant));
+    setShowValidation(false);
+    onNavigate("approvals");
   };
 
   const scopedRequests = plantScope.isPlantRestricted
@@ -100,9 +227,9 @@ const VisitRequest = ({ onNavigate }) => {
 
   const filteredRequests = scopedRequests.filter((r) => {
     const matchSearch =
-      r.requesterName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      r.organization.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      r.id.toLowerCase().includes(searchTerm.toLowerCase());
+      String(r.requesterName || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(r.organization || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(r.id ?? "").toLowerCase().includes(searchTerm.toLowerCase());
     const matchStatus = filterStatus === "All" || r.status === filterStatus;
     return matchSearch && matchStatus;
   });
@@ -114,7 +241,7 @@ const VisitRequest = ({ onNavigate }) => {
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
           Manage advance plant entry requests submitted by vendors, auditors, and external contractors.
         </p>
-        <button onClick={() => setIsNewModalOpen(true)} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
+        <button onClick={() => { setFormData(getEmptyRequestForm(defaultPlant)); setShowValidation(false); setIsNewModalOpen(true); }} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
           <Plus size={16} /> Submit New Visit Request
         </button>
       </div>
@@ -149,7 +276,7 @@ const VisitRequest = ({ onNavigate }) => {
             </div>
             <button
               type="button"
-              onClick={() => setIsNewModalOpen(false)}
+              onClick={() => { setFormData(getEmptyRequestForm(defaultPlant)); setShowValidation(false); setIsNewModalOpen(false); }}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -170,7 +297,7 @@ const VisitRequest = ({ onNavigate }) => {
           </div>
 
           {/* Form Body */}
-          <form onSubmit={handleCreateRequest} style={{ padding: "28px" }}>
+          <form noValidate onSubmit={handleCreateRequest} style={{ padding: "28px" }}>
             <div style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
@@ -185,10 +312,16 @@ const VisitRequest = ({ onNavigate }) => {
                   type="text"
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.requesterName}
-                  onChange={(e) => setFormData({ ...formData, requesterName: e.target.value })}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === "" || (/^[\p{L}][\p{L}\p{M} .'-]*$/u.test(value))) {
+                      setFormData({ ...formData, requesterName: value });
+                    }
+                  }}
                   placeholder="e.g. S. Radhakrishnan"
                   required
                 />
+                {showValidation && formErrors.requesterName && <small style={validationStyle}>{formErrors.requesterName}</small>}
               </div>
 
               <div>
@@ -199,10 +332,16 @@ const VisitRequest = ({ onNavigate }) => {
                   type="text"
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.organization}
-                  onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === "" || /^[\p{L}][\p{L}\p{M}0-9 .,'&()/-]*$/u.test(value)) {
+                      setFormData({ ...formData, organization: value });
+                    }
+                  }}
                   placeholder="e.g. Thermax Instrumentation"
                   required
                 />
+                {showValidation && formErrors.organization && <small style={validationStyle}>{formErrors.organization}</small>}
               </div>
 
               <div>
@@ -213,9 +352,14 @@ const VisitRequest = ({ onNavigate }) => {
                   type="email"
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  onChange={(e) => {
+                    if (isEmailInputPrefix(e.target.value)) {
+                      setFormData({ ...formData, email: e.target.value });
+                    }
+                  }}
                   placeholder="e.g. s.radha@thermax.com"
                 />
+                {showValidation && formErrors.email && <small style={validationStyle}>{formErrors.email}</small>}
               </div>
 
               <div>
@@ -226,22 +370,78 @@ const VisitRequest = ({ onNavigate }) => {
                   type="tel"
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                  placeholder="e.g. +91 98490 00000"
+                  maxLength={10}
+                  inputMode="numeric"
+                  onChange={(e) => {
+                    const raw = e.target.value.trim();
+                    const digits = raw.replace(/\D/g, "");
+                    if (/^\+?91/.test(raw) || digits.length > 10 || (digits && !/^[6-9]/.test(digits))) return;
+                    setFormData({ ...formData, phone: digits });
+                  }}
+                  placeholder="Enter 10-digit mobile number"
                 />
+                {showValidation && formErrors.phone && (
+                  <small style={validationStyle}>Enter 10 digits starting with 6, 7, 8, or 9.</small>
+                )}
               </div>
 
               <div>
                 <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
                   Requested Date *
                 </label>
-                <input
-                  type="date"
-                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
-                  value={formData.requestedDate}
-                  onChange={(e) => setFormData({ ...formData, requestedDate: e.target.value })}
-                  required
-                />
+                <div style={{ position: "relative" }}>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={10}
+                    autoComplete="off"
+                    style={{ width: "100%", padding: "9px 42px 9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    value={formData.requestedDate}
+                    onChange={(e) => {
+                      const formatted = formatRequestedDateInput(e.target.value, formData.requestedDate);
+                      const formattedISO = formatted && parseRequestedDate(formatted);
+                      if (formatted !== null && (!formattedISO || formattedISO >= getLocalISODate())) {
+                        setFormData({ ...formData, requestedDate: formatted });
+                      }
+                    }}
+                    placeholder="DD-MM-YYYY"
+                    required
+                  />
+                  <button
+                    type="button"
+                    aria-label="Choose requested date"
+                    title="Choose requested date"
+                    onClick={() => {
+                      const picker = requestedDatePickerRef.current;
+                      if (!picker) return;
+                      try {
+                        if (typeof picker.showPicker === "function") picker.showPicker();
+                        else { picker.focus(); picker.click(); }
+                      } catch {
+                        picker.focus();
+                        picker.click();
+                      }
+                    }}
+                    style={{ position: "absolute", right: "8px", top: "50%", transform: "translateY(-50%)", display: "flex", alignItems: "center", justifyContent: "center", border: 0, padding: 4, background: "transparent", color: "#64748b", cursor: "pointer" }}
+                  >
+                    <Calendar size={17} />
+                  </button>
+                  <input
+                    ref={requestedDatePickerRef}
+                    type="date"
+                    min={getLocalISODate()}
+                    tabIndex={-1}
+                    aria-hidden="true"
+                    value={parseRequestedDate(formData.requestedDate) || ""}
+                    onChange={(e) => {
+                      if (e.target.value && e.target.value >= getLocalISODate()) {
+                        setFormData({ ...formData, requestedDate: displayRequestedDate(e.target.value) });
+                      }
+                    }}
+                    style={{ position: "absolute", width: 1, height: 1, opacity: 0, right: 8, top: "50%", pointerEvents: "none" }}
+                  />
+                </div>
+                {showValidation && formErrors.requestedDate && <small style={validationStyle}>{formErrors.requestedDate}</small>}
               </div>
 
               <div>
@@ -252,9 +452,20 @@ const VisitRequest = ({ onNavigate }) => {
                   type="text"
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.requestedTime}
-                  onChange={(e) => setFormData({ ...formData, requestedTime: e.target.value })}
+                  required
+                  onChange={(e) => {
+                    const formatted = formatRequestedTimeInput(e.target.value);
+                    if (formatted === null) return;
+                    const requestedDateISO = parseRequestedDate(formData.requestedDate);
+                    const selectedMinutes = parseRequestedTimeMinutes(formatted);
+                    const now = new Date();
+                    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+                    if (requestedDateISO === getLocalISODate() && selectedMinutes !== null && selectedMinutes <= currentMinutes) return;
+                    setFormData({ ...formData, requestedTime: formatted });
+                  }}
                   placeholder="e.g. 11:30 AM"
                 />
+                {showValidation && formErrors.requestedTime && <small style={validationStyle}>{formErrors.requestedTime}</small>}
               </div>
 
               <div>
@@ -274,6 +485,46 @@ const VisitRequest = ({ onNavigate }) => {
                   <option value="Executive Client">Executive Client</option>
                   <option value="General Visitor">General Visitor</option>
                 </select>
+                {showValidation && formErrors.visitorCategory && <small style={validationStyle}>{formErrors.visitorCategory}</small>}
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                  Host Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formData.hostName}
+                  onChange={(e) => setFormData({ ...formData, hostName: e.target.value })}
+                  placeholder="Enter host employee name"
+                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                />
+                {showValidation && formErrors.hostName && <small style={validationStyle}>{formErrors.hostName}</small>}
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                  Plant Facility *
+                </label>
+                <select
+                  required
+                  disabled={plantScope.isPlantRestricted}
+                  value={formData.plantLocation}
+                  onChange={(e) => setFormData({ ...formData, plantLocation: e.target.value })}
+                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: plantScope.isPlantRestricted ? "#f8fafc" : "#ffffff", boxSizing: "border-box" }}
+                >
+                  <option value="">-- Select Plant Facility --</option>
+                  {plants.map((plant) => {
+                    const name = plant.pltNm || plant.plantNm || plant.name;
+                    const id = plant.pltId || plant.plantId || plant.id || name;
+                    return <option key={id} value={name}>{name}</option>;
+                  })}
+                  {plantScope.isPlantRestricted && formData.plantLocation && !plants.some((plant) => (plant.pltNm || plant.plantNm || plant.name) === formData.plantLocation) && (
+                    <option value={formData.plantLocation}>{formData.plantLocation}</option>
+                  )}
+                </select>
+                {showValidation && formErrors.plantLocation && <small style={validationStyle}>{formErrors.plantLocation}</small>}
               </div>
 
               <div>
@@ -283,23 +534,27 @@ const VisitRequest = ({ onNavigate }) => {
                 <input
                   type="number"
                   min="1"
+                  step="1"
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.visitorCount}
-                  onChange={(e) => setFormData({ ...formData, visitorCount: Number(e.target.value) })}
+                  onChange={(e) => setFormData({ ...formData, visitorCount: e.target.value === "" ? "" : Number(e.target.value) })}
                 />
+                {showValidation && formErrors.visitorCount && <small style={validationStyle}>{formErrors.visitorCount}</small>}
               </div>
 
               <div style={{ gridColumn: "1 / -1" }}>
                 <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                  Purpose of Visit
+                  Purpose of Visit *
                 </label>
                 <input
                   type="text"
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.purpose}
+                  required
                   onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
                   placeholder="e.g. Biogas digester mixing nozzle technical inspection"
                 />
+                {showValidation && formErrors.purpose && <small style={validationStyle}>{formErrors.purpose}</small>}
               </div>
             </div>
 
@@ -314,7 +569,7 @@ const VisitRequest = ({ onNavigate }) => {
             }}>
               <button
                 type="button"
-                onClick={() => setIsNewModalOpen(false)}
+                onClick={() => { setFormData(getEmptyRequestForm(defaultPlant)); setShowValidation(false); setIsNewModalOpen(false); }}
                 style={{
                   padding: "10px 20px",
                   borderRadius: "8px",
@@ -455,7 +710,7 @@ const VisitRequest = ({ onNavigate }) => {
                           <div className="text-xs text-blue-600">{req.visitorCategory}</div>
                         </td>
                         <td>
-                          <div className="text-xs font-semibold text-slate-900">{req.requestedDate}</div>
+                          <div className="text-xs font-semibold text-slate-900">{displayRequestedDate(req.requestedDate)}</div>
                           <div className="text-xs text-slate-500">{req.requestedTime}</div>
                         </td>
                         <td>
@@ -488,20 +743,6 @@ const VisitRequest = ({ onNavigate }) => {
                                   color: "#0ea5e9",
                                   onClick: () => setViewRecord(req)
                                 },
-                              {
-                                label: "Approve Request",
-                                icon: CheckCircle2,
-                                color: "#059669",
-                                hidden: req.status === "Approved",
-                                onClick: () => handleStatusChange(req.id, "Approved")
-                              },
-                              {
-                                label: "Reject Request",
-                                icon: XCircle,
-                                danger: true,
-                                hidden: req.status === "Rejected",
-                                onClick: () => handleStatusChange(req.id, "Rejected")
-                              }
                             ]}
                           />
                         </td>

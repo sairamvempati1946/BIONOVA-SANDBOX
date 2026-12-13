@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { getBudgetItems, saveBudgetItem, deleteBudgetItem } from "./executiveApi";
 import TableActionMenu from "../../TableActionMenu.jsx";
+import { fetchActivePlants } from "../../../utils/plantContext";
 
 const INITIAL_COST_CENTERS = [];
 
@@ -30,11 +31,24 @@ const BudgetVarianceTracker = () => {
   const [viewRecord, setViewRecord] = useState(null);
   const [costCenters, setCostCenters] = useState(INITIAL_COST_CENTERS);
 
+  const [plants, setPlants] = useState([]);
+
   useEffect(() => {
     getBudgetItems().then(data => {
       if (Array.isArray(data) && data.length > 0) setCostCenters(data);
     }).catch(err => console.warn("Failed to load budget items:", err));
+    // Plant/facility dropdowns are driven by Plant Master data so newly
+    // created plants appear without a code change.
+    const loadPlants = () => fetchActivePlants().then(list => { if (Array.isArray(list)) setPlants(list); }).catch(() => {});
+    loadPlants();
+    window.addEventListener("plantsUpdated", loadPlants);
+    return () => window.removeEventListener("plantsUpdated", loadPlants);
   }, []);
+
+  const plantNames = [...new Set([
+    ...plants.map(p => p.pltNm || p.plantNm || p.name).filter(Boolean),
+    ...costCenters.map(c => c.plant).filter(Boolean)
+  ])];
   const [searchQuery, setSearchQuery] = useState("");
   const [natureFilter, setNatureFilter] = useState("All");
   const [plantFilter, setPlantFilter] = useState("All");
@@ -50,7 +64,7 @@ const BudgetVarianceTracker = () => {
     baselineBudget: "",
     actualIncurred: "",
     committedPO: "",
-    leadDept: "Civil Engineering",
+    leadDept: "",
     notes: ""
   });
 
@@ -76,11 +90,11 @@ const BudgetVarianceTracker = () => {
 
   const filteredItems = costCenters.filter((item) => {
     const matchesSearch =
-      item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.leadDept.toLowerCase().includes(searchQuery.toLowerCase());
+      String(item.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(item.id ?? "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(item.leadDept || "").toLowerCase().includes(searchQuery.toLowerCase());
     const matchesNature = natureFilter === "All" || item.nature === natureFilter;
-    const matchesPlant = plantFilter === "All" || item.plant.includes(plantFilter);
+    const matchesPlant = plantFilter === "All" || String(item.plant || "").includes(plantFilter);
 
     const { isOverrun, isUnder } = getVarianceDetails(item.baselineBudget, item.actualIncurred);
     let matchesVariance = true;
@@ -112,10 +126,10 @@ const BudgetVarianceTracker = () => {
         name: "",
         nature: "",
         plant: "",
-        baselineBudget: "5.0",
-        actualIncurred: "3.2",
-        committedPO: "0.5",
-        leadDept: "Plant Engineering",
+        baselineBudget: "",
+        actualIncurred: "",
+        committedPO: "",
+        leadDept: "",
         notes: ""
       });
     }
@@ -126,6 +140,15 @@ const BudgetVarianceTracker = () => {
     e.preventDefault();
     if (!formData.name) {
       alert("Please provide Cost Center Name.");
+      return;
+    }
+    const duplicate = costCenters.some(center =>
+      String(center.name || "").trim().toLowerCase() === String(formData.name || "").trim().toLowerCase() &&
+      String(center.plant || "").trim().toLowerCase() === String(formData.plant || "").trim().toLowerCase() &&
+      String(center.id) !== String(editingItem?.id ?? "")
+    );
+    if (duplicate) {
+      alert("Already Exists: this cost center is already registered for the selected plant.");
       return;
     }
     const cleanItem = {
@@ -300,9 +323,12 @@ const BudgetVarianceTracker = () => {
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
                     <option value="">-- Select Plant Facility --</option>
-                    <option value="Plant 1 - Hyderabad East CBG">Plant 1 - Hyderabad East CBG</option>
-                    <option value="Plant 2 - Medak Agri Hub">Plant 2 - Medak Agri Hub</option>
-                    <option value="Plant 3 - Nalgonda Facility">Plant 3 - Nalgonda Facility</option>
+                    {plantNames.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                    {formData.plant && !plantNames.includes(formData.plant) && (
+                      <option key={formData.plant} value={formData.plant}>{formData.plant}</option>
+                    )}
                     <option value="All Operations">All Operations / Corporate</option>
                   </select>
                 </div>
@@ -612,9 +638,9 @@ const BudgetVarianceTracker = () => {
             style={{ minWidth: "150px" }}
           >
             <option value="All">All Plants & Facilities</option>
-            <option value="Hyderabad">Hyderabad East</option>
-            <option value="Medak">Medak Hub</option>
-            <option value="Nalgonda">Nalgonda Facility</option>
+            {plantNames.map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
           </select>
 
           <select
@@ -733,7 +759,7 @@ const BudgetVarianceTracker = () => {
                                   label: "View",
                                   icon: Eye,
                                   color: "#0ea5e9",
-                                  onClick: () => setViewRecord(item)
+                                  onClick: () => setViewRecord(c)
                                 },
                             { label: "Edit Record", icon: Edit2, color: "#059669", onClick: () => handleOpenModal(c) },
                             { label: "Delete Record", icon: Trash2, danger: true, onClick: () => handleDelete(c.id) }

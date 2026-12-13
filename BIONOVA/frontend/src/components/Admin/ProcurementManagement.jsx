@@ -85,11 +85,28 @@ export const parseDDMMYYYYToISO = (val) => {
   return str;
 };
 
+const getPrLineEstimate = (item) => {
+  const directCost = item.estCost ?? item.estimatedCost ?? item.estimated_cost ?? item.lineTotal ?? item.totalCost;
+  if (directCost !== "" && directCost !== null && directCost !== undefined) {
+    return Number(directCost) || 0;
+  }
+  const quantity = Number(item.qty ?? item.quantity ?? 0) || 0;
+  const unitCost = Number(item.unitCost ?? item.unitPrice ?? item.estimatedUnitCost ?? 0) || 0;
+  return quantity * unitCost;
+};
+
+const getPrEstimatedBudget = (pr) => {
+  const storedTotal = Number(pr.totalEstCost ?? pr.total_est_cost ?? pr.estimatedCost ?? pr.estimated_cost);
+  if (Number.isFinite(storedTotal) && storedTotal > 0) return storedTotal;
+  return Array.isArray(pr.items) ? pr.items.reduce((sum, item) => sum + getPrLineEstimate(item), 0) : 0;
+};
+
 // CustomDateInput: Guaranteed DD-MM-YYYY display on every device/OS/browser
-const CustomDateInput = ({ value, onChange, required, placeholder = "DD-MM-YYYY" }) => {
+const CustomDateInput = ({ value, onChange, required, placeholder = "DD-MM-YYYY", min }) => {
   const hiddenInputRef = React.useRef(null);
   const displayVal = formatToDDMMYYYY(value);
   const isoVal = parseDDMMYYYYToISO(value);
+  const minIso = min ? parseDDMMYYYYToISO(min) : undefined;
 
   const handlePickerChange = (e) => {
     const pickedIso = e.target.value;
@@ -137,6 +154,7 @@ const CustomDateInput = ({ value, onChange, required, placeholder = "DD-MM-YYYY"
         ref={hiddenInputRef}
         type="date"
         tabIndex={-1}
+        min={minIso || undefined}
         value={isoVal}
         onChange={handlePickerChange}
         style={{
@@ -412,7 +430,10 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
 
   const handleSavePO = async (e) => {
     e.preventDefault();
-    if (poForm.orderDate && poForm.deliveryDate && poForm.deliveryDate < poForm.orderDate) {
+    // Compare as real dates: DD-MM-YYYY strings do not order lexicographically.
+    const orderIso = parseDDMMYYYYToISO(poForm.orderDate);
+    const deliveryIso = parseDDMMYYYYToISO(poForm.deliveryDate);
+    if (orderIso && deliveryIso && /^\d{4}-\d{2}-\d{2}$/.test(orderIso) && /^\d{4}-\d{2}-\d{2}$/.test(deliveryIso) && deliveryIso < orderIso) {
       alert("Expected Delivery Date cannot be earlier than PO Order Date.");
       return;
     }
@@ -440,8 +461,9 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
 
   // --- Purchase Requisition Operations ---
   const handleOpenCreatePR = () => {
+    const currentYear = new Date().getFullYear();
     const maxSeq = requisitions.reduce((max, r) => {
-      const m = String(r.prNumber || "").match(/(\d+)$/);
+      const m = String(r.prNumber || "").match(new RegExp(`^PR-${currentYear}-(\\d+)$`));
       const n = m ? parseInt(m[1], 10) : 0;
       return n > max ? n : max;
     }, requisitions.length);
@@ -450,7 +472,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       ? plantScope.userPltNm
       : "";
     setPrForm({
-      prNumber: `PR-2026-${nextSeq}`,
+      prNumber: `PR-${currentYear}-${nextSeq}`,
       department: "",
       plantFacility: defaultPlant,
       priority: "",
@@ -488,7 +510,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       alert("Please select Urgency / Priority.");
       return;
     }
-    const estTotal = prForm.items.reduce((acc, it) => acc + Number(it.estCost || 0), 0);
+    const estTotal = prForm.items.reduce((acc, it) => acc + getPrLineEstimate(it), 0);
     const payload = {
       ...prForm,
       id: editingItem ? editingItem.id : undefined,
@@ -760,6 +782,12 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
   const scopedPRs = plantScope.isPlantRestricted
     ? filterRecordsByPlant(requisitions, (r) => r.plantFacility)
     : requisitions;
+  const filteredPRs = scopedPRs.filter((pr) => {
+    const q = (searchQuery || "").trim().toLowerCase();
+    if (!q) return true;
+    return [pr.prNumber, pr.department, pr.plantFacility, pr.priority, pr.status, pr.requestedBy]
+      .some((v) => String(v ?? "").toLowerCase().includes(q));
+  });
   const scopedSuppliers = plantScope.isPlantRestricted
     ? suppliers.filter((s) => !s.plantFacility || isPlantMatch(s.plantFacility, plantScope.userPltNm))
     : suppliers;
@@ -1968,8 +1996,24 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                   Departmental Purchase Requisitions & Approvals Pipeline
                 </h3>
                 <div className="d-flex align-items-center gap-2">
+                  <div style={{ display: "flex", alignItems: "center", gap: "6px", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "6px 10px", background: "#ffffff", minWidth: "230px" }}>
+                    <Search size={14} color="#64748b" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search by PR #, department, plant, priority, status..."
+                      aria-label="Search purchase requisitions"
+                      style={{ border: "none", outline: "none", background: "transparent", width: "100%", fontSize: "13px", color: "#0f172a" }}
+                    />
+                    {searchQuery && (
+                      <button type="button" onClick={() => setSearchQuery("")} style={{ border: "none", background: "transparent", cursor: "pointer", color: "#64748b", padding: 0 }} aria-label="Clear search">
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
                   <button
-                    onClick={() => exportToCSV(scopedPRs, "Purchase_Requisitions")}
+                    onClick={() => exportToCSV(filteredPRs, "Purchase_Requisitions")}
                     className="sco-btn-secondary"
                   >
                     <Download size={14} /> Export CSV
@@ -1987,6 +2031,12 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       <Plus size={16} /> Raise Requisition
                     </button>
                   </div>
+                ) : filteredPRs.length === 0 ? (
+                  <div className="sco-empty-state">
+                    <div className="icon"><FileCheck size={40} /></div>
+                    <h3>No Requisitions Match Your Search</h3>
+                    <p>No purchase requisitions match “{searchQuery}”. Try a different keyword.</p>
+                  </div>
                 ) : (
                   <div className="sco-table-wrapper">
                     <table className="sco-table">
@@ -2003,7 +2053,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                         </tr>
                       </thead>
                       <tbody>
-                        {scopedPRs.map((pr) => (
+                        {filteredPRs.map((pr) => (
                           <tr key={pr.id}>
                             <td style={{ fontWeight: "700" }}>{pr.prNumber}</td>
                             <td>{pr.department}</td>
@@ -2016,9 +2066,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                             <td>{pr.items?.length || 1} items</td>
                             <td style={{ fontWeight: "700" }}>
                               ₹{Number(
-                                pr.totalEstCost ||
-                                pr.estimatedCost ||
-                                (Array.isArray(pr.items) ? pr.items.reduce((s, it) => s + Number(it.estCost || 0), 0) : 0)
+                                getPrEstimatedBudget(pr)
                               ).toLocaleString("en-IN")}
                             </td>
                             <td>

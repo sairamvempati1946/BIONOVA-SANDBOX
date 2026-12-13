@@ -204,7 +204,10 @@ const GoLiveCalendar = ({ project, onCancel, onPreview }) => {
       try {
         const calRes = await fetch(`${apiBaseUrl}/api/calendar`, { headers: getAuthHeaders() });
         if (calRes.ok) {
-          const calData = await calRes.json();
+          const calendarResponse = await calRes.json();
+          const calData = Array.isArray(calendarResponse)
+            ? calendarResponse
+            : (Array.isArray(calendarResponse?.data) ? calendarResponse.data : []);
           const coyId = project.companyId || project.coyId;
           const pltId = project.plantId || project.pltId;
           

@@ -162,7 +162,6 @@ const ENDPOINT_MAP = {
 export function getStoredData(key, fallback = []) {
   try {
     const item = localStorage.getItem(key);
-    fetchLiveVisitorData(key).catch(() => {});
     if (!item) return fallback;
     const parsed = JSON.parse(item);
     if (!Array.isArray(parsed)) return parsed || fallback;
@@ -193,7 +192,11 @@ export function saveStoredData(key, data) {
     const endpoint = ENDPOINT_MAP[key];
     if (endpoint) {
       if (key === STORAGE_KEYS.CONFIG && data && typeof data === 'object' && !Array.isArray(data)) {
-        apiPut(endpoint, data).catch(() => {});
+        // Refetch after PUT completes so a racing GET fired by the update
+        // event cannot overwrite the just-saved config (incl. blacklist).
+        apiPut(endpoint, data)
+          .then(() => fetchLiveVisitorData(key).catch(() => {}))
+          .catch(() => {});
       } else if (Array.isArray(data)) {
         const prev = _lastSavedMap[key] || [];
         if (data.length > prev.length) {

@@ -67,29 +67,33 @@ const TreasurySourcing = () => {
 
   const filteredFacilities = facilities.filter((f) => {
     const matchesSearch =
-      f.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      f.institution.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      f.target.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      f.id.toLowerCase().includes(searchQuery.toLowerCase());
+      String(f.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(f.institution || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(f.target || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(f.id ?? "").toLowerCase().includes(searchQuery.toLowerCase());
     const matchesType = typeFilter === "All Classes" || f.type === typeFilter;
     return matchesSearch && matchesType;
   });
 
   const totalSanctioned = facilities.reduce((sum, f) => sum + Number(f.sanctioned || 0), 0);
   const totalReceived = facilities.reduce((sum, f) => sum + Number(f.received || 0), 0);
-  const totalOutstanding = facilities.reduce((sum, f) => sum + Number(f.outstanding || 0), 0);
+  // Outstanding = sanctioned but not yet disbursed/received (undrawn lines).
+  // Derived from sanctioned/received so it is always correct, instead of
+  // trusting a separately entered (often stale) outstanding figure.
+  const getOutstanding = (f) => Math.max(0, Number(f.sanctioned || 0) - Number(f.received || 0));
+  const totalOutstanding = facilities.reduce((sum, f) => sum + getOutstanding(f), 0);
   const treasuryBuffer = totalSanctioned - totalReceived;
 
   // Breakdown metrics
   const totalDebt = facilities
-    .filter((f) => f.type.includes("Debt") || f.type.includes("Bond"))
-    .reduce((sum, f) => sum + f.sanctioned, 0);
+    .filter((f) => String(f.type || "").includes("Debt") || String(f.type || "").includes("Bond"))
+    .reduce((sum, f) => sum + Number(f.sanctioned || 0), 0);
   const totalEquity = facilities
-    .filter((f) => f.type.includes("Equity") || f.type.includes("Promoter"))
-    .reduce((sum, f) => sum + f.sanctioned, 0);
+    .filter((f) => String(f.type || "").includes("Equity") || String(f.type || "").includes("Promoter"))
+    .reduce((sum, f) => sum + Number(f.sanctioned || 0), 0);
   const totalSubsidy = facilities
-    .filter((f) => f.type.includes("Subsidy"))
-    .reduce((sum, f) => sum + f.sanctioned, 0);
+    .filter((f) => String(f.type || "").includes("Subsidy"))
+    .reduce((sum, f) => sum + Number(f.sanctioned || 0), 0);
 
   const handleOpenModal = (item = null) => {
     if (item) {
@@ -121,6 +125,12 @@ const TreasurySourcing = () => {
       alert("Please provide Facility Name and Institution.");
       return;
     }
+    const sanctionedAmount = Number(formData.sanctioned);
+    const receivedAmount = Number(formData.received);
+    if (Number.isFinite(sanctionedAmount) && Number.isFinite(receivedAmount) && receivedAmount > sanctionedAmount) {
+      alert("Received Amount cannot exceed the Sanctioned Amount.");
+      return;
+    }
     if (!formData.interestRate || !formData.interestRate.trim()) {
       alert("Please enter Interest Rate / Coupon.");
       return;
@@ -135,9 +145,11 @@ const TreasurySourcing = () => {
     }
     const cleanItem = {
       ...formData,
-      sanctioned: Number(formData.sanctioned),
-      received: Number(formData.received),
-      outstanding: Number(formData.outstanding || 0)
+      sanctioned: sanctionedAmount,
+      received: receivedAmount,
+      // Persist the derived outstanding (sanctioned − received) so stored
+      // values match what the view displays.
+      outstanding: Math.max(0, Number(formData.sanctioned || 0) - Number(formData.received || 0))
     };
 
     if (editingItem) {
@@ -168,7 +180,7 @@ const TreasurySourcing = () => {
     const rows = filteredFacilities
       .map(
         (f) =>
-          `"${f.id}","${f.name}","${f.type}","${f.institution}","${f.sanctioned}","${f.received}","${f.outstanding}","${f.interestRate}","${f.tenor}","${f.target}","${f.status}"`
+          `"${f.id}","${f.name}","${f.type}","${f.institution}","${f.sanctioned}","${f.received}","${getOutstanding(f)}","${f.interestRate}","${f.tenor}","${f.target}","${f.status}"`
       )
       .join("\n");
     const blob = new Blob([headers + rows], { type: "text/csv" });
@@ -486,6 +498,9 @@ const TreasurySourcing = () => {
           <div className="exec-fin-tile-sub" style={{ color: "#059669" }}>
             Undrawn Sanctioned Lines Intact
           </div>
+          <div className="exec-fin-tile-sub" style={{ color: "#334155", fontWeight: 600 }}>
+            Outstanding: ₹{totalOutstanding.toFixed(1)} Cr
+          </div>
         </div>
 
         <div className="exec-fin-tile">
@@ -612,6 +627,7 @@ const TreasurySourcing = () => {
                 <th>Capital Class</th>
                 <th>Sanctioned Amount</th>
                 <th>Disbursed / Received</th>
+                <th>Outstanding (Undrawn)</th>
                 <th>Interest & Tenor</th>
                 <th>Status</th>
                 <th style={{ textAlign: "right" }}>Actions</th>
@@ -620,7 +636,7 @@ const TreasurySourcing = () => {
             <tbody>
               {filteredFacilities.length === 0 ? (
                 <tr>
-                  <td colSpan="7" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
+                  <td colSpan="8" style={{ textAlign: "center", padding: "40px", color: "#64748b" }}>
                     No capital facilities found matching search criteria.
                   </td>
                 </tr>
@@ -639,8 +655,8 @@ const TreasurySourcing = () => {
                         borderRadius: "4px",
                         fontSize: "11px",
                         fontWeight: "600",
-                        backgroundColor: f.type.includes("Debt") ? "#eff6ff" : f.type.includes("Equity") ? "#f0fdf4" : "#fef3c7",
-                        color: f.type.includes("Debt") ? "#1e40af" : f.type.includes("Equity") ? "#15803d" : "#92400e"
+                        backgroundColor: String(f.type || "").includes("Debt") ? "#eff6ff" : String(f.type || "").includes("Equity") ? "#f0fdf4" : "#fef3c7",
+                        color: String(f.type || "").includes("Debt") ? "#1e40af" : String(f.type || "").includes("Equity") ? "#15803d" : "#92400e"
                       }}>
                         {f.type}
                       </span>
@@ -652,7 +668,13 @@ const TreasurySourcing = () => {
                     <td>
                       <div style={{ fontWeight: "700", color: "#059669", fontSize: "13px" }}>₹{f.received.toFixed(1)} Cr</div>
                       <div style={{ fontSize: "11px", color: "#64748b" }}>
-                        {Math.round((f.received / f.sanctioned) * 100)}% drawn
+                        {f.sanctioned > 0 ? Math.round((f.received / f.sanctioned) * 100) : 0}% drawn
+                      </div>
+                    </td>
+                    <td>
+                      <div style={{ fontWeight: "700", color: "#b45309", fontSize: "13px" }}>₹{getOutstanding(f).toFixed(1)} Cr</div>
+                      <div style={{ fontSize: "11px", color: "#64748b" }}>
+                        {f.sanctioned > 0 ? Math.round((getOutstanding(f) / f.sanctioned) * 100) : 0}% undrawn
                       </div>
                     </td>
                     <td>
@@ -661,7 +683,7 @@ const TreasurySourcing = () => {
                     </td>
                     <td>
                       <span className={`exec-tag ${
-                        f.status.includes("Active") ? "exec-tag-green" : "exec-tag-blue"
+                        String(f.status || "").includes("Active") ? "exec-tag-green" : "exec-tag-blue"
                       }`}>
                         {f.status}
                       </span>

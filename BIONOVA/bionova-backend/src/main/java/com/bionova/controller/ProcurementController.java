@@ -174,8 +174,34 @@ public class ProcurementController {
         return String.format("PO-%d-%04d", currentYear, maxSeq + 1);
     }
 
+    /** Parses DD-MM-YYYY, YYYY-MM-DD and ISO datetime values; null if unparseable/blank. */
+    private java.time.LocalDate parseFlexibleDate(String value) {
+        if (value == null || value.isBlank()) return null;
+        String clean = value.trim().split("T")[0].trim();
+        try {
+            if (clean.matches("^\\d{2}-\\d{2}-\\d{4}$")) {
+                String[] p = clean.split("-");
+                return java.time.LocalDate.of(Integer.parseInt(p[2]), Integer.parseInt(p[1]), Integer.parseInt(p[0]));
+            }
+            return java.time.LocalDate.parse(clean);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private void validatePoDates(String orderDate, String deliveryDate) {
+        java.time.LocalDate order = parseFlexibleDate(orderDate);
+        java.time.LocalDate delivery = parseFlexibleDate(deliveryDate);
+        if (order != null && delivery != null && delivery.isBefore(order)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Expected Delivery Date cannot be earlier than PO Order Date.");
+        }
+    }
+
     @PostMapping("/purchase-orders")
     public ResponseEntity<PurchaseOrder> createPurchaseOrder(@RequestBody PurchaseOrder po) {
+        validatePoDates(po.getOrderDate(), po.getDeliveryDate());
         po.setId(null);
         if (po.getPlantFacility() == null || po.getPlantFacility().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
@@ -189,6 +215,7 @@ public class ProcurementController {
 
     @PutMapping("/purchase-orders/{id}")
     public ResponseEntity<PurchaseOrder> updatePurchaseOrder(@PathVariable Long id, @RequestBody PurchaseOrder updated) {
+        validatePoDates(updated.getOrderDate(), updated.getDeliveryDate());
         return purchaseOrderRepository.findById(id).map(existing -> {
             existing.setPoNumber(updated.getPoNumber());
             existing.setSupplierName(updated.getSupplierName());

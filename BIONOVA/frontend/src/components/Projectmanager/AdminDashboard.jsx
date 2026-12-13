@@ -28,19 +28,19 @@ const formatDateDDMMYYYY = (dateVal) => {
     const ymdMatch = cleanStr.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
     if (ymdMatch) {
       const [, y, m, d] = ymdMatch;
-      return `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
+      return `${d.padStart(2, '0')}-${m.padStart(2, '0')}-${y}`;
     }
     const dmyMatch = cleanStr.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})$/);
     if (dmyMatch) {
       const [, d, m, y] = dmyMatch;
-      return `${d.padStart(2, '0')}/${m.padStart(2, '0')}/${y}`;
+      return `${d.padStart(2, '0')}-${m.padStart(2, '0')}-${y}`;
     }
     const dateObj = new Date(dateVal);
     if (!isNaN(dateObj.getTime())) {
       const day = String(dateObj.getDate()).padStart(2, '0');
       const month = String(dateObj.getMonth() + 1).padStart(2, '0');
       const year = dateObj.getFullYear();
-      return `${day}/${month}/${year}`;
+      return `${day}-${month}-${year}`;
     }
     return str;
   } catch (e) {
@@ -457,13 +457,33 @@ const AdminDashboard = ({ userRole, onLogout }) => {
 
   const wipStatuses = ["WIP", "IN_PROGRESS", "IN PROGRESS", "SUBMIT_REVIEW", "UNDER_REVIEW", "UNDER REVIEW"];
   
+  // Single, robust status extractor: task status may arrive as a nested
+  // object ({statusNm}), a plain string, a numeric code, or under several
+  // alternate key names depending on the endpoint. All task metrics below
+  // use this so Closed tasks are classified consistently everywhere.
+  const getTaskStatusString = (t) => {
+    const raw =
+      (t?.taskSts && typeof t.taskSts === "object"
+        ? (t.taskSts.statusNm || t.taskSts.statusName || t.taskSts.name || t.taskSts.nm || "")
+        : t?.taskSts) ||
+      t?.taskStsNm ||
+      t?.taskStatusNm ||
+      t?.statusNm ||
+      (t?.taskStatus && typeof t.taskStatus === "object"
+        ? (t.taskStatus.statusNm || t.taskStatus.name || "")
+        : t?.taskStatus) ||
+      t?.status ||
+      "";
+    return String(raw).toUpperCase().trim();
+  };
+
   const isTaskClosed = (t) => {
-    const s = ((t.taskSts?.statusNm || t.taskSts || t.status || "").toString()).toUpperCase().trim();
-    return s === "COMPLETED" || s === "CLOSED" || s === "4";
+    const s = getTaskStatusString(t);
+    return s === "COMPLETED" || s === "CLOSED" || s === "DONE" || s === "4";
   };
 
   const isTaskHold = (t) => {
-    const s = ((t.taskSts?.statusNm || t.taskSts || t.status || "").toString()).toUpperCase().trim();
+    const s = getTaskStatusString(t);
     return s === "HOLD" || s === "ON_HOLD" || s === "ON HOLD" || s === "5";
   };
 
@@ -480,10 +500,11 @@ const AdminDashboard = ({ userRole, onLogout }) => {
   }, [projectsList]);
 
   const isTaskInactive = (t) => {
+    // Closed tasks are finished work, never "inactive" work.
     if (isTaskClosed(t)) return false;
     const tProjId = t.prjId ?? t.prj_id ?? t.drftPrjId;
     if (tProjId != null && holdProjectIds.has(String(tProjId))) return true;
-    const s = ((t.taskSts?.statusNm || t.taskSts || t.status || "").toString()).toUpperCase().trim();
+    const s = getTaskStatusString(t);
     const stsStr = (t.sts ?? "").toString().toUpperCase().trim();
     return s === "INACTIVE" || s === "ON HOLD" || s === "HOLD" || t.sts === false || stsStr === "INACTIVE" || stsStr === "FALSE";
   };
@@ -491,13 +512,14 @@ const AdminDashboard = ({ userRole, onLogout }) => {
   const td = {
     total: filteredTasks.length,
     active: filteredTasks.filter(t => !isTaskClosed(t) && !isTaskHold(t) && !isTaskInactive(t)).length,
-    inactive: filteredTasks.filter(t => isTaskInactive(t)).length,
-    completed: filteredTasks.filter(t => { const s = (t.taskSts || "").toUpperCase(); return s === "COMPLETED" || s === "CLOSED"; }).length,
-    progress: filteredTasks.filter(t => wipStatuses.includes((t.taskSts || "").toUpperCase())).length,
-    todo: filteredTasks.filter(t => !["COMPLETED", "CLOSED", ...wipStatuses].includes((t.taskSts || "").toUpperCase())).length,
-    overdue: filteredTasks.filter(t => { 
-      const s = (t.taskSts || "").toUpperCase(); 
-      if (s === "COMPLETED" || s === "CLOSED") return false;
+    // Explicitly exclude Closed (and Completed) tasks from Inactive Tasks.
+    inactive: filteredTasks.filter(t => !isTaskClosed(t) && isTaskInactive(t)).length,
+    completed: filteredTasks.filter(t => isTaskClosed(t)).length,
+    progress: filteredTasks.filter(t => wipStatuses.includes(getTaskStatusString(t))).length,
+    todo: filteredTasks.filter(t => !isTaskClosed(t) && !wipStatuses.includes(getTaskStatusString(t))).length,
+    overdue: filteredTasks.filter(t => {
+      const s = getTaskStatusString(t);
+      if (s === "COMPLETED" || s === "CLOSED" || s === "DONE") return false;
       if (!t.endDt) return false;
       const end = new Date(t.endDt);
       end.setHours(23, 59, 59, 999);
@@ -506,7 +528,7 @@ const AdminDashboard = ({ userRole, onLogout }) => {
   };
 
   const overdueWip = filteredTasks.filter(t => {
-    const s = (t.taskSts || "").toUpperCase();
+    const s = getTaskStatusString(t);
     if (!wipStatuses.includes(s) || !t.endDt) return false;
     const end = new Date(t.endDt);
     end.setHours(23, 59, 59, 999);
@@ -514,7 +536,7 @@ const AdminDashboard = ({ userRole, onLogout }) => {
   }).length;
 
   const overdueTodo = filteredTasks.filter(t => {
-    const s = (t.taskSts || "").toUpperCase();
+    const s = getTaskStatusString(t);
     if (["COMPLETED", "CLOSED", ...wipStatuses].includes(s) || !t.endDt) return false;
     const end = new Date(t.endDt);
     end.setHours(23, 59, 59, 999);

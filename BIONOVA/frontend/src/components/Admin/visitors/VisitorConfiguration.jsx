@@ -21,16 +21,42 @@ import {
 } from "./visitorData";
 import TableActionMenu from "../../TableActionMenu.jsx";
 
+// The backend stores blacklistedVisitors as a JSON TEXT string; the UI needs
+// an array. Normalize both shapes so listed persons always render.
+function normalizeBlacklist(value) {
+  if (Array.isArray(value)) return value.filter((b) => b && typeof b === "object");
+  if (typeof value === "string" && value.trim()) {
+    try {
+      const parsed = JSON.parse(value);
+      return Array.isArray(parsed) ? parsed.filter((b) => b && typeof b === "object") : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+const normalizeConfig = (data) => ({
+  ...INITIAL_CONFIG,
+  ...(data && typeof data === "object" ? data : {}),
+  blacklistedVisitors: normalizeBlacklist(data?.blacklistedVisitors ?? data?.blacklisted_visitors).map((person) => ({
+    ...person,
+    name: person.name || person.fullName || person.full_name || "",
+    idType: person.idType || person.id_type || "",
+    reason: person.reason || person.incidentReason || person.incident_reason || "",
+    date: person.date || person.incidentDate || person.incident_date || ""
+  }))
+});
+
 const VisitorConfiguration = ({ onNavigate }) => {
   const [viewRecord, setViewRecord] = useState(null);
   const [config, setConfig] = useState(() =>
-    getStoredData(STORAGE_KEYS.CONFIG, INITIAL_CONFIG)
+    normalizeConfig(getStoredData(STORAGE_KEYS.CONFIG, INITIAL_CONFIG))
   );
 
   useEffect(() => {
     fetchLiveVisitorData(STORAGE_KEYS.CONFIG);
     const handleUpdate = () => {
-      setConfig(getStoredData(STORAGE_KEYS.CONFIG, INITIAL_CONFIG));
+      setConfig(normalizeConfig(getStoredData(STORAGE_KEYS.CONFIG, INITIAL_CONFIG)));
     };
     window.addEventListener("bionova_visitor_updated", handleUpdate);
     return () => window.removeEventListener("bionova_visitor_updated", handleUpdate);
@@ -254,6 +280,14 @@ const VisitorConfiguration = ({ onNavigate }) => {
               </tr>
             </thead>
             <tbody>
+              {(config.blacklistedVisitors || []).length === 0 && (
+                <tr>
+                  <td colSpan="5" className="text-center py-6 text-slate-500">
+                    <div className="font-semibold text-slate-700">No barred / blacklisted individuals</div>
+                    <p className="text-xs text-slate-400 mt-1 mb-0">Add a person above to block them at Gate Check-In.</p>
+                  </td>
+                </tr>
+              )}
               {(config.blacklistedVisitors || []).map((b, i) => (
                 <tr key={i}>
                   <td>
@@ -294,11 +328,11 @@ const VisitorConfiguration = ({ onNavigate }) => {
       </div>
     
       {viewRecord && (
-        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(15,23,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: "20px" }} onClick={() => setViewRecord(b)}>
+        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(15,23,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: "20px" }} onClick={() => setViewRecord(null)}>
           <div style={{ backgroundColor: "#ffffff", borderRadius: "12px", maxWidth: "640px", width: "100%", maxHeight: "85vh", overflowY: "auto", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.15)" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 22px", borderBottom: "1px solid #e2e8f0", backgroundColor: "#f8fafc" }}>
               <h3 style={{ margin: 0, fontSize: "17px", fontWeight: "700", color: "#0f172a" }}>Record Details</h3>
-              <button type="button" onClick={() => setViewRecord(b)} style={{ background: "none", border: "none", fontSize: "18px", cursor: "pointer", color: "#64748b" }}>✕</button>
+              <button type="button" onClick={() => setViewRecord(null)} style={{ background: "none", border: "none", fontSize: "18px", cursor: "pointer", color: "#64748b" }}>✕</button>
             </div>
             <div style={{ padding: "20px 22px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
               {Object.entries(viewRecord)

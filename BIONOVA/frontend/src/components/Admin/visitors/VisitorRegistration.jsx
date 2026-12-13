@@ -18,11 +18,10 @@ import {
   STORAGE_KEYS,
   INITIAL_VISITORS,
   getStoredData,
-  saveStoredData,
-  apiCreateVisitorRecord
+  saveStoredData
 } from "./visitorData";
 import { fetchActivePlants, getUserPlantScope } from "../../../utils/plantContext";
-import { formatIndianVehiclePlate, isValidIndianVehiclePlate } from "../../../utils/validation";
+import { formatIndianVehiclePlate, isValidIndianVehiclePlate, validateGovtId } from "../../../utils/validation";
 
 const HOST_LIST = [
   { name: "Syed Mohammad Johny Basha", dept: "Executive Management", role: "Managing Director" },
@@ -79,28 +78,19 @@ const VisitorRegistration = ({ onNavigate }) => {
     let nextVal = type === "checkbox" ? checked : value;
 
     if (name === "phone") {
-      let digits = String(value).replace(/\D/g, "");
-      digits = digits.replace(/^[0-5]+/, "");
-      nextVal = digits.slice(0, 10);
+      // Keep digits as typed (including an invalid leading 0) so submit-time
+      // validation can reject it, instead of silently rewriting the number.
+      nextVal = String(value).replace(/\D/g, "");
     } else if (name === "vehicleNo") {
       nextVal = formatIndianVehiclePlate(value);
     } else if (name === "govtId") {
       const idTypeUpper = (formData.govtIdType || "").toUpperCase();
       if (idTypeUpper.includes("AADHAAR")) {
-        nextVal = String(value).replace(/\D/g, "").slice(0, 12);
+        nextVal = String(value).replace(/\D/g, "");
       } else if (idTypeUpper.includes("PAN")) {
-        const raw = String(value).replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
-        let pan = "";
-        for (let i = 0; i < raw.length && pan.length < 10; i++) {
-          const ch = raw[i];
-          const pos = pan.length;
-          if (pos < 5 && /[A-Z]/.test(ch)) pan += ch;
-          else if (pos >= 5 && pos < 9 && /[0-9]/.test(ch)) pan += ch;
-          else if (pos === 9 && /[A-Z]/.test(ch)) pan += ch;
-        }
-        nextVal = pan;
+        nextVal = String(value).replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
       } else {
-        nextVal = String(value).replace(/[^a-zA-Z0-9\-\/]/g, "").toUpperCase().slice(0, 20);
+        nextVal = String(value).replace(/[^a-zA-Z0-9\-\/]/g, "").toUpperCase();
       }
     }
 
@@ -133,12 +123,8 @@ const VisitorRegistration = ({ onNavigate }) => {
       return;
     }
 
-    const digitsOnlyPhone = formData.phone.replace(/\D/g, "");
-    const normalizedPhone = digitsOnlyPhone.length === 12 && digitsOnlyPhone.startsWith("91")
-      ? digitsOnlyPhone.slice(2)
-      : digitsOnlyPhone;
-    if (!/^[6-9]\d{9}$/.test(normalizedPhone)) {
-      setErrorMsg("Please enter a valid 10-digit Indian mobile number (starting with 6-9).");
+    if (!/^[6-9]\d{9}$/.test(String(formData.phone || "").trim())) {
+      setErrorMsg("Please enter a valid 10-digit Indian mobile number (starting with 6-9, no leading 0).");
       return;
     }
 
@@ -162,19 +148,9 @@ const VisitorRegistration = ({ onNavigate }) => {
       setErrorMsg("Government ID Number is mandatory for industrial plant entry.");
       return;
     }
-    const idTypeUpper = formData.govtIdType.toUpperCase();
-    if (idTypeUpper.includes("AADHAAR")) {
-      if (!/^\d{12}$/.test(cleanGovtId.replace(/[\s-]/g, ""))) {
-        setErrorMsg("Aadhaar Number must be exactly 12 digits.");
-        return;
-      }
-    } else if (idTypeUpper.includes("PAN")) {
-      if (!/^[A-Z]{5}\d{4}[A-Z]$/i.test(cleanGovtId)) {
-        setErrorMsg("PAN Number must be in valid format (e.g., ABCDE1234F).");
-        return;
-      }
-    } else if (!/^[a-zA-Z0-9\-\/\s]{5,25}$/.test(cleanGovtId)) {
-      setErrorMsg("Please enter a valid Government ID Number (5-25 alphanumeric characters).");
+    const govtIdCheck = validateGovtId(formData.govtIdType, cleanGovtId, { required: true });
+    if (!govtIdCheck.valid) {
+      setErrorMsg(govtIdCheck.message);
       return;
     }
 
@@ -188,6 +164,14 @@ const VisitorRegistration = ({ onNavigate }) => {
     }
     if (!formData.hostEmployee) {
       setErrorMsg("Please select a Designated Host Employee.");
+      return;
+    }
+    if (!formData.expectedInTime || !formData.expectedOutTime) {
+      setErrorMsg("Expected Entry Time and Expected Departure Time are required.");
+      return;
+    }
+    if (formData.expectedOutTime <= formData.expectedInTime) {
+      setErrorMsg("Expected Departure Time must be later than Expected Entry Time.");
       return;
     }
 
@@ -247,7 +231,6 @@ const VisitorRegistration = ({ onNavigate }) => {
     };
 
     saveStoredData(STORAGE_KEYS.VISITORS, [newVisitorRecord, ...currentVisitors]);
-    apiCreateVisitorRecord(newVisitorRecord).catch(() => { });
     setSubmittedPass(newVisitorRecord);
   };
 
@@ -396,7 +379,6 @@ const VisitorRegistration = ({ onNavigate }) => {
                   name="phone"
                   value={formData.phone}
                   onChange={handleChange}
-                  maxLength={10}
                   placeholder="e.g., 9849000000"
                   required
                 />
@@ -444,13 +426,6 @@ const VisitorRegistration = ({ onNavigate }) => {
                   name="govtId"
                   value={formData.govtId}
                   onChange={handleChange}
-                  maxLength={
-                    (formData.govtIdType || "").toUpperCase().includes("AADHAAR")
-                      ? 12
-                      : (formData.govtIdType || "").toUpperCase().includes("PAN")
-                        ? 10
-                        : 20
-                  }
                   placeholder={
                     (formData.govtIdType || "").toUpperCase().includes("AADHAAR")
                       ? "e.g., 781044910021 (12 digits)"
@@ -541,10 +516,11 @@ const VisitorRegistration = ({ onNavigate }) => {
               </div>
 
               <div className="vm-form-group">
-                <label>Expected Entry Time</label>
+                <label>Expected Entry Time *</label>
                 <input
-                  type="text"
+                  type="time"
                   name="expectedInTime"
+                  required
                   value={formData.expectedInTime}
                   onChange={handleChange}
                   placeholder="e.g., 10:00 AM"
@@ -552,10 +528,11 @@ const VisitorRegistration = ({ onNavigate }) => {
               </div>
 
               <div className="vm-form-group">
-                <label>Expected Departure Time</label>
+                <label>Expected Departure Time *</label>
                 <input
-                  type="text"
+                  type="time"
                   name="expectedOutTime"
+                  required
                   value={formData.expectedOutTime}
                   onChange={handleChange}
                   placeholder="e.g., 02:00 PM"

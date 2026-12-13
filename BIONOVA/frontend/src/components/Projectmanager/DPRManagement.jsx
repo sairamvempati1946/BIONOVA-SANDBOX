@@ -165,6 +165,11 @@ export default function DPRManagement({ userRole, onLogout }) {
 
   useEffect(() => {
     let mounted = true;
+    const refreshProjectOptions = () => {
+      getDPRProjectOptions().then(options => {
+        if (mounted && Array.isArray(options)) setProjectOptions(options);
+      });
+    };
     const load = async () => {
       setLoading(true);
       const [listData, projList, equipList] = await Promise.all([
@@ -186,9 +191,11 @@ export default function DPRManagement({ userRole, onLogout }) {
       }
       setLoading(false);
     };
+    window.addEventListener("plantsUpdated", refreshProjectOptions);
     load();
     return () => {
       mounted = false;
+      window.removeEventListener("plantsUpdated", refreshProjectOptions);
     };
   }, [routeId]);
 

@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import Sidebar from "../Sidebar.jsx";
 import Header from "../Header.jsx";
-import { formatIndianVehiclePlate, isValidIndianVehiclePlate } from "../../utils/validation";
+import { formatIndianVehiclePlate, isValidIndianVehiclePlate, validateNotFutureDateTime } from "../../utils/validation";
+import { formatDateDDMMYYYY, nowLocalDateTimeInputValue } from "../../utils/dateFormat";
 import {
   Truck,
   Plus,
@@ -10,6 +11,7 @@ import {
   Filter,
   Download,
   Eye,
+  Edit2,
   Trash2,
   CheckCircle2,
   AlertTriangle,
@@ -61,6 +63,12 @@ import {
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
 
 const DispatchLogistics = ({ onLogout, userRole }) => {
+  const formatDispatchTimestamp = (value) => {
+    if (!value) return "";
+    const date = formatDateDDMMYYYY(value);
+    const time = String(value).match(/[T ](\d{2}:\d{2})/);
+    return time ? `${date} ${time[1]}` : date;
+  };
   const screenPerm = getScreenPermission("FLEET_DISPATCH");
   const { tab } = useParams();
   const navigate = useNavigate();
@@ -107,6 +115,10 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
   const [formMode, setFormMode] = useState(null); // 'create_trip' | 'create_driver' | 'create_weighbridge' | 'create_temp' | 'create_route' | null
   const [editingItem, setEditingItem] = useState(null);
   const [viewingSlip, setViewingSlip] = useState(null);
+  // Generic View modal: { title, fields: [[label, value], ...] }
+  const [viewingRecord, setViewingRecord] = useState(null);
+  // Delete confirmation modal: { label, execute }
+  const [pendingDelete, setPendingDelete] = useState(null);
 
   // Form States
   const [tripForm, setTripForm] = useState({
@@ -117,7 +129,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     assignedDriver: "",
     cargoCategory: "",
     dispatchQtyMT: 25.5,
-    dispatchDateTime: new Date().toISOString().slice(0, 16),
+    dispatchDateTime: nowLocalDateTimeInputValue(),
     status: "Dispatched / En Route"
   });
 
@@ -140,7 +152,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     netWeightMT: 25.6,
     expectedQtyMT: 25.5,
     operatorName: "Ramesh Goud",
-    scaleTimestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
+    scaleTimestamp: nowLocalDateTimeInputValue(),
     status: "Verified & Stamped"
   });
 
@@ -152,7 +164,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     minThresholdC: 12.0,
     maxThresholdC: 28.0,
     ambientTempC: 32.5,
-    logTimestamp: new Date().toISOString().slice(0, 16),
+    logTimestamp: nowLocalDateTimeInputValue(),
     status: "Optimal"
   });
 
@@ -222,9 +234,13 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
   // --- Trip Operations ---
   const handleOpenCreateTrip = () => {
-    const nextSeq = String(trips.length + 1).padStart(4, "0");
-    const defaultOrigin = lands[0] ? `${lands[0].landName || "Farm Lot A"} (${lands[0].district || "Warangal"})` : "Warangal Napier Feedstock Farm Hub (Lot 1)";
-    const defaultDest = plants[0]?.pltNm || plants[0]?.plantNm || "20 TPD CBG Plant";
+    const usedSequences = new Set(trips.map((trip) => {
+      const match = String(trip.tripNumber || "").match(/(\d+)$/);
+      return match ? Number(match[1]) : 0;
+    }));
+    let nextSequence = 1;
+    while (usedSequences.has(nextSequence)) nextSequence += 1;
+    const nextSeq = String(nextSequence).padStart(4, "0");
 
     setTripForm({
       tripNumber: `TRP-2026-${nextSeq}`,
@@ -234,7 +250,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       assignedDriver: "",
       cargoCategory: "",
       dispatchQtyMT: "",
-      dispatchDateTime: new Date().toISOString().slice(0, 16),
+      dispatchDateTime: nowLocalDateTimeInputValue(),
       status: "Dispatched / En Route"
     });
     setEditingItem(null);
@@ -243,10 +259,11 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
   };
 
   const [isSaving, setIsSaving] = useState(false);
+  const tripSubmissionLock = useRef(false);
 
   const handleSaveTrip = async (e) => {
     e.preventDefault();
-    if (isSaving) return;
+    if (tripSubmissionLock.current || isSaving) return;
     if (!isValidIndianVehiclePlate(tripForm.assignedVehicle)) {
       alert("Please enter a valid Indian Vehicle Registration Number (e.g., TS 08 UB 7712, AP 09 AB 1234, 22 BH 1234 AA).");
       return;
@@ -255,6 +272,12 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       alert("Please select Commercial Driver Allocated.");
       return;
     }
+    const dispatchDateCheck = validateNotFutureDateTime(tripForm.dispatchDateTime, "Dispatch Departure Timestamp");
+    if (!dispatchDateCheck.valid) {
+      alert(dispatchDateCheck.message);
+      return;
+    }
+    tripSubmissionLock.current = true;
     setIsSaving(true);
     try {
       const payload = {
@@ -262,13 +285,55 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
         plantLocation: plantScope.userPltNm || tripForm.destination || plants[0]?.pltNm || "",
         id: editingItem ? editingItem.id : undefined
       };
-      await saveVehicleTripSheet(payload);
+      const saved = await saveVehicleTripSheet(payload);
+      if (!saved) {
+        alert("Failed to save trip sheet to the database. Please try again.");
+        return;
+      }
       await loadAllData();
       setFormMode(null);
+      setEditingItem(null);
       window.scrollTo({ top: 0, behavior: "smooth" });
     } finally {
+      tripSubmissionLock.current = false;
       setIsSaving(false);
     }
+  };
+
+  const handleOpenEditTrip = (t) => {
+    setTripForm({
+      tripNumber: t.tripNumber || "",
+      origin: t.origin || "",
+      destination: t.destination || "",
+      assignedVehicle: t.assignedVehicle || "",
+      assignedDriver: t.assignedDriver || "",
+      cargoCategory: t.cargoCategory || "",
+      dispatchQtyMT: t.dispatchQtyMT ?? "",
+      dispatchDateTime: t.dispatchDateTime ? String(t.dispatchDateTime).replace(" ", "T").slice(0, 16) : "",
+      status: t.status || "Dispatched / En Route"
+    });
+    setEditingItem(t);
+    setFormMode("create_trip");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleViewTrip = (t) => {
+    setViewingRecord({
+      title: `Trip Sheet ${t.tripNumber || ""}`,
+      fields: [
+        ["Trip Sheet #", t.tripNumber],
+        ["Origin Farm Lot", t.origin],
+        ["Destination Plant", t.destination],
+        ["Cargo Type", t.cargoCategory],
+        ["Vehicle", t.assignedVehicle],
+        ["Driver", t.assignedDriver],
+        ["Dispatched Qty (MT)", t.dispatchQtyMT !== undefined && t.dispatchQtyMT !== null ? `${t.dispatchQtyMT} MT` : ""],
+        ["Dispatch Date", t.dispatchDateTime ? formatDateDDMMYYYY(t.dispatchDateTime) : ""],
+        ["Dispatch Timestamp", formatDispatchTimestamp(t.dispatchDateTime)],
+        ["Status", t.status],
+        ["Plant Location", t.plantLocation || ""]
+      ]
+    });
   };
 
   // --- Driver Operations ---
@@ -315,8 +380,13 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       alert("Please enter a valid 10-digit Indian mobile number starting with 6-9.");
       return;
     }
-    if (!/^[A-Z]{2}\d{2}[-\s]?(19|20)\d{2}[-\s]?\d{6,7}$/.test((driverForm.licenseNumber || "").trim().toUpperCase())) {
+    const licenseCompact = String(driverForm.licenseNumber || "").replace(/\W/g, "");
+    if (!/^[A-Z]{2}\d{2}[-\s]?(19|20)\d{2}[-\s]?\d{6,7}$/.test(String(driverForm.licenseNumber || "").trim().toUpperCase()) || licenseCompact.length < 14 || licenseCompact.length > 15) {
       alert("Please enter a valid Indian HCV Driving License # (e.g. TS09-2015-0048123).");
+      return;
+    }
+    if (!driverForm.licenseExpiry || new Date(`${driverForm.licenseExpiry}T00:00:00`) < new Date(new Date().toDateString())) {
+      alert("License validity credential check failed: enter a current, unexpired license validity date.");
       return;
     }
     const payload = {
@@ -324,10 +394,46 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       plantLocation: plantScope.userPltNm || plants[0]?.pltNm || "",
       id: editingItem ? editingItem.id : undefined
     };
-    await saveDriver(payload);
+    const saved = await saveDriver(payload);
+    if (!saved) {
+      alert("Failed to save driver record to the database. Please try again.");
+      return;
+    }
     await loadAllData();
     setFormMode(null);
+    setEditingItem(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleOpenEditDriver = (d) => {
+    setDriverForm({
+      name: d.name || "",
+      phone: d.phone || "",
+      licenseNumber: d.licenseNumber || "",
+      licenseExpiry: d.licenseExpiry ? String(d.licenseExpiry).slice(0, 10) : "",
+      hazmatCertified: d.hazmatCertified !== false,
+      assignedVehicle: d.assignedVehicle || "",
+      dutyStatus: d.dutyStatus || ""
+    });
+    setEditingItem(d);
+    setFormMode("create_driver");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleViewDriver = (d) => {
+    setViewingRecord({
+      title: `Driver ${d.name || ""}`,
+      fields: [
+        ["Driver Name", d.name],
+        ["Phone Contact", d.phone],
+        ["HCV Commercial License", d.licenseNumber],
+        ["License Expiry", d.licenseExpiry ? formatDateDDMMYYYY(d.licenseExpiry) : ""],
+        ["Hazmat Certified", d.hazmatCertified ? "Yes (CBG Hazmat)" : "Standard"],
+        ["Assigned Truck", d.assignedVehicle],
+        ["Duty Status", d.dutyStatus],
+        ["Plant Location", d.plantLocation || ""]
+      ]
+    });
   };
 
   // --- Weighbridge Slip Operations ---
@@ -342,7 +448,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       netWeightMT: "",
       expectedQtyMT: "",
       operatorName: "",
-      scaleTimestamp: new Date().toISOString().replace("T", " ").slice(0, 19),
+      scaleTimestamp: nowLocalDateTimeInputValue(),
       status: "Verified & Stamped"
     });
     setEditingItem(null);
@@ -366,6 +472,21 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       alert("Inbound Gross Weight must be greater than Outbound Empty Tare Weight (Net Weight = Gross - Tare).");
       return;
     }
+    if (!isValidIndianVehiclePlate(wbForm.vehicleNo) || String(wbForm.vehicleNo).replace(/[^a-z\d]/gi, "").length > 10) {
+      alert("Enter a valid vehicle registration (e.g. TS 08 UB 2345), up to 10 letters/digits.");
+      return;
+    }
+    const linkedTrip = trips.find((trip) => trip.tripNumber === wbForm.tripNumber);
+    const linkedDriver = linkedTrip && drivers.find((driver) => driver.name === linkedTrip.assignedDriver);
+    if (linkedDriver && !/^[6-9]\d{9}$/.test(String(linkedDriver.phone || "").trim())) {
+      alert("The linked driver's phone number must be a valid 10-digit number starting with 6-9.");
+      return;
+    }
+    const scaleDateCheck = validateNotFutureDateTime(wbForm.scaleTimestamp, "Scale Timestamp");
+    if (!scaleDateCheck.valid) {
+      alert(scaleDateCheck.message);
+      return;
+    }
     const net = gross - tare;
     const payload = {
       ...wbForm,
@@ -373,10 +494,52 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       plantLocation: plantScope.userPltNm || plants[0]?.pltNm || "",
       id: editingItem ? editingItem.id : undefined
     };
-    await saveLogisticsWeighbridgeSlip(payload);
+    const saved = await saveLogisticsWeighbridgeSlip(payload);
+    if (!saved) {
+      alert("Failed to save weighbridge slip to the database. Please try again.");
+      return;
+    }
     await loadAllData();
     setFormMode(null);
+    setEditingItem(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleOpenEditWeighbridge = (w) => {
+    setWbForm({
+      slipNumber: w.slipNumber || "",
+      tripNumber: w.tripNumber || "",
+      vehicleNo: w.vehicleNo || "",
+      inboundGrossMT: w.inboundGrossMT ?? "",
+      outboundTareMT: w.outboundTareMT ?? "",
+      netWeightMT: w.netWeightMT ?? "",
+      expectedQtyMT: w.expectedQtyMT ?? "",
+      operatorName: w.operatorName || "",
+      scaleTimestamp: w.scaleTimestamp || "",
+      status: w.status || "Verified & Stamped"
+    });
+    setEditingItem(w);
+    setFormMode("create_weighbridge");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleViewWeighbridge = (w) => {
+    setViewingRecord({
+      title: `Weighbridge Slip ${w.slipNumber || ""}`,
+      fields: [
+        ["Slip Number", w.slipNumber],
+        ["Trip Ref #", w.tripNumber],
+        ["Vehicle Reg No", w.vehicleNo],
+        ["Gross (MT)", w.inboundGrossMT !== undefined && w.inboundGrossMT !== null ? `${w.inboundGrossMT} MT` : ""],
+        ["Tare (MT)", w.outboundTareMT !== undefined && w.outboundTareMT !== null ? `${w.outboundTareMT} MT` : ""],
+        ["Net Weight (MT)", w.netWeightMT !== undefined && w.netWeightMT !== null ? `${w.netWeightMT} MT` : ""],
+        ["Scale Date", w.scaleTimestamp ? formatDateDDMMYYYY(w.scaleTimestamp) : ""],
+        ["Scale Timestamp", formatDispatchTimestamp(w.scaleTimestamp)],
+        ["Operator", w.operatorName],
+        ["Status", w.status],
+        ["Plant Location", w.plantLocation || ""]
+      ]
+    });
   };
 
   // --- Temp Log Operations ---
@@ -390,7 +553,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       minThresholdC: "",
       maxThresholdC: "",
       ambientTempC: "",
-      logTimestamp: new Date().toISOString().slice(0, 16),
+      logTimestamp: nowLocalDateTimeInputValue(),
       status: "Optimal"
     });
     setEditingItem(null);
@@ -400,20 +563,79 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
   const handleSaveTemp = async (e) => {
     e.preventDefault();
+    if (!/^SNS-TMP-\d{3}$/i.test(String(tempForm.sensorTag || "").trim())) {
+      alert("Sensor Tag ID must use the format SNS-TMP-003.");
+      return;
+    }
+    if (!String(tempForm.cargoType || "").trim()) {
+      alert("Cargo Type is required.");
+      return;
+    }
+    if (tempForm.ambientTempC === "" || !Number.isFinite(Number(tempForm.ambientTempC))) {
+      alert("External Ambient Temperature is required and must be numeric.");
+      return;
+    }
+    const logDateCheck = validateNotFutureDateTime(tempForm.logTimestamp, "Log Timestamp");
+    if (!logDateCheck.valid) {
+      alert(logDateCheck.message);
+      return;
+    }
     const cur = Number(tempForm.currentTempC);
     const max = Number(tempForm.maxThresholdC);
     const status = cur > max ? "Critical Thermal Excursion!" : cur > max - 2 ? "Warning: Rising" : "Optimal";
 
     const payload = {
       ...tempForm,
+      sensorTag: String(tempForm.sensorTag).trim().toUpperCase(),
+      ambientTempC: Number(tempForm.ambientTempC),
       status,
       plantLocation: plantScope.userPltNm || plants[0]?.pltNm || "",
       id: editingItem ? editingItem.id : undefined
     };
-    await saveTransitTemperatureLog(payload);
+    const saved = await saveTransitTemperatureLog(payload);
+    if (!saved) {
+      alert("Failed to save temperature log to the database. Please try again.");
+      return;
+    }
     await loadAllData();
     setFormMode(null);
+    setEditingItem(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleOpenEditTemp = (l) => {
+    setTempForm({
+      sensorTag: l.sensorTag || "",
+      tripNumber: l.tripNumber || "",
+      cargoType: l.cargoType || "",
+      currentTempC: l.currentTempC ?? "",
+      minThresholdC: l.minThresholdC ?? "",
+      maxThresholdC: l.maxThresholdC ?? "",
+      ambientTempC: l.ambientTempC ?? "",
+      logTimestamp: l.logTimestamp ? String(l.logTimestamp).replace(" ", "T").slice(0, 16) : "",
+      status: l.status || "Optimal"
+    });
+    setEditingItem(l);
+    setFormMode("create_temp");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleViewTemp = (l) => {
+    setViewingRecord({
+      title: `Temperature Log ${l.sensorTag || ""}`,
+      fields: [
+        ["Sensor Tag", l.sensorTag],
+        ["Trip Ref #", l.tripNumber],
+        ["Cargo Type", l.cargoType],
+        ["Current Reading", l.currentTempC !== undefined && l.currentTempC !== null ? `${l.currentTempC}°C` : ""],
+        ["Allowed Safe Max", l.maxThresholdC !== undefined && l.maxThresholdC !== null ? `${l.maxThresholdC}°C` : ""],
+        ["Ambient", l.ambientTempC !== undefined && l.ambientTempC !== null ? `${l.ambientTempC}°C` : ""],
+        ["Log Date", l.logTimestamp ? formatDateDDMMYYYY(l.logTimestamp) : ""],
+        ["Log Timestamp", formatDispatchTimestamp(l.logTimestamp)],
+        ["Status", l.status],
+        ["Plant Location", l.plantLocation || ""]
+      ]
+    });
   };
 
   // --- Route / Corridor Operations ---
@@ -422,7 +644,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       corridorName: "",
       corridorCategory: "",
       origin: "",
-      destination: plantScope.isPlantRestricted && plantScope.userPltNm ? plantScope.userPltNm : "",
+      destination: "",
       distanceKm: "",
       estTransitTime: "",
       highwayRoute: "",
@@ -461,6 +683,14 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
   const handleSaveRoute = async (e) => {
     e.preventDefault();
+    if (!routeForm.driverName.trim() || !routeForm.assignedVehicle.trim() || !routeForm.etaRemaining.trim() || !routeForm.status) {
+      alert("Assigned Driver, Assigned Vehicle, ETA Remaining, and Telemetry Status are required.");
+      return;
+    }
+    if (!isValidIndianVehiclePlate(routeForm.assignedVehicle)) {
+      alert("Please enter a valid Assigned Vehicle Registration Number (e.g. TS 08 UB 2345).");
+      return;
+    }
     const badgeColor =
       routeForm.corridorCategory === "CBG Mother Cascade"
         ? "badge-green"
@@ -478,18 +708,47 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       id: editingItem ? editingItem.id : undefined
     };
 
-    await saveDispatchRoute(payload);
+    const saved = await saveDispatchRoute(payload);
+    if (!saved) {
+      alert("Failed to save route corridor to the database. Please try again.");
+      return;
+    }
     await loadAllData();
     setFormMode(null);
     setEditingItem(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleDeleteRoute = async (id) => {
-    if (window.confirm("Are you sure you want to delete this route corridor?")) {
-      await deleteDispatchRoute(id);
-      await loadAllData();
-    }
+  const handleViewRoute = (r) => {
+    setViewingRecord({
+      title: `Route ${r.corridorName || ""}`,
+      fields: [
+        ["Corridor Name", r.corridorName],
+        ["Category", r.corridorCategory],
+        ["Origin", r.origin],
+        ["Destination", r.destination],
+        ["Distance (km)", r.distanceKm],
+        ["Est. Transit Time", r.estTransitTime],
+        ["Highway Route", r.highwayRoute],
+        ["Assigned Vehicle", r.assignedVehicle],
+        ["Driver", r.driverName],
+        ["Speed (km/h)", r.speedKmh],
+        ["ETA Remaining", r.etaRemaining],
+        ["Transit Progress", r.transitProgressPercent !== undefined && r.transitProgressPercent !== null ? `${r.transitProgressPercent}%` : ""],
+        ["Status", r.status]
+      ]
+    });
+  };
+
+  const handleDeleteRoute = (route) => {
+    const target = typeof route === "object" && route !== null ? route : null;
+    setPendingDelete({
+      label: target ? (target.corridorName || "this route corridor") : "this route corridor",
+      execute: async () => {
+        await deleteDispatchRoute(target ? target.id : route);
+        await loadAllData();
+      }
+    });
   };
 
   // Export to CSV
@@ -527,6 +786,37 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
   const scopedRoutes = plantScope.isPlantRestricted && activePlant
     ? routes.filter(r => (!r.plantLocation && !r.destination) || isPlantMatch(r.plantLocation || r.destination, activePlant))
     : routes;
+
+  // Search filtering applied to every list view (trips, drivers, weighbridge, routes, temperature)
+  const matchesSearch = (record) => {
+    const q = (searchQuery || "").trim().toLowerCase();
+    if (!q) return true;
+    return Object.values(record || {}).some((v) => String(v ?? "").toLowerCase().includes(q));
+  };
+  const filteredTrips = scopedTrips.filter(matchesSearch);
+  const filteredDrivers = scopedDrivers.filter(matchesSearch);
+  const filteredWeighbridgeSlips = scopedWeighbridgeSlips.filter(matchesSearch);
+  const filteredTempLogs = scopedTempLogs.filter(matchesSearch);
+  const filteredRoutes = scopedRoutes.filter(matchesSearch);
+
+  const renderSearchInput = (placeholder) => (
+    <div style={{ display: "flex", alignItems: "center", gap: "6px", border: "1px solid #cbd5e1", borderRadius: "8px", padding: "6px 10px", background: "#ffffff", minWidth: "220px" }}>
+      <Search size={14} color="#64748b" />
+      <input
+        type="text"
+        value={searchQuery}
+        onChange={(e) => setSearchQuery(e.target.value)}
+        placeholder={placeholder}
+        aria-label={placeholder}
+        style={{ border: "none", outline: "none", background: "transparent", width: "100%", fontSize: "13px", color: "#0f172a" }}
+      />
+      {searchQuery && (
+        <button type="button" onClick={() => setSearchQuery("")} style={{ border: "none", background: "transparent", cursor: "pointer", color: "#64748b", padding: 0 }} aria-label="Clear search">
+          <X size={14} />
+        </button>
+      )}
+    </div>
+  );
 
   // KPI Computations
   const activeTripsCount = scopedTrips.filter(t => t.status?.includes("En Route") || t.status?.includes("Dispatched")).length;
@@ -658,7 +948,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
               <div className="sco-form-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="sco-form-card">
               <div className="sco-form-title">
-                <span>Create Vehicle Dispatch Trip Sheet</span>
+                <span>{editingItem ? "Edit Vehicle Dispatch Trip Sheet" : "Create Vehicle Dispatch Trip Sheet"}</span>
                 <button onClick={() => setFormMode(null)} className="sco-btn-icon"><X size={18} /></button>
               </div>
 
@@ -669,9 +959,14 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                     <input
                       type="text"
                       required
+                      readOnly
+                      title="Auto-generated — cannot be edited manually"
+                      style={{ background: "#f1f5f9", fontWeight: "700" }}
                       value={tripForm.tripNumber}
-                      onChange={(e) => setTripForm({ ...tripForm, tripNumber: e.target.value })}
                     />
+                    <span style={{ fontSize: "11px", color: "#64748b", marginTop: "4px", display: "block" }}>
+                      Auto-generated sequence — manual entry is disabled
+                    </span>
                   </div>
 
                   <div className="sco-form-group">
@@ -744,7 +1039,6 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                     >
                       <option value="">-- Select Commercial Driver --</option>
                       {drivers.map(d => <option key={d.id} value={d.name}>{d.name} ({d.dutyStatus})</option>)}
-                      {!drivers.length && <option value="Nagaraju Rao">Nagaraju Rao (Available)</option>}
                     </select>
                   </div>
 
@@ -775,9 +1069,10 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Dispatch Departure Timestamp</label>
+                    <label>Dispatch Departure Timestamp (DD-MM-YYYY, not future)</label>
                     <input
                       type="datetime-local"
+                      max={nowLocalDateTimeInputValue()}
                       value={tripForm.dispatchDateTime}
                       onChange={(e) => setTripForm({ ...tripForm, dispatchDateTime: e.target.value })}
                     />
@@ -806,7 +1101,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
               <div className="sco-form-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="sco-form-card">
               <div className="sco-form-title">
-                <span>Register Commercial Fleet Driver</span>
+                <span>{editingItem ? "Edit Commercial Fleet Driver" : "Register Commercial Fleet Driver"}</span>
                 <button onClick={() => setFormMode(null)} className="sco-btn-icon"><X size={18} /></button>
               </div>
 
@@ -851,9 +1146,11 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                     <label>License Validity Expiry</label>
                     <input
                       type="date"
+                      required
                       value={driverForm.licenseExpiry}
                       onChange={(e) => setDriverForm({ ...driverForm, licenseExpiry: e.target.value })}
                     />
+                    <small>License validity credential is checked before saving; expired credentials are rejected.</small>
                   </div>
 
                   <div className="sco-form-group">
@@ -901,7 +1198,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
               <div className="sco-form-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="sco-form-card">
               <div className="sco-form-title">
-                <span>Record Plant Gate Weighbridge Slip</span>
+                <span>{editingItem ? "Edit Plant Gate Weighbridge Slip" : "Record Plant Gate Weighbridge Slip"}</span>
                 <button onClick={() => setFormMode(null)} className="sco-btn-icon"><X size={18} /></button>
               </div>
 
@@ -926,7 +1223,6 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                     >
                       <option value="">-- Select Linked Trip Sheet --</option>
                       {trips.map(t => <option key={t.id} value={t.tripNumber}>{t.tripNumber} ({t.origin})</option>)}
-                      {!trips.length && <option value="TRP-2026-0001">TRP-2026-0001</option>}
                     </select>
                   </div>
 
@@ -935,8 +1231,10 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                     <input
                       type="text"
                       required
+                      maxLength={13}
                       value={wbForm.vehicleNo}
-                      onChange={(e) => setWbForm({ ...wbForm, vehicleNo: e.target.value })}
+                      onChange={(e) => setWbForm({ ...wbForm, vehicleNo: formatIndianVehiclePlate(e.target.value) })}
+                      placeholder="e.g. TS 08 UB 2345"
                     />
                   </div>
 
@@ -969,9 +1267,12 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                     <input
                       type="number"
                       disabled
-                      value={Math.max(0, wbForm.inboundGrossMT - wbForm.outboundTareMT).toFixed(2)}
+                      value={Number(wbForm.inboundGrossMT) > Number(wbForm.outboundTareMT) ? (Number(wbForm.inboundGrossMT) - Number(wbForm.outboundTareMT)).toFixed(2) : ""}
                       style={{ background: "#f1f5f9", fontWeight: "700" }}
                     />
+                    {Number(wbForm.outboundTareMT) >= Number(wbForm.inboundGrossMT) && Number(wbForm.outboundTareMT) > 0 && (
+                      <small style={{ color: "#dc2626" }}>Tare Weight must be lower than Gross Weight.</small>
+                    )}
                   </div>
 
                   <div className="sco-form-group">
@@ -1006,7 +1307,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
               <div className="sco-form-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="sco-form-card">
               <div className="sco-form-title">
-                <span>Record Transit Temperature Telematics</span>
+                <span>{editingItem ? "Edit Transit Temperature Telematics" : "Record Transit Temperature Telematics"}</span>
                 <button onClick={() => setFormMode(null)} className="sco-btn-icon"><X size={18} /></button>
               </div>
 
@@ -1017,8 +1318,10 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                     <input
                       type="text"
                       required
+                      maxLength={11}
                       value={tempForm.sensorTag}
-                      onChange={(e) => setTempForm({ ...tempForm, sensorTag: e.target.value })}
+                      onChange={(e) => setTempForm({ ...tempForm, sensorTag: e.target.value.toUpperCase() })}
+                      placeholder="SNS-TMP-003"
                     />
                   </div>
 
@@ -1031,18 +1334,22 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                     >
                       <option value="">-- Select Linked Trip Sheet --</option>
                       {trips.map(t => <option key={t.id} value={t.tripNumber}>{t.tripNumber}</option>)}
-                      {!trips.length && <option value="TRP-2026-0001">TRP-2026-0001</option>}
                     </select>
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Cargo Description <span className="required">*</span></label>
-                    <input
-                      type="text"
+                    <label>Cargo Type <span className="required">*</span></label>
+                    <select
                       required
                       value={tempForm.cargoType}
                       onChange={(e) => setTempForm({ ...tempForm, cargoType: e.target.value })}
-                    />
+                    >
+                      <option value="">-- Select Cargo Type --</option>
+                      <option value="Silage Feedstock Substrate">Silage Feedstock Substrate</option>
+                      <option value="Biomass">Biomass</option>
+                      <option value="CBG">CBG</option>
+                      <option value="Organic Bio-Fertilizer">Organic Bio-Fertilizer</option>
+                    </select>
                   </div>
 
                   <div className="sco-form-group">
@@ -1074,7 +1381,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       step="0.1"
                       required
                       value={tempForm.ambientTempC}
-                      onChange={(e) => setTempForm({ ...tempForm, ambientTempC: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setTempForm({ ...tempForm, ambientTempC: e.target.value })}
                     />
                   </div>
                 </div>
@@ -1194,9 +1501,10 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                     <input
                       type="text"
                       required
+                      maxLength={14}
                       placeholder="e.g. TS 08 UB 7712"
                       value={routeForm.assignedVehicle}
-                      onChange={(e) => setRouteForm({ ...routeForm, assignedVehicle: e.target.value })}
+                      onChange={(e) => setRouteForm({ ...routeForm, assignedVehicle: formatIndianVehiclePlate(e.target.value) })}
                     />
                   </div>
 
@@ -1306,17 +1614,18 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   Farm-to-Plant Vehicle Trip Sheets
                 </h3>
                 <div className="d-flex align-items-center gap-2">
-                  <button onClick={() => exportToCSV(scopedTrips, "Trip_Sheets")} className="sco-btn-secondary">
+                  {renderSearchInput("Search trip sheets...")}
+                  <button onClick={() => exportToCSV(filteredTrips, "Trip_Sheets")} className="sco-btn-secondary">
                     <Download size={14} /> Export CSV
                   </button>
                 </div>
               </div>
 
               <div className="sco-card-body">
-                {scopedTrips.length === 0 ? (
+                {filteredTrips.length === 0 ? (
                   <div className="sco-empty-state">
                     <div className="icon"><Truck size={40} /></div>
-                    <h3>No Trip Sheets Dispatched</h3>
+                    <h3>{searchQuery ? "No Trip Sheets Match Your Search" : "No Trip Sheets Dispatched"}</h3>
                     <p>Bridge agricultural farm lots and processing facilities by generating your first trip sheet.</p>
                     <button onClick={handleOpenCreateTrip} className="sco-btn-primary">
                       <Plus size={16} /> Generate Trip Sheet
@@ -1338,7 +1647,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                         </tr>
                       </thead>
                       <tbody>
-                        {scopedTrips.map((t) => (
+                        {filteredTrips.map((t) => (
                           <tr key={t.id}>
                             <td style={{ fontWeight: "700" }}>{t.tripNumber}</td>
                             <td>{t.origin}</td>
@@ -1357,16 +1666,16 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                             <td style={{ textAlign: "right" }}>
                               <TableActionMenu
                                 actions={[
+                                  { label: "View Trip Sheet", icon: Eye, onClick: () => handleViewTrip(t) },
+                                  { label: "Edit Trip Sheet", icon: Edit2, onClick: () => handleOpenEditTrip(t) },
                                   {
                                     label: "Delete Trip Sheet",
                                     icon: Trash2,
                                     danger: true,
-                                    onClick: async () => {
-                                      if (window.confirm(`Delete ${t.tripNumber}?`)) {
-                                        await deleteVehicleTripSheet(t.id);
-                                        await loadAllData();
-                                      }
-                                    }
+                                    onClick: () => setPendingDelete({
+                                      label: t.tripNumber || "this trip sheet",
+                                      execute: async () => { await deleteVehicleTripSheet(t.id); await loadAllData(); }
+                                    })
                                   }
                                 ]}
                               />
@@ -1392,17 +1701,18 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   Heavy Commercial Driver Roster & Allocation
                 </h3>
                 <div className="d-flex align-items-center gap-2">
-                  <button onClick={() => exportToCSV(scopedDrivers, "Driver_Roster")} className="sco-btn-secondary">
+                  {renderSearchInput("Search drivers...")}
+                  <button onClick={() => exportToCSV(filteredDrivers, "Driver_Roster")} className="sco-btn-secondary">
                     <Download size={14} /> Export CSV
                   </button>
                 </div>
               </div>
 
               <div className="sco-card-body">
-                {scopedDrivers.length === 0 ? (
+                {filteredDrivers.length === 0 ? (
                   <div className="sco-empty-state">
                     <div className="icon"><User size={40} /></div>
-                    <h3>No Commercial Drivers Registered</h3>
+                    <h3>{searchQuery ? "No Drivers Match Your Search" : "No Commercial Drivers Registered"}</h3>
                     <p>Maintain heavy vehicle driver licenses, hazmat certifications, and availability status.</p>
                     <button onClick={handleOpenCreateDriver} className="sco-btn-primary">
                       <Plus size={16} /> Register Driver
@@ -1413,6 +1723,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                     <table className="sco-table">
                       <thead>
                         <tr>
+                          <th>Serial No.</th>
                           <th>Driver Name</th>
                           <th>Phone Contact</th>
                           <th>HCV Commercial License</th>
@@ -1424,12 +1735,13 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                         </tr>
                       </thead>
                       <tbody>
-                        {scopedDrivers.map((d) => (
+                        {filteredDrivers.map((d, index) => (
                           <tr key={d.id}>
+                            <td>{index + 1}</td>
                             <td style={{ fontWeight: "700" }}>{d.name}</td>
                             <td>{d.phone}</td>
                             <td style={{ fontFamily: "monospace" }}>{d.licenseNumber}</td>
-                            <td>{d.licenseExpiry}</td>
+                            <td>{d.licenseExpiry ? formatDateDDMMYYYY(d.licenseExpiry) : ""}</td>
                             <td>
                               <span className={`sco-badge ${d.hazmatCertified ? "badge-green" : "badge-slate"}`}>
                                 {d.hazmatCertified ? "Yes (CBG Hazmat)" : "Standard"}
@@ -1444,16 +1756,16 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                             <td style={{ textAlign: "right" }}>
                               <TableActionMenu
                                 actions={[
+                                  { label: "View Driver", icon: Eye, onClick: () => handleViewDriver(d) },
+                                  { label: "Edit Driver", icon: Edit2, onClick: () => handleOpenEditDriver(d) },
                                   {
                                     label: "Delete Driver",
                                     icon: Trash2,
                                     danger: true,
-                                    onClick: async () => {
-                                      if (window.confirm(`Delete ${d.name}?`)) {
-                                        await deleteDriver(d.id);
-                                        await loadAllData();
-                                      }
-                                    }
+                                    onClick: () => setPendingDelete({
+                                      label: d.name || "this driver",
+                                      execute: async () => { await deleteDriver(d.id); await loadAllData(); }
+                                    })
                                   }
                                 ]}
                               />
@@ -1479,17 +1791,18 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   Electronic Weighbridge Slip Logs
                 </h3>
                 <div className="d-flex align-items-center gap-2">
-                  <button onClick={() => exportToCSV(scopedWeighbridgeSlips, "Weighbridge_Slips")} className="sco-btn-secondary">
+                  {renderSearchInput("Search weighbridge slips...")}
+                  <button onClick={() => exportToCSV(filteredWeighbridgeSlips, "Weighbridge_Slips")} className="sco-btn-secondary">
                     <Download size={14} /> Export CSV
                   </button>
                 </div>
               </div>
 
               <div className="sco-card-body">
-                {scopedWeighbridgeSlips.length === 0 ? (
+                {filteredWeighbridgeSlips.length === 0 ? (
                   <div className="sco-empty-state">
                     <div className="icon"><Scale size={40} /></div>
-                    <h3>No Weighbridge Slips Recorded</h3>
+                    <h3>{searchQuery ? "No Weighbridge Slips Match Your Search" : "No Weighbridge Slips Recorded"}</h3>
                     <p>Reconcile gross, tare, and net tonnage for incoming feedstocks and outbound CBG.</p>
                     <button onClick={handleOpenCreateWeighbridge} className="sco-btn-primary">
                       <Plus size={16} /> Record Weighbridge Slip
@@ -1512,7 +1825,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                         </tr>
                       </thead>
                       <tbody>
-                        {scopedWeighbridgeSlips.map((w) => (
+                        {filteredWeighbridgeSlips.map((w) => (
                           <tr key={w.id}>
                             <td style={{ fontWeight: "700" }}>{w.slipNumber}</td>
                             <td style={{ color: "#2563eb", fontWeight: "600" }}>{w.tripNumber}</td>
@@ -1520,11 +1833,13 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                             <td>{w.inboundGrossMT} MT</td>
                             <td>{w.outboundTareMT} MT</td>
                             <td style={{ fontWeight: "800", color: "#0f172a" }}>{w.netWeightMT} MT</td>
-                            <td>{w.scaleTimestamp}</td>
+                            <td>{w.scaleTimestamp ? formatDateDDMMYYYY(w.scaleTimestamp) : ""}</td>
                             <td><span className="sco-badge badge-green">{w.status}</span></td>
                             <td style={{ textAlign: "right" }}>
                               <TableActionMenu
                                 actions={[
+                                  { label: "View Slip", icon: Eye, onClick: () => handleViewWeighbridge(w) },
+                                  { label: "Edit Slip", icon: Edit2, onClick: () => handleOpenEditWeighbridge(w) },
                                   {
                                     label: "Print Scale Slip",
                                     icon: Printer,
@@ -1534,12 +1849,10 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                                     label: "Delete Slip",
                                     icon: Trash2,
                                     danger: true,
-                                    onClick: async () => {
-                                      if (window.confirm(`Delete ${w.slipNumber}?`)) {
-                                        await deleteLogisticsWeighbridgeSlip(w.id);
-                                        await loadAllData();
-                                      }
-                                    }
+                                    onClick: () => setPendingDelete({
+                                      label: w.slipNumber || "this weighbridge slip",
+                                      execute: async () => { await deleteLogisticsWeighbridgeSlip(w.id); await loadAllData(); }
+                                    })
                                   }
                                 ]}
                               />
@@ -1564,13 +1877,14 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   <Navigation size={18} className="text-blue-600" />
                   Live Fleet Dispatch Corridors & Route Telemetry
                 </h3>
+                {renderSearchInput("Search routes...")}
               </div>
 
               <div className="sco-card-body">
-                {scopedRoutes.length === 0 ? (
+                {filteredRoutes.length === 0 ? (
                   <div className="sco-empty-state">
                     <div className="icon"><Navigation size={40} /></div>
-                    <h3>No Dispatch Corridors Recorded</h3>
+                    <h3>{searchQuery ? "No Routes Match Your Search" : "No Dispatch Corridors Recorded"}</h3>
                     <p>Track live telemetry, highway dispatch corridors, and transit ETAs across farm lots and plants.</p>
                     <button onClick={handleOpenCreateRoute} className="sco-btn-primary">
                       <Plus size={16} /> Add Route / Corridor
@@ -1578,7 +1892,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
                 ) : (
                   <div className="sco-routes-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: "20px" }}>
-                    {scopedRoutes.map((r) => (
+                    {filteredRoutes.map((r) => (
                       <div key={r.id} style={{ border: "1px solid #e2e8f0", borderRadius: "10px", padding: "18px", background: "#f8fafc", position: "relative" }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
                           <span className={`sco-badge ${r.badgeColor || "badge-blue"}`}>{r.corridorName}</span>
@@ -1588,8 +1902,9 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                             </span>
                             <TableActionMenu
                               actions={[
+                                { label: "View Corridor", icon: Eye, onClick: () => handleViewRoute(r) },
                                 { label: "Edit Corridor", icon: FileText, onClick: () => handleOpenEditRoute(r) },
-                                { label: "Delete Corridor", icon: Trash2, danger: true, onClick: () => handleDeleteRoute(r.id) }
+                                { label: "Delete Corridor", icon: Trash2, danger: true, onClick: () => handleDeleteRoute(r) }
                               ]}
                             />
                           </div>
@@ -1634,17 +1949,18 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   Perishables & Bio-Feedstock Transit Temperature Monitoring
                 </h3>
                 <div className="d-flex align-items-center gap-2">
-                  <button onClick={() => exportToCSV(scopedTempLogs, "Temperature_Logs")} className="sco-btn-secondary">
+                  {renderSearchInput("Search temperature logs...")}
+                  <button onClick={() => exportToCSV(filteredTempLogs, "Temperature_Logs")} className="sco-btn-secondary">
                     <Download size={14} /> Export CSV
                   </button>
                 </div>
               </div>
 
               <div className="sco-card-body">
-                {scopedTempLogs.length === 0 ? (
+                {filteredTempLogs.length === 0 ? (
                   <div className="sco-empty-state">
                     <div className="icon"><Thermometer size={40} /></div>
-                    <h3>No Temperature Logs Recorded</h3>
+                    <h3>{searchQuery ? "No Temperature Logs Match Your Search" : "No Temperature Logs Recorded"}</h3>
                     <p>Prevent feedstock self-heating and silage rotting through continuous IoT sensor temperature logs.</p>
                     <button onClick={handleOpenCreateTemp} className="sco-btn-primary">
                       <Plus size={16} /> Log Temperature Reading
@@ -1666,7 +1982,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                         </tr>
                       </thead>
                       <tbody>
-                        {scopedTempLogs.map((l) => (
+                        {filteredTempLogs.map((l) => (
                           <tr key={l.id}>
                             <td style={{ fontWeight: "700" }}>{l.sensorTag}</td>
                             <td style={{ color: "#2563eb", fontWeight: "600" }}>{l.tripNumber}</td>
@@ -1684,16 +2000,16 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                             <td style={{ textAlign: "right" }}>
                               <TableActionMenu
                                 actions={[
+                                  { label: "View Sensor Log", icon: Eye, onClick: () => handleViewTemp(l) },
+                                  { label: "Edit Sensor Log", icon: Edit2, onClick: () => handleOpenEditTemp(l) },
                                   {
                                     label: "Delete Sensor Log",
                                     icon: Trash2,
                                     danger: true,
-                                    onClick: async () => {
-                                      if (window.confirm(`Delete ${l.sensorTag}?`)) {
-                                        await deleteTransitTemperatureLog(l.id);
-                                        await loadAllData();
-                                      }
-                                    }
+                                    onClick: () => setPendingDelete({
+                                      label: l.sensorTag || "this sensor log",
+                                      execute: async () => { await deleteTransitTemperatureLog(l.id); await loadAllData(); }
+                                    })
                                   }
                                 ]}
                               />
@@ -1774,6 +2090,65 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </button>
                   <button onClick={() => setViewingSlip(null)} className="sco-btn-primary">
                     Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ────────────────────────────────────────────────────────────── */}
+          {/* GENERIC VIEW MODAL                                             */}
+          {/* ────────────────────────────────────────────────────────────── */}
+          {viewingRecord && (
+            <div className="sco-modal-overlay" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(15, 23, 42, 0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1050, padding: "20px" }} onClick={() => setViewingRecord(null)}>
+              <div className="sco-modal-card" style={{ background: "#ffffff", borderRadius: "14px", width: "100%", maxWidth: "560px", padding: "28px", boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.2)" }} onClick={(e) => e.stopPropagation()}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "2px solid #e2e8f0", paddingBottom: "14px", marginBottom: "18px" }}>
+                  <h3 style={{ fontSize: "18px", fontWeight: "800", color: "#0f172a", margin: 0 }}>{viewingRecord.title}</h3>
+                  <button onClick={() => setViewingRecord(null)} className="sco-btn-icon" aria-label="Close"><X size={18} /></button>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px 20px", fontSize: "13.5px" }}>
+                  {viewingRecord.fields.map(([label, value]) => (
+                    <div key={label}>
+                      <p style={{ margin: "0 0 2px 0", color: "#64748b", fontSize: "12px" }}>{label}</p>
+                      <p style={{ fontWeight: "600", color: "#0f172a", margin: 0 }}>{value === "" || value === null || value === undefined ? "—" : String(value)}</p>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "22px" }}>
+                  <button onClick={() => setViewingRecord(null)} className="sco-btn-primary">Close</button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ────────────────────────────────────────────────────────────── */}
+          {/* DELETE CONFIRMATION MODAL                                      */}
+          {/* ────────────────────────────────────────────────────────────── */}
+          {pendingDelete && (
+            <div className="sco-modal-overlay" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(15, 23, 42, 0.6)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1060, padding: "20px" }} onClick={() => setPendingDelete(null)}>
+              <div className="sco-modal-card" style={{ background: "#ffffff", borderRadius: "14px", width: "100%", maxWidth: "420px", padding: "28px", boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.2)" }} onClick={(e) => e.stopPropagation()} role="alertdialog" aria-modal="true" aria-label="Confirm deletion">
+                <div style={{ display: "flex", alignItems: "center", gap: "12px", marginBottom: "12px" }}>
+                  <span style={{ width: "44px", height: "44px", borderRadius: "50%", background: "#fee2e2", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <AlertTriangle size={22} color="#dc2626" />
+                  </span>
+                  <h3 style={{ fontSize: "17px", fontWeight: "800", color: "#0f172a", margin: 0 }}>Confirm Deletion</h3>
+                </div>
+                <p style={{ fontSize: "14px", color: "#475569", margin: "0 0 22px 0" }}>
+                  Are you sure you want to delete <strong>{pendingDelete.label}</strong>? This action cannot be undone.
+                </p>
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
+                  <button type="button" onClick={() => setPendingDelete(null)} className="sco-btn-secondary">Cancel</button>
+                  <button
+                    type="button"
+                    className="sco-btn-primary"
+                    style={{ background: "#dc2626" }}
+                    onClick={async () => {
+                      const action = pendingDelete.execute;
+                      setPendingDelete(null);
+                      if (action) await action();
+                    }}
+                  >
+                    <Trash2 size={16} /> Delete
                   </button>
                 </div>
               </div>

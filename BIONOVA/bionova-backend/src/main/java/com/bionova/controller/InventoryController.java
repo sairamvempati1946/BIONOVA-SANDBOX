@@ -56,8 +56,26 @@ public class InventoryController {
         return list;
     }
 
+    /** Agri & Feedstock: an expiry date that parses and lies in the past is rejected. */
+    private void validateItemExpiryDate(String expiryDate) {
+        if (expiryDate == null || expiryDate.isBlank()) return;
+        try {
+            java.time.LocalDate expiry = java.time.LocalDate.parse(expiryDate.trim().split("T")[0]);
+            if (expiry.isBefore(java.time.LocalDate.now())) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "Expiry date cannot be in the past. Please select today or a future date.");
+            }
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            throw e;
+        } catch (Exception ignored) {
+            // Unparseable legacy values are not rejected here.
+        }
+    }
+
     @PostMapping("/items")
     public ResponseEntity<InventoryItem> createItem(@RequestBody InventoryItem item) {
+        validateItemExpiryDate(item.getExpiryDate());
         item.setId(null);
         if (item.getPlantLocation() == null || item.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
@@ -76,6 +94,7 @@ public class InventoryController {
 
     @PutMapping("/items/{id}")
     public ResponseEntity<InventoryItem> updateItem(@PathVariable Long id, @RequestBody InventoryItem item) {
+        validateItemExpiryDate(item.getExpiryDate());
         return itemRepository.findById(id).map(existing -> {
             item.setId(id);
             return ResponseEntity.ok(itemRepository.save(item));

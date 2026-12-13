@@ -122,11 +122,18 @@ const EscrowFinancing = () => {
       alert("Please enter Signatory Authority.");
       return;
     }
+    const availableBalance = Number(formData.balance);
+    const cumulativeInflow = Number(formData.inflow);
+    const cumulativeOutflow = Number(formData.outflow);
+    if (cumulativeInflow + cumulativeOutflow > availableBalance) {
+      alert("Cumulative Inflow and Outflow cannot exceed the Available Balance.");
+      return;
+    }
     const cleanItem = {
       ...formData,
-      inflow: Number(formData.inflow),
-      outflow: Number(formData.outflow),
-      balance: Number(formData.balance),
+      inflow: cumulativeInflow,
+      outflow: cumulativeOutflow,
+      balance: availableBalance,
       dsraRequirement: Number(formData.dsraRequirement || 0)
     };
 

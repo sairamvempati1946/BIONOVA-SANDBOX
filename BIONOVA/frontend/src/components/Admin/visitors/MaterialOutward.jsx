@@ -105,6 +105,10 @@ const MaterialOutward = ({ onNavigate }) => {
       setSubmitError("Quantity / Unit is required.");
       return;
     }
+    if (!formData.dispatchChallanNo?.trim() || formData.dispatchChallanNo.trim().length < 4) {
+      setSubmitError("Outward Challan Number is mandatory (minimum 4 characters).");
+      return;
+    }
     if (!isValidIndianVehiclePlate(formData.vehicleNo)) {
       setSubmitError("Please enter a valid Indian Vehicle Plate No (e.g., TS 09 UB 9100, AP 09 AB 1234, 22 BH 1234 AA).");
       return;

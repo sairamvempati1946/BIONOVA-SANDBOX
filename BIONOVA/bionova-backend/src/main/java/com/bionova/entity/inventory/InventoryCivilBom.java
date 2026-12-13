@@ -127,7 +127,11 @@ public class InventoryCivilBom {
     @Column(name = "inspection_status", length = 50)
     private String inspectionStatus;
 
-    @Transient
+    // Persisted columns (previously @Transient, so edited grade/stock/structure
+    // values were lost on every reload). Existing rows keep working: null
+    // grades serialize as "", null stock falls back to planned - issued.
+    @JsonAlias("grade_spec")
+    @Column(name = "grade_spec", length = 150)
     private String gradeSpec;
 
     @JsonProperty("gradeSpec")
@@ -140,7 +144,8 @@ public class InventoryCivilBom {
         return this.gradeSpec != null ? this.gradeSpec : "";
     }
 
-    @Transient
+    @JsonAlias("current_stock")
+    @Column(name = "current_stock")
     private Double currentStock;
 
     @JsonProperty("currentStock")
@@ -156,7 +161,8 @@ public class InventoryCivilBom {
         return Math.max(0, p - i);
     }
 
-    @Transient
+    @JsonAlias("procured_qty")
+    @Column(name = "procured_qty")
     private Double procuredQty;
 
     @JsonProperty("procuredQty")
@@ -169,7 +175,8 @@ public class InventoryCivilBom {
         return this.procuredQty != null ? this.procuredQty : (this.plannedQty != null ? this.plannedQty : 0.0);
     }
 
-    @Transient
+    @JsonAlias({"allocated_structure", "target_structure"})
+    @Column(name = "allocated_structure", length = 255)
     private String allocatedStructure;
 
     @JsonProperty("allocatedStructure")
@@ -179,7 +186,17 @@ public class InventoryCivilBom {
 
     @JsonProperty("allocatedStructure")
     public String getAllocatedStructure() {
-        return this.allocatedStructure != null ? this.allocatedStructure : (this.stage != null ? this.stage : "");
+        return this.allocatedStructure != null ? this.allocatedStructure : "";
+    }
+
+    @JsonProperty("targetStructure")
+    public void setTargetStructure(String targetStructure) {
+        if (targetStructure != null) this.allocatedStructure = targetStructure;
+    }
+
+    @JsonProperty("targetStructure")
+    public String getTargetStructure() {
+        return this.allocatedStructure != null ? this.allocatedStructure : "";
     }
 
     @JsonAlias("plant_location")

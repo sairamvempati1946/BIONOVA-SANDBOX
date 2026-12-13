@@ -1,4 +1,6 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
+import { validateIndianMobile } from "../../../utils/validation";
 import {
   Calendar,
   Clock,
@@ -22,7 +24,19 @@ import {
 } from "./visitorData";
 import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
+const parseAppointmentTime = (value) => {
+  const match = String(value || "").trim().match(/^(0?[1-9]|1[0-2]):([0-5]\d)\s?(AM|PM)$/i);
+  if (!match) return null;
+  let hours = Number(match[1]) % 12;
+  if (match[3].toUpperCase() === "PM") hours += 12;
+  return hours * 60 + Number(match[2]);
+};
+
 const AppointmentManagement = ({ onNavigate }) => {
+  const navigate = useNavigate();
+  // Fall back to direct route navigation when no onNavigate prop is supplied,
+  // so actions never throw (blank page) on a missing callback.
+  const goToSubmodule = onNavigate || ((key) => navigate(`/visitor-management/${key}`));
   const plantScope = getUserPlantScope();
   const [plants, setPlants] = useState([]);
   const defaultPlant = plantScope.isPlantRestricted ? plantScope.userPltNm : "";
@@ -64,15 +78,34 @@ const AppointmentManagement = ({ onNavigate }) => {
 
   const handleCreateAppointment = (e) => {
     e.preventDefault();
-    if (!formData.visitorName.trim()) return;
-    if (formData.phone && !/^[6-9]\d{9}$/.test(formData.phone.trim())) {
-      alert("Please enter a valid 10-digit Indian mobile number starting with 6-9.");
+    if (!formData.visitorName.trim() || !formData.organization.trim() || !formData.hostEmployee.trim() || !formData.scheduledDate || !formData.scheduledTime.trim() || !formData.venue.trim() || !formData.type || !formData.plantLocation) {
+      alert("Visitor, organization, host name, date, time slot, venue, appointment type, and plant facility are required.");
+      return;
+    }
+    const slot = formData.scheduledTime.trim().match(/^(.+?)\s*-\s*(.+)$/);
+    const slotStart = slot ? parseAppointmentTime(slot[1]) : null;
+    const slotEnd = slot ? parseAppointmentTime(slot[2]) : null;
+    if (slotStart === null || slotEnd === null || slotEnd <= slotStart) {
+      alert("Select a valid appointment time slot, for example 11:00 AM - 01:00 PM.");
+      return;
+    }
+    const availablePlantNames = plants.map((plant) => plant.pltNm || plant.plantNm || plant.name);
+    if (plantScope.isPlantRestricted
+      ? formData.plantLocation !== plantScope.userPltNm
+      : !availablePlantNames.includes(formData.plantLocation)) {
+      alert("Please select a valid Plant Facility.");
+      return;
+    }
+    const phoneCheck = validateIndianMobile(formData.phone, { required: false });
+    if (!phoneCheck.valid) {
+      alert("Please enter a valid 10-digit Indian mobile number starting with 6-9 (no leading 0).");
       return;
     }
 
     const newApt = {
       id: `APT-2026-${440 + appointments.length + 1}`,
-      ...formData
+      ...formData,
+      status: "Pending Approval"
     };
 
     const updated = [newApt, ...appointments];
@@ -92,10 +125,11 @@ const AppointmentManagement = ({ onNavigate }) => {
       sendNotification: true
     });
     setIsModalOpen(false);
+    goToSubmodule("approvals");
   };
 
   const handleStatusChange = (id, newStatus) => {
-    const updated = appointments.map((a) => (a.id === id ? { ...a, status: newStatus } : a));
+    const updated = appointments.map((a) => (a.id === id ? { ...a, status: newStatus, reviewedAt: new Date().toISOString() } : a));
     setAppointments(updated);
     saveStoredData(STORAGE_KEYS.APPOINTMENTS, updated);
   };
@@ -106,9 +140,9 @@ const AppointmentManagement = ({ onNavigate }) => {
 
   const filtered = scopedAppointments.filter(
     (a) =>
-      a.visitorName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      a.organization.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      a.hostEmployee.toLowerCase().includes(searchTerm.toLowerCase())
+      String(a.visitorName || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(a.organization || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(a.hostEmployee || "").toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -181,7 +215,7 @@ const AppointmentManagement = ({ onNavigate }) => {
               gap: "20px",
               marginBottom: "24px"
             }}>
-              <div>
+        <div>
                 <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
                   Visitor Name *
                 </label>
@@ -218,7 +252,7 @@ const AppointmentManagement = ({ onNavigate }) => {
                   maxLength={10}
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.phone}
-                  onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, "").replace(/^[0-5]+/, "").slice(0, 10) })}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })}
                   placeholder="e.g. 9876543210"
                 />
               </div>
@@ -233,6 +267,7 @@ const AppointmentManagement = ({ onNavigate }) => {
                   value={formData.hostEmployee}
                   onChange={(e) => setFormData({ ...formData, hostEmployee: e.target.value })}
                   placeholder="e.g. Rajesh Kumar"
+                  required
                 />
               </div>
 
@@ -415,7 +450,7 @@ const AppointmentManagement = ({ onNavigate }) => {
                           {apt.id}
                         </span>
                         <span
-                          className={`vm-status-badge ${apt.status === "Confirmed" ? "badge-cleared" : "badge-pending"
+                          className={`vm-status-badge ${apt.status === "Confirmed" || apt.status === "Approved" ? "badge-cleared" : apt.status === "Rejected" || apt.status === "Cancelled" ? "badge-danger" : "badge-pending"
                             }`}
                         >
                           {apt.status}
@@ -442,7 +477,7 @@ const AppointmentManagement = ({ onNavigate }) => {
                         </div>
                         <div className="d-flex align-items-center gap-2">
                           <UserCheck size={13} className="text-indigo-500 flex-shrink-0" />
-                          <span>Host: {apt.hostEmployee}</span>
+                          <span>Host: {apt.hostEmployee || "Host not assigned"}</span>
                         </div>
                       </div>
                     </div>
@@ -450,7 +485,8 @@ const AppointmentManagement = ({ onNavigate }) => {
                     <div className="d-flex justify-content-between align-items-center pt-3 mt-3 border-t border-slate-100">
                       <span className="text-xs font-semibold text-slate-500">{apt.type}</span>
                       <div className="d-flex gap-1">
-                        {apt.status !== "Confirmed" && (
+                        {/* Confirm approves a pending appointment; Cancel declines/cancels it. */}
+                        {['Pending', 'Pending Approval', 'Scheduled'].includes(apt.status) && (
                           <button
                             onClick={() => handleStatusChange(apt.id, "Confirmed")}
                             className="vm-btn-secondary text-xs"
@@ -459,7 +495,7 @@ const AppointmentManagement = ({ onNavigate }) => {
                             Confirm
                           </button>
                         )}
-                        {apt.status !== "Cancelled" && (
+                        {!['Cancelled', 'Rejected'].includes(apt.status) && (
                           <button
                             onClick={() => handleStatusChange(apt.id, "Cancelled")}
                             className="vm-btn-secondary text-xs"

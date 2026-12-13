@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { getRevenueRecords, saveRevenueRecord, deleteRevenueRecord } from "./executiveApi";
 import TableActionMenu from "../../TableActionMenu.jsx";
+import { fetchActivePlants } from "../../../utils/plantContext";
 
 const INITIAL_TRANSACTIONS = [];
 
@@ -39,11 +40,17 @@ const STREAMS = [
 const MultiStreamRevenue = () => {
   const [viewRecord, setViewRecord] = useState(null);
   const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS);
+  const [plants, setPlants] = useState([]);
 
   useEffect(() => {
     getRevenueRecords().then(data => {
-      if (Array.isArray(data) && data.length > 0) setTransactions(data);
+      if (Array.isArray(data)) setTransactions(data);
     }).catch(err => console.warn("Failed to load revenue records:", err));
+  }, []);
+  useEffect(() => {
+    fetchActivePlants().then(data => {
+      if (Array.isArray(data)) setPlants(data);
+    }).catch(err => console.warn("Failed to load plant sites:", err));
   }, []);
   const [searchQuery, setSearchQuery] = useState("");
   const [streamFilter, setStreamFilter] = useState("All Streams");
@@ -62,14 +69,14 @@ const MultiStreamRevenue = () => {
     dueDate: "",
     paymentStatus: "",
     utr: "",
-    plant: "Plant 1 - Hyderabad East"
+    plant: ""
   });
 
   const filteredTransactions = transactions.filter((t) => {
     const matchesSearch =
-      t.offtaker.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      t.plant.toLowerCase().includes(searchQuery.toLowerCase());
+      String(t.offtaker || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(t.id ?? "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(t.plant || "").toLowerCase().includes(searchQuery.toLowerCase());
     const matchesStream = streamFilter === "All Streams" || t.stream === streamFilter;
     const matchesStatus = statusFilter === "All" || t.paymentStatus === statusFilter;
     return matchesSearch && matchesStream && matchesStatus;
@@ -87,10 +94,10 @@ const MultiStreamRevenue = () => {
     .reduce((sum, t) => sum + Number(t.amount || 0), 0);
 
   // Breakdown by stream
-  const cbgTotal = transactions.filter((t) => t.stream.includes("Biogas")).reduce((s, t) => s + t.amount, 0);
-  const fomTotal = transactions.filter((t) => t.stream.includes("Manure")).reduce((s, t) => s + t.amount, 0);
-  const cerTotal = transactions.filter((t) => t.stream.includes("Carbon")).reduce((s, t) => s + t.amount, 0);
-  const tipTotal = transactions.filter((t) => t.stream.includes("Tipping")).reduce((s, t) => s + t.amount, 0);
+  const cbgTotal = transactions.filter((t) => String(t.stream || "").includes("Biogas")).reduce((s, t) => s + Number(t.amount || 0), 0);
+  const fomTotal = transactions.filter((t) => String(t.stream || "").includes("Manure")).reduce((s, t) => s + Number(t.amount || 0), 0);
+  const cerTotal = transactions.filter((t) => String(t.stream || "").includes("Carbon")).reduce((s, t) => s + Number(t.amount || 0), 0);
+  const tipTotal = transactions.filter((t) => String(t.stream || "").includes("Tipping")).reduce((s, t) => s + Number(t.amount || 0), 0);
 
   const handleOpenModal = (item = null) => {
     if (item) {
@@ -98,19 +105,24 @@ const MultiStreamRevenue = () => {
       setFormData(item);
     } else {
       setEditingItem(null);
-      const nextId = `REV-INV-2026-${transactions.length + 120}`;
+      const currentYear = new Date().getFullYear();
+      const lastSequence = transactions.reduce((max, transaction) => {
+        const match = String(transaction.id || "").match(new RegExp(`^REV-INV-${currentYear}-(\\d+)$`));
+        return match ? Math.max(max, Number(match[1])) : max;
+      }, 120);
+      const nextId = `REV-INV-${currentYear}-${lastSequence + 1}`;
       setFormData({
         id: nextId,
         stream: "",
         offtaker: "",
-        volume: "100.0 MT",
+        volume: "",
         unitRate: "₹76.00 / kg",
-        amount: 7600000,
+        amount: "",
         invoiceDate: new Date().toISOString().split("T")[0],
-        dueDate: "2026-12-15",
+        dueDate: "",
         paymentStatus: "",
-        utr: "-",
-        plant: "Plant 1 - Hyderabad East"
+        utr: "",
+        plant: ""
       });
     }
     setIsModalOpen(true);
@@ -120,6 +132,10 @@ const MultiStreamRevenue = () => {
     e.preventDefault();
     if (!formData.offtaker || !formData.amount) {
       alert("Please provide Offtaker and Amount.");
+      return;
+    }
+    if (!formData.paymentStatus) {
+      alert("Payment Status is mandatory. Please select a Payment Status.");
       return;
     }
     if (!formData.utr || !formData.utr.trim()) {
@@ -132,7 +148,7 @@ const MultiStreamRevenue = () => {
     };
 
     if (editingItem) {
-      saveRevenueRecord(cleanItem, editingItem.id).then(res => {
+      saveRevenueRecord(cleanItem, editingItem.dbId ?? editingItem.id).then(res => {
         if (res) setTransactions(prev => prev.map(t => t.id === editingItem.id ? res : t));
       }).catch(err => console.warn(err));
       setTransactions((prev) =>
@@ -149,7 +165,9 @@ const MultiStreamRevenue = () => {
 
   const handleDelete = (id) => {
     if (window.confirm(`Delete revenue invoice ${id}?`)) {
-      deleteRevenueRecord(id).catch(err => console.warn(err));
+      const trans = transactions.find((t) => String(t.id) === String(id));
+      const dbId = trans?.dbId ?? trans?.id ?? id;
+      deleteRevenueRecord(dbId).catch(err => console.warn(err));
       setTransactions((prev) => prev.filter((t) => t.id !== id));
     }
   };
@@ -271,9 +289,9 @@ const MultiStreamRevenue = () => {
                   <input
                     type="text"
                     required
+                    readOnly
                     value={formData.id}
-                    onChange={(e) => setFormData({ ...formData, id: e.target.value })}
-                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#f8fafc", boxSizing: "border-box", fontFamily: "monospace" }}
                   />
                 </div>
 
@@ -311,14 +329,24 @@ const MultiStreamRevenue = () => {
 
                 <div>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                    Plant Site
+                    Plant Site <span style={{ color: "#ef4444" }}>*</span>
                   </label>
-                  <input
-                    type="text"
+                  <select
+                    required
                     value={formData.plant}
                     onChange={(e) => setFormData({ ...formData, plant: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
-                  />
+                  >
+                    <option value="">-- Select Plant Site --</option>
+                    {plants.map((p, index) => {
+                      const name = p.pltNm || p.plantNm || p.plantName || p.name || "";
+                      const id = p.pltId || p.plantId || p.id || name || index;
+                      return name ? <option key={id} value={name}>{name}</option> : null;
+                    })}
+                    {formData.plant && !plants.some(p => (p.pltNm || p.plantNm || p.plantName || p.name) === formData.plant) && (
+                      <option value={formData.plant}>{formData.plant}</option>
+                    )}
+                  </select>
                 </div>
 
                 <div>
@@ -401,9 +429,10 @@ const MultiStreamRevenue = () => {
 
                 <div>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                    Payment Status
+                    Payment Status <span style={{ color: "#ef4444" }}>*</span>
                   </label>
                   <select
+                    required
                     value={formData.paymentStatus}
                     onChange={(e) => setFormData({ ...formData, paymentStatus: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}

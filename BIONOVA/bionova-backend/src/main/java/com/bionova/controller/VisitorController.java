@@ -43,6 +43,52 @@ public class VisitorController {
     @Autowired
     private PlantScopeService plantScopeService;
 
+    /**
+     * Server-side mirror of the frontend visitor validation:
+     * mobile must be 10 digits starting 6-9 (a leading 0 / extra digits are
+     * rejected, not repaired) and Govt ID must match its document type.
+     * Only validates values that are present, so legacy records stay editable.
+     */
+    private void validateVisitorContact(String phone, String govtIdType, String govtId) {
+        if (phone != null && !phone.isBlank()) {
+            String digits = phone.replaceAll("\\D", "");
+            if (digits.length() == 12 && digits.startsWith("91")) {
+                digits = digits.substring(2);
+            }
+            if (!digits.matches("^[6-9]\\d{9}$")) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "Phone number must be 10 digits starting with 6, 7, 8, or 9.");
+            }
+        }
+        if (govtIdType != null && !govtIdType.isBlank() && govtId != null && !govtId.isBlank()) {
+            String type = govtIdType.toUpperCase(Locale.ROOT);
+            String number = govtId.contains(":") ? govtId.substring(govtId.indexOf(':') + 1).trim() : govtId.trim();
+            boolean valid;
+            String message;
+            if (type.contains("AADHAAR")) {
+                valid = number.replaceAll("[\\s-]", "").matches("^[2-9]\\d{11}$");
+                message = "Aadhaar Number must be exactly 12 digits starting with 2-9.";
+            } else if (type.contains("PAN")) {
+                valid = number.matches("(?i)^[A-Z]{5}\\d{4}[A-Z]$");
+                message = "PAN Number must be in valid format (e.g., ABCDE1234F).";
+            } else if (type.contains("PASSPORT")) {
+                valid = number.replaceAll("[\\s-]", "").matches("(?i)^[A-Z]\\d{7}$");
+                message = "Passport Number must be 1 letter followed by 7 digits.";
+            } else if (type.contains("DRIVING") || type.contains("LICENSE") || type.contains("LICENCE")) {
+                valid = number.toUpperCase(Locale.ROOT).matches("^(DL[:\\s-]*)?[A-Z]{2}[ -]?\\d{2}[ -]?(19|20)\\d{2}[ -]?\\d{6,7}$");
+                message = "Driving License must be in valid format (e.g., TS09-2015-0048123).";
+            } else {
+                valid = number.matches("^[A-Za-z0-9][A-Za-z0-9\\-/]{4,19}$");
+                message = "Government ID must be 5-20 alphanumeric characters.";
+            }
+            if (!valid) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST, message);
+            }
+        }
+    }
+
     // --- Dashboard Summary Stats ---
     @GetMapping("/dashboard-stats")
     public ResponseEntity<Map<String, Object>> getDashboardStats(@RequestParam(required = false) String plantLocation) {
@@ -102,6 +148,7 @@ public class VisitorController {
 
     @PostMapping("/records")
     public ResponseEntity<VisitorRecord> createRecord(@RequestBody VisitorRecord record) {
+        validateVisitorContact(record.getPhone(), record.getGovtIdType(), record.getGovtId());
         record.setId(null);
         if (record.getPlantLocation() == null || record.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
@@ -118,6 +165,7 @@ public class VisitorController {
 
     @PutMapping("/records/{id}")
     public ResponseEntity<VisitorRecord> updateRecord(@PathVariable Long id, @RequestBody VisitorRecord updated) {
+        validateVisitorContact(updated.getPhone(), updated.getGovtIdType(), updated.getGovtId());
         return recordRepository.findById(id).map(r -> {
             r.setName(updated.getName());
             r.setPhone(updated.getPhone());
@@ -311,8 +359,49 @@ public class VisitorController {
         return list;
     }
 
+    /** Indian vehicle plate (standard RTO or Bharat series) validation. */
+    private void validateVehiclePlateValue(String value, String label, boolean required) {
+        if (value == null || value.isBlank()) {
+            if (required) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST, label + " is mandatory.");
+            }
+            return;
+        }
+        String plate = value.trim().toUpperCase(Locale.ROOT);
+        boolean isRtoPlate = plate.matches("^[A-Z]{2}[ -]?[0-9]{1,2}[ -]?[A-Z]{1,3}[ -]?[0-9]{4}$");
+        boolean isBhPlate = plate.matches("^[0-9]{2}[ -]?BH[ -]?[0-9]{4}[ -]?[A-Z]{1,2}$");
+        if (!isRtoPlate && !isBhPlate) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    label + " must be a valid Indian Vehicle Number (e.g., TS 08 UB 7712 or 22 BH 1234 AA).");
+        }
+    }
+
+    /** Driver phone (strict 10-digit) + driving licence format, checked when present. */
+    private void validateVehicleEntry(String phone, String licenseNo) {
+        validateVisitorContact(phone, null, null);
+        if (licenseNo != null && !licenseNo.isBlank()) {
+            String lic = licenseNo.trim().toUpperCase(Locale.ROOT);
+            if (!lic.matches("^(DL[:\\s-]*)?[A-Z]{2}[ -]?\\d{2}[ -]?(19|20)\\d{2}[ -]?\\d{6,7}$")) {
+                throw new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.BAD_REQUEST,
+                        "Driver License Number must be in valid format (e.g., TS09-2015-0048123).");
+            }
+        }
+    }
+
+    private void validateSafetyOfficer(String inductedBy) {
+        if (inductedBy == null || inductedBy.isBlank()) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Induction Officer (HSE) is mandatory.");
+        }
+    }
+
     @PostMapping("/vehicles")
     public ResponseEntity<VisitorVehicle> createVehicle(@RequestBody VisitorVehicle v) {
+        validateVehicleEntry(v.getPhone(), v.getLicenseNo());
         v.setId(null);
         if (v.getPlantLocation() == null || v.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
@@ -327,6 +416,7 @@ public class VisitorController {
 
     @PutMapping("/vehicles/{id}")
     public ResponseEntity<VisitorVehicle> updateVehicle(@PathVariable Long id, @RequestBody VisitorVehicle updated) {
+        validateVehicleEntry(updated.getPhone(), updated.getLicenseNo());
         return vehicleRepository.findById(id).map(v -> {
             v.setVehicleNo(updated.getVehicleNo());
             v.setType(updated.getType());
@@ -370,6 +460,7 @@ public class VisitorController {
 
     @PostMapping("/material-inward")
     public ResponseEntity<VisitorMaterialInward> createMaterialInward(@RequestBody VisitorMaterialInward mat) {
+        validateVehiclePlateValue(mat.getDeliveryCarrier(), "Vehicle Number", true);
         mat.setId(null);
         if (mat.getPlantLocation() == null || mat.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
@@ -384,6 +475,7 @@ public class VisitorController {
 
     @PutMapping("/material-inward/{id}")
     public ResponseEntity<VisitorMaterialInward> updateMaterialInward(@PathVariable Long id, @RequestBody VisitorMaterialInward updated) {
+        validateVehiclePlateValue(updated.getDeliveryCarrier(), "Vehicle Number", true);
         return materialInwardRepository.findById(id).map(m -> {
             m.setDate(updated.getDate());
             m.setTime(updated.getTime());
@@ -425,6 +517,7 @@ public class VisitorController {
 
     @PostMapping("/material-outward")
     public ResponseEntity<VisitorMaterialOutward> createMaterialOutward(@RequestBody VisitorMaterialOutward mat) {
+        validateVehiclePlateValue(mat.getVehicleNo(), "Vehicle Number", true);
         mat.setId(null);
         if (mat.getPlantLocation() == null || mat.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
@@ -439,6 +532,7 @@ public class VisitorController {
 
     @PutMapping("/material-outward/{id}")
     public ResponseEntity<VisitorMaterialOutward> updateMaterialOutward(@PathVariable Long id, @RequestBody VisitorMaterialOutward updated) {
+        validateVehiclePlateValue(updated.getVehicleNo(), "Vehicle Number", true);
         return materialOutwardRepository.findById(id).map(m -> {
             m.setDate(updated.getDate());
             m.setTime(updated.getTime());
@@ -480,6 +574,7 @@ public class VisitorController {
 
     @PostMapping("/safety-clearances")
     public ResponseEntity<VisitorSafetyClearance> createSafetyClearance(@RequestBody VisitorSafetyClearance sc) {
+        validateSafetyOfficer(sc.getInductedBy());
         sc.setId(null);
         if (sc.getPlantLocation() == null || sc.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
@@ -494,6 +589,7 @@ public class VisitorController {
 
     @PutMapping("/safety-clearances/{id}")
     public ResponseEntity<VisitorSafetyClearance> updateSafetyClearance(@PathVariable Long id, @RequestBody VisitorSafetyClearance updated) {
+        validateSafetyOfficer(updated.getInductedBy());
         return safetyClearanceRepository.findById(id).map(s -> {
             s.setVisitorName(updated.getVisitorName());
             s.setOrganization(updated.getOrganization());
@@ -523,6 +619,10 @@ public class VisitorController {
     public ResponseEntity<VisitorConfig> getConfig() {
         String userPlant = plantScopeService.resolveUserPlantName();
         List<VisitorConfig> configs = configRepository.findAll();
+        // Deterministic row selection (lowest id first) in GET and PUT alike:
+        // heap order changes after UPDATE, so unsorted findFirst could return
+        // different duplicate config rows between calls.
+        configs.sort(java.util.Comparator.comparing(c -> c.getId() == null ? Long.MAX_VALUE : c.getId()));
         if (userPlant != null && !userPlant.isBlank()) {
             Optional<VisitorConfig> matched = configs.stream()
                     .filter(c -> plantScopeService.isPlantMatch(c.getPlantName(), userPlant))
@@ -550,10 +650,14 @@ public class VisitorController {
     public ResponseEntity<VisitorConfig> updateConfig(@RequestBody VisitorConfig updated) {
         String userPlant = plantScopeService.resolveUserPlantName();
         List<VisitorConfig> configs = configRepository.findAll();
+        configs.sort(java.util.Comparator.comparing(c -> c.getId() == null ? Long.MAX_VALUE : c.getId()));
         VisitorConfig c = configs.stream()
                 .filter(cfg -> userPlant == null || plantScopeService.isPlantMatch(cfg.getPlantName(), userPlant))
                 .findFirst()
-                .orElse(configs.isEmpty() ? new VisitorConfig() : new VisitorConfig());
+                // Fall back to the same first row GET returns; previously this
+                // created a new orphan row on every save, so updates (incl.
+                // blacklistedVisitors) never persisted to the row being read.
+                .orElseGet(() -> configs.isEmpty() ? new VisitorConfig() : configs.get(0));
         c.setPlantName(updated.getPlantName() != null && !updated.getPlantName().isBlank() ? updated.getPlantName() : (userPlant != null ? userPlant : "BioNova Biogas Complex"));
         c.setMaxPassDurationHours(updated.getMaxPassDurationHours());
         c.setGateOpeningTime(updated.getGateOpeningTime());

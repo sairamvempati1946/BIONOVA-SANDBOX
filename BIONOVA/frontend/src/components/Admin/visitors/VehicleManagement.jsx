@@ -29,7 +29,8 @@ import {
   validateVehiclePlate,
   validatePersonName,
   validateDrivingLicense,
-  validateWeighbridgeSlip
+  validateWeighbridgeSlip,
+  validateIndianMobile
 } from "../../../utils/validation";
 
 const getEmptyVehicleForm = () => ({
@@ -134,6 +135,12 @@ const VehicleManagement = ({ onNavigate }) => {
     const licenseCheck = validateDrivingLicense(formData.licenseNo, { required: true });
     if (!licenseCheck.valid) {
       alert(licenseCheck.message);
+      return;
+    }
+
+    const phoneCheck = validateIndianMobile(formData.phone, { required: false });
+    if (!phoneCheck.valid) {
+      alert("Driver phone must be a valid 10-digit Indian mobile number starting with 6-9 (no leading 0).");
       return;
     }
 

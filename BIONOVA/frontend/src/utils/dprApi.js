@@ -36,7 +36,7 @@ export async function getDPRProjectOptions() {
     ]);
     if (Array.isArray(plantsRes)) {
       plantsRes.forEach(pl => {
-        const label = pl.pltNm || pl.plantName || pl.name;
+        const label = pl.pltNm || pl.plantNm || pl.plantName || pl.plant_name || pl.plt_name || pl.name;
         if (label) names.add(label);
       });
     }

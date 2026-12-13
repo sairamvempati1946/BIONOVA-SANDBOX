@@ -38,7 +38,18 @@ import {
   allocateBackendSku
 } from "./skuService";
 
-const STORAGE_KEY = "bionova_civil_materials_bom_v1";
+// UOM options allowed per material category. The UOM dropdown only offers
+// these for the selected category (previously every UOM was always shown).
+const ALL_UOMS = ["MT", "Cu.m", "Bags (50Kg)", "Lengths", "Kg", "Nos"];
+const CATEGORY_UOM_MAP = {
+  "Concrete Grades": ["Cu.m"],
+  "TMT Rebars": ["MT", "Lengths", "Kg"],
+  "Structural Steel": ["MT", "Lengths", "Kg"],
+  "Cement & Aggregates": ["Bags (50Kg)", "Cu.m", "MT"],
+  "Mechanical Equipment": ["Nos"],
+  "Electrical & Power": ["Nos"]
+};
+const getUomOptionsForCategory = (category) => CATEGORY_UOM_MAP[category] || ALL_UOMS;
 
 const CivilMaterialsBOM = ({ screenPerm }) => {
   const [materials, setMaterials] = useState([]);
@@ -79,7 +90,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
     yardLocation: "",
     unitCost: 0,
     supplier: "",
-    status: "Adequate",
+    status: "",
     notes: ""
   });
 
@@ -96,6 +107,15 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
   const updateSpecAndSku = (field, val) => {
     setFormData(prev => {
       const updated = { ...prev, [field]: val };
+      // Dependent selections must not survive a discipline/item change:
+      // Item Codes are filtered by discipline, so clear a now-invalid item
+      // (and its specification) instead of keeping a stale SKU segment.
+      if (field === "discipline") {
+        updated.item = "";
+        updated.specification = "";
+      } else if (field === "item") {
+        updated.specification = "";
+      }
       const skuParts = String(prev.code || prev.sku || "").split("-");
       const serialToUse = modalMode === "add"
         ? nextSerial
@@ -107,6 +127,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
       }, serialToUse);
       updated.code = preview.sku;
       updated.sku = preview.sku;
+      updated.specCode = preview.sku;
       return updated;
     });
   };
@@ -115,10 +136,8 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
   const [usageQty, setUsageQty] = useState("");
   const [usageStructure, setUsageStructure] = useState("");
 
-  // Save to localStorage
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(materials));
-  }, [materials]);
+  // Materials are loaded from the API on mount; do not mirror the initial
+  // empty array into localStorage (it overwrote the cache before fetch).
 
   const plantScope = getUserPlantScope();
 
@@ -184,7 +203,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
       plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       unitCost: "",
       supplier: "",
-      status: "Adequate",
+      status: "",
       notes: ""
     });
     setIsModalOpen(true);
@@ -232,7 +251,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
 
   const handleSaveForm = async (e) => {
     e.preventDefault();
-    if (modalMode === "add" && (!formData.discipline || !formData.item || !formData.specification)) {
+    if (!formData.discipline || !formData.item || !formData.specification) {
       alert("Please select Discipline, Item, and Specification.");
       return;
     }
@@ -273,6 +292,13 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
         }
       }
     }
+    const requiredQty = Number(formData.bomRequiredQty) || 0;
+    const stockQty = Number(formData.currentStock) || 0;
+    const computedStatus = stockQty <= 0
+      ? "Critical Shortage"
+      : stockQty < requiredQty * 0.15
+        ? "Reorder Needed"
+        : "Adequate";
 
     if (modalMode === "add") {
       try {
@@ -300,12 +326,15 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
           unitCost: Number(formData.unitCost) || 0,
           costPerUnit: Number(formData.unitCost) || 0,
           targetStructure: formData.allocatedStructure || "",
-          deliveryStatus: formData.status || "Adequate"
+          status: computedStatus,
+          deliveryStatus: computedStatus
         };
         const res = await saveCivilMaterial(cleanItem);
         if (res && res.id) {
           setMaterials(prev => [res, ...prev.filter(m => m.id !== res.id)]);
           setIsModalOpen(false);
+        } else {
+          alert("Failed to save BOM item to database. Please try again.");
         }
       } catch (err) {
         console.error("Failed to save civil material:", err);
@@ -315,6 +344,8 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
       try {
         const cleanItem = {
           ...formData,
+          code: formData.code || formData.specCode || "",
+          sku: formData.code || formData.sku || formData.specCode || "",
           specCode: formData.code || formData.specCode || "",
           name: formData.name.trim(),
           materialName: formData.name.trim(),
@@ -329,10 +360,19 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
           unitCost: Number(formData.unitCost) || 0,
           costPerUnit: Number(formData.unitCost) || 0,
           targetStructure: formData.allocatedStructure || "",
-          deliveryStatus: formData.status || "Adequate"
+          allocatedStructure: formData.allocatedStructure || "",
+          status: computedStatus,
+          deliveryStatus: computedStatus
         };
         const res = await saveCivilMaterial(cleanItem, selectedMaterial.id);
-        setMaterials(prev => prev.map(m => String(m.id) === String(selectedMaterial.id) ? { ...m, ...cleanItem, ...(res || {}), id: selectedMaterial.id } : m));
+        if (!res) {
+          alert("Failed to update BOM item in database. Please try again.");
+          getCivilMaterials().then((data) => { if (Array.isArray(data)) setMaterials(data); }).catch(() => {});
+          return;
+        }
+        // Reflect the persisted record (including the updated SKU code and
+        // material attributes returned by the backend) in the list view.
+        setMaterials(prev => prev.map(m => String(m.id) === String(selectedMaterial.id) ? { ...m, ...cleanItem, ...res, id: selectedMaterial.id } : m));
         setIsModalOpen(false);
       } catch (err) {
         console.error("Failed to update civil material:", err);
@@ -592,7 +632,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                   >
                     <option value="">-- Select Item Code --</option>
                     {(masterData.CIVIL_BOM?.ITEM || DEFAULT_MASTER_DATA.CIVIL_BOM.ITEM)
-                      .filter(it => !formData.discipline || !it.metadata || it.metadata === formData.discipline)
+                      .filter(it => !!formData.discipline && (!it.metadata || it.metadata === formData.discipline))
                       .map(it => (
                         <option key={it.code} value={it.code}>{it.label}</option>
                       ))}
@@ -610,9 +650,16 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
                     <option value="">-- Select Specification --</option>
-                    {(masterData.CIVIL_BOM?.SPECIFICATION || DEFAULT_MASTER_DATA.CIVIL_BOM.SPECIFICATION).map(sp => (
-                      <option key={sp.code} value={sp.code}>{sp.label}</option>
-                    ))}
+                    {(masterData.CIVIL_BOM?.SPECIFICATION || DEFAULT_MASTER_DATA.CIVIL_BOM.SPECIFICATION)
+                      .filter(sp => {
+                        // Civil-specific mix/rebar specs only apply to Civil discipline;
+                        // generic specs apply to every discipline.
+                        if (!formData.discipline || formData.discipline === "CIV") return true;
+                        return !sp.metadata || sp.metadata !== "CivilSpec";
+                      })
+                      .map(sp => (
+                        <option key={sp.code} value={sp.code}>{sp.label}</option>
+                      ))}
                   </select>
                 </div>
 
@@ -625,15 +672,11 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                     value={formData.category || ""}
                     onChange={(e) => {
                       const cat = e.target.value;
-                      const categoryUomMap = {
-                        "Concrete Grades": "Cu.m",
-                        "TMT Rebars": "MT",
-                        "Structural Steel": "MT",
-                        "Cement & Aggregates": "Bags (50Kg)",
-                        "Mechanical Equipment": "Nos",
-                        "Electrical & Power": "Nos",
-                      };
-                      setFormData({ ...formData, category: cat, uom: categoryUomMap[cat] || formData.uom });
+                      const allowedUoms = getUomOptionsForCategory(cat);
+                      // Keep the current UOM only if it is valid for the new
+                      // category; otherwise preselect the category's UOM.
+                      const nextUom = allowedUoms.includes(formData.uom) ? formData.uom : (allowedUoms[0] || "");
+                      setFormData({ ...formData, category: cat, uom: nextUom });
                     }}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
@@ -654,7 +697,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Ready Mix Concrete M35 Sulfate-Resistant"
+                    placeholder="Enter material name and description"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
@@ -668,7 +711,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. M35 High Durability or Fe550D IS 1786"
+                    placeholder="Enter grade / standard specification"
                     value={formData.gradeSpec}
                     onChange={(e) => setFormData({ ...formData, gradeSpec: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
@@ -686,13 +729,17 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
                     <option value="">-- Select UOM --</option>
-                    <option value="MT">MT (Metric Ton)</option>
-                    <option value="Cu.m">Cu.m (Cubic Meter)</option>
-                    <option value="Bags (50Kg)">Bags (50Kg)</option>
-                    <option value="Lengths">Lengths (12m Standard)</option>
-                    <option value="Kg">Kg</option>
-                    <option value="Nos">Nos</option>
+                    {getUomOptionsForCategory(formData.category).map((u) => (
+                      <option key={u} value={u}>
+                        {u === "MT" ? "MT (Metric Ton)" : u === "Cu.m" ? "Cu.m (Cubic Meter)" : u === "Bags (50Kg)" ? "Bags (50Kg)" : u === "Lengths" ? "Lengths (12m Standard)" : u}
+                      </option>
+                    ))}
                   </select>
+                  {formData.category && (
+                    <span style={{ fontSize: "11px", color: "#64748b", marginTop: "4px", display: "block" }}>
+                      Showing units applicable to {formData.category}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>

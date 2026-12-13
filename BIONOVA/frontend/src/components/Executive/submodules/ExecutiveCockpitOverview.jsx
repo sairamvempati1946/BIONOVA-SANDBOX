@@ -180,7 +180,7 @@ const ExecutiveCockpitOverview = () => {
       {/* Strategic Highlights Banner */}
       <div className="exec-hero-banner">
         <div className="exec-hero-left">
-          <h2>
+          <h2 style={{ color: "#ffffff" }}>
             <Flame size={22} color="#38bdf8" />
             BioNova Clean Energy & Agritech Holdings
           </h2>

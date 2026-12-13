@@ -39,10 +39,12 @@ const DispatchLogisticsDashboard = ({
   const stats = useMemo(() => {
     const tripStatusMap = {};
     trips.forEach((t) => {
-      const st = t.status || "Dispatched / En Route";
+      const st = t.status || t.tripStatus || t.trip_status || "Dispatched / En Route";
       tripStatusMap[st] = (tripStatusMap[st] || 0) + 1;
     });
-    const tripStatusData = Object.entries(tripStatusMap).map(([name, value]) => ({ name, value }));
+    const tripStatusData = Object.entries(tripStatusMap)
+      .map(([name, value]) => ({ name, value }))
+      .filter((d) => Number(d.value) > 0);
 
     const tempComparison = [
       {
@@ -68,6 +70,9 @@ const DispatchLogisticsDashboard = ({
       totalNetMT
     };
   }, [trips, drivers, weighbridgeSlips, tempLogs]);
+  const tripChartData = stats.tripStatusData.length
+    ? stats.tripStatusData
+    : [{ name: "No trips", value: 1, isPlaceholder: true }];
 
   return (
     <div>
@@ -128,22 +133,17 @@ const DispatchLogisticsDashboard = ({
 
       {/* Charts */}
       <div className="sco-dashboard-grid">
-        <div className="sco-card" style={{ marginBottom: 0 }}>
+        <div className="sco-card" style={{ marginBottom: 0, minWidth: 0 }}>
           <div className="sco-card-header">
             <h3 className="sco-card-title">
               <Truck size={18} color="#2563eb" /> Trip Execution Breakdown
             </h3>
           </div>
-          <div className="sco-card-body" style={{ height: 270 }}>
-            {stats.tripStatusData.length === 0 ? (
-              <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: "#94a3b8", fontSize: "13px" }}>
-                No vehicle trip sheets created yet.
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
+          <div className="sco-card-body" style={{ height: 270, minWidth: 0 }}>
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 270 }}>
                 <PieChart>
                   <Pie
-                    data={stats.tripStatusData}
+                    data={tripChartData}
                     dataKey="value"
                     nameKey="name"
                     cx="50%"
@@ -152,26 +152,30 @@ const DispatchLogisticsDashboard = ({
                     outerRadius={88}
                     paddingAngle={4}
                   >
-                    {stats.tripStatusData.map((entry, idx) => (
-                      <Cell key={entry.name} fill={TRIP_COLORS[idx % TRIP_COLORS.length]} />
+                    {tripChartData.map((entry, idx) => (
+                      <Cell key={entry.name} fill={entry.isPlaceholder ? "#cbd5e1" : TRIP_COLORS[idx % TRIP_COLORS.length]} />
                     ))}
                   </Pie>
                   <Tooltip />
                   <Legend />
                 </PieChart>
-              </ResponsiveContainer>
+            </ResponsiveContainer>
+            {stats.tripStatusData.length === 0 && (
+              <div style={{ marginTop: "-32px", position: "relative", textAlign: "center", color: "#64748b", fontSize: "12px", pointerEvents: "none" }}>
+                No vehicle trip sheets created yet.
+              </div>
             )}
           </div>
         </div>
 
-        <div className="sco-card" style={{ marginBottom: 0 }}>
+        <div className="sco-card" style={{ marginBottom: 0, minWidth: 0 }}>
           <div className="sco-card-header">
             <h3 className="sco-card-title">
               <Thermometer size={18} color="#dc2626" /> Transit Cold-Chain Compliance
             </h3>
           </div>
-          <div className="sco-card-body" style={{ height: 270 }}>
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="sco-card-body" style={{ height: 270, minWidth: 0 }}>
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 270 }}>
               <BarChart data={stats.tempComparison}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#475569" }} />
@@ -186,7 +190,7 @@ const DispatchLogisticsDashboard = ({
 
       {/* Live Corridors & Recent Weighbridge Slips */}
       <div className="sco-dashboard-grid">
-        <div className="sco-card" style={{ marginBottom: 0 }}>
+        <div className="sco-card" style={{ marginBottom: 0, minWidth: 0 }}>
           <div className="sco-card-header">
             <h3 className="sco-card-title">
               <Navigation size={18} color="#2563eb" /> Active Transit Corridors
@@ -221,7 +225,7 @@ const DispatchLogisticsDashboard = ({
           </div>
         </div>
 
-        <div className="sco-card" style={{ marginBottom: 0 }}>
+        <div className="sco-card" style={{ marginBottom: 0, minWidth: 0 }}>
           <div className="sco-card-header">
             <h3 className="sco-card-title">
               <Scale size={18} color="#16a34a" /> Recent Weighbridge Slips

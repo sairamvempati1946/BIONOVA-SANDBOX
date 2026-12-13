@@ -44,8 +44,6 @@ import {
   validateEmail
 } from "../../../utils/validation";
 
-const STORAGE_KEY = "bionova_vendor_management_v1";
-
 const INITIAL_VENDORS = [];
 
 const TIERS = [
@@ -86,6 +84,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
 
   const [vendors, setVendors] = useState([]);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  const [duplicateAlert, setDuplicateAlert] = useState(null);
 
   useEffect(() => {
     getInventoryVendors()
@@ -140,9 +139,9 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
     notes: ""
   });
 
-  useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(vendors));
-  }, [vendors]);
+  // NOTE: vendors are loaded from the API on mount. Do not mirror them into
+  // localStorage here — the initial empty array used to overwrite the cache
+  // before the fetch resolved, making Tier 1/2/3 lists look reset on refresh.
 
   // Scoped Vendors & KPIs
   const scopedVendors = plantScope.isPlantRestricted
@@ -156,6 +155,9 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
   const msmeCount = scopedVendors.filter(v => (v.msmeStatus || "") !== "Large / Non-MSME").length;
   const msmePercent = totalCount > 0 ? Math.round((msmeCount / totalCount) * 100) : 0;
   const totalCreditExposure = scopedVendors.reduce((sum, v) => sum + Number(v.creditLimit || 0), 0);
+  const creditContractCount = scopedVendors.filter((v) =>
+    Number(v.creditLimit || 0) > 0 || Boolean(String(v.activeContractRef || "").trim()) || Boolean(String(v.contractValue || "").trim())
+  ).length;
   const avgOnTime = totalCount > 0 ? (scopedVendors.reduce((s, v) => s + Number(v.onTimeDeliveryRate || 0), 0) / totalCount).toFixed(1) : "0.0";
   const avgQuality = totalCount > 0 ? (scopedVendors.reduce((s, v) => s + Number(v.qualityAcceptanceRate || 0), 0) / totalCount).toFixed(1) : "0.0";
 
@@ -181,7 +183,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
   const handleOpenAdd = () => {
     setModalMode("add");
     setFormData({
-      vendorCode: `VND-T${Math.floor(Math.random() * 2) + 1}-0${vendors.length + 1}`,
+      vendorCode: "",
       name: "",
       tier: "",
       category: "",
@@ -200,9 +202,9 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
       performanceGrade: "",
       paymentTerms: "",
       creditLimit: "",
-      activeContractRef: `VND-BN-SLA-${new Date().getFullYear()}-0${vendors.length + 1}`,
-      contractStartDate: new Date().toISOString().slice(0, 10),
-      contractEndDate: "2027-12-31",
+      activeContractRef: "",
+      contractStartDate: "",
+      contractEndDate: "",
       slaResponseHours: "",
       slaStatus: "",
       notes: ""
@@ -213,7 +215,39 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
   const handleOpenEdit = (item) => {
     setModalMode("edit");
     setSelectedVendor(item);
-    setFormData({ ...item });
+    setFormData({
+      vendorCode: "",
+      name: "",
+      tier: "",
+      category: "",
+      gstin: "",
+      panNo: "",
+      msmeStatus: "",
+      udyamRegNo: "",
+      contactPerson: "",
+      phone: "",
+      email: "",
+      address: "",
+      plantLocation: "",
+      ratingStars: "",
+      onTimeDeliveryRate: "",
+      qualityAcceptanceRate: "",
+      performanceGrade: "",
+      paymentTerms: "",
+      creditLimit: "",
+      activeContractRef: "",
+      contractStartDate: "",
+      contractEndDate: "",
+      slaResponseHours: "",
+      slaStatus: "",
+      notes: "",
+      ...item,
+      // Canonical keys only: drop stale alias copies so an edited PAN/Legal
+      // Name cannot be overwritten by the old alias value on save.
+      vendorName: undefined,
+      pan: undefined,
+      vendor_code: undefined
+    });
     setIsModalOpen(true);
   };
 
@@ -226,14 +260,17 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
     setConfirmDeleteId(id);
   };
 
-  const confirmDeleteVendor = () => {
+  const confirmDeleteVendor = async () => {
     if (!confirmDeleteId) return;
-    deleteInventoryVendor(confirmDeleteId).catch(err => console.warn(err));
-    setVendors(vendors.filter(v => v.id !== confirmDeleteId));
+    const idToDelete = confirmDeleteId;
     setConfirmDeleteId(null);
+    await deleteInventoryVendor(idToDelete).catch(err => console.warn(err));
+    setVendors(prev => prev.filter(v => v.id !== idToDelete));
+    // Resync from the database so the list reflects persisted state.
+    getInventoryVendors().then((data) => { if (Array.isArray(data)) setVendors(data); }).catch(() => {});
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.vendorCode?.trim()) {
       alert("Please enter a Vendor Code.");
@@ -243,8 +280,8 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
       alert("Please enter Company Legal Name.");
       return;
     }
-    if (/\d/.test(formData.name)) {
-      alert("Company Legal Name cannot contain numbers.");
+    if (!/^[A-Za-z\s]+$/.test(formData.name.trim())) {
+      alert("Company Legal Name may contain letters and spaces only.");
       return;
     }
 
@@ -274,18 +311,29 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
     const normGstin = formData.gstin.trim().toUpperCase();
     const normPan = formData.panNo.trim().toUpperCase();
     const normUdyam = (formData.udyamRegNo || "").trim().toUpperCase();
+    const normCode = (formData.vendorCode || "").trim().toUpperCase();
+    const normName = (formData.name || "").trim().toLowerCase();
     const excludeId = modalMode === "edit" ? selectedVendor?.id : null;
+    const isOther = (v) => v.id !== excludeId;
 
-    if (vendors.some(v => v.id !== excludeId && (v.gstin || "").trim().toUpperCase() === normGstin)) {
-      alert("A vendor with this GSTIN already exists.");
+    if (vendors.some(v => isOther(v) && (v.gstin || "").trim().toUpperCase() === normGstin)) {
+      setDuplicateAlert("A vendor with this GSTIN already exists. Please use a different GSTIN.");
       return;
     }
-    if (vendors.some(v => v.id !== excludeId && (v.panNo || v.pan || "").trim().toUpperCase() === normPan)) {
-      alert("A vendor with this PAN Number already exists.");
+    if (vendors.some(v => isOther(v) && (v.panNo || v.pan || "").trim().toUpperCase() === normPan)) {
+      setDuplicateAlert("A vendor with this PAN Number already exists. Please use a different PAN Number.");
       return;
     }
-    if (normUdyam && vendors.some(v => v.id !== excludeId && (v.udyamRegNo || "").trim().toUpperCase() === normUdyam)) {
-      alert("A vendor with this Udyam Registration Number already exists.");
+    if (normUdyam && vendors.some(v => isOther(v) && (v.udyamRegNo || "").trim().toUpperCase() === normUdyam)) {
+      setDuplicateAlert("A vendor with this Udyam Registration Number already exists. Please use a different Udyam number.");
+      return;
+    }
+    if (normCode && vendors.some(v => isOther(v) && (v.vendorCode || v.vendor_code || "").trim().toUpperCase() === normCode)) {
+      setDuplicateAlert("A vendor with this Vendor Code already exists. Please use a different Vendor Code.");
+      return;
+    }
+    if (normName && vendors.some(v => isOther(v) && (v.name || v.vendorName || "").trim().toLowerCase() === normName)) {
+      setDuplicateAlert("A vendor with this Company Legal Name already exists. Please check the name and try again.");
       return;
     }
 
@@ -316,28 +364,42 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
 
     const cleanItem = {
       ...formData,
+      // Drop stale alias copies so edited PAN / Legal Name are what persist.
+      vendorName: undefined,
+      pan: undefined,
+      vendor_code: undefined,
       gstin: formData.gstin.trim().toUpperCase(),
       panNo: (formData.panNo || "").trim().toUpperCase(),
       udyamRegNo: (formData.udyamRegNo || "").trim().toUpperCase(),
       ratingStars: Number(formData.ratingStars),
+      rating: Number(formData.ratingStars),
       onTimeDeliveryRate: Number(formData.onTimeDeliveryRate),
       qualityAcceptanceRate: Number(formData.qualityAcceptanceRate),
       creditLimit: Number(formData.creditLimit)
     };
 
-    if (modalMode === "add") {
-      const newItem = { ...cleanItem, id: Date.now() };
-      saveInventoryVendor(cleanItem).then(res => {
-        if (res) setVendors(prev => [res, ...prev.filter(v => v.id !== newItem.id)]);
-      }).catch(err => console.warn(err));
-      setVendors([newItem, ...vendors]);
-    } else {
-      saveInventoryVendor(cleanItem, selectedVendor.id).then(res => {
-        if (res) setVendors(prev => prev.map(v => v.id === selectedVendor.id ? res : v));
-      }).catch(err => console.warn(err));
-      setVendors(vendors.map(v => v.id === selectedVendor.id ? { ...cleanItem, id: selectedVendor.id } : v));
+    try {
+      const res = modalMode === "add"
+        ? await saveInventoryVendor(cleanItem)
+        : await saveInventoryVendor(cleanItem, selectedVendor.id);
+      if (!res) {
+        // Backend rejected the save (e.g. duplicate GSTIN/PAN/Udyam on the
+        // server, 409). Keep the form open and resync the list from the DB
+        // instead of showing an optimistic record that vanishes on refresh.
+        setDuplicateAlert("This vendor could not be saved because a record with the same GSTIN, PAN, Udyam, Vendor Code or Company Legal Name already exists.");
+        getInventoryVendors().then((data) => { if (Array.isArray(data)) setVendors(data); }).catch(() => {});
+        return;
+      }
+      if (modalMode === "add") {
+        setVendors(prev => [res, ...prev.filter(v => v.id !== res.id)]);
+      } else {
+        setVendors(prev => prev.map(v => v.id === selectedVendor.id ? res : v));
+      }
+      setIsModalOpen(false);
+    } catch (err) {
+      console.warn("Failed to save vendor:", err);
+      setDuplicateAlert("This vendor could not be saved. Please try again.");
     }
-    setIsModalOpen(false);
   };
 
   const handleExportCSV = () => {
@@ -520,9 +582,9 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Larsen & Toubro Heavy Engineering Ltd"
+                    placeholder="Enter company legal name"
                     value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value.replace(/[0-9]/g, "") })}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value.replace(/[^A-Za-z\s]/g, "") })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   />
                 </div>
@@ -563,9 +625,14 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                       fontSize: "13.5px",
                       backgroundColor: plantScope.isPlantRestricted ? "#f8fafc" : "#ffffff",
                       cursor: plantScope.isPlantRestricted ? "not-allowed" : "pointer",
-                      appearance: plantScope.isPlantRestricted ? "none" : "auto",
-                      WebkitAppearance: plantScope.isPlantRestricted ? "none" : "auto",
-                      MozAppearance: plantScope.isPlantRestricted ? "none" : "auto",
+                      appearance: "none",
+                      WebkitAppearance: "none",
+                      MozAppearance: "none",
+                      paddingRight: "38px",
+                      backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E\")",
+                      backgroundRepeat: "no-repeat",
+                      backgroundPosition: "right 12px center",
+                      backgroundSize: "16px",
                       boxSizing: "border-box"
                     }}
                   >
@@ -589,7 +656,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                     type="text"
                     required
                     maxLength={15}
-                    placeholder="e.g. 36AAACB1234F1Z5"
+                    placeholder="Enter GSTIN"
                     value={formData.gstin}
                     onChange={(e) => setFormData({ ...formData, gstin: e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 15) })}
                     style={{
@@ -617,7 +684,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                     type="text"
                     required
                     maxLength={10}
-                    placeholder="e.g. AAACB1234F"
+                    placeholder="Enter PAN number"
                     value={formData.panNo}
                     onChange={(e) => setFormData({ ...formData, panNo: e.target.value.toUpperCase().replace(/[^0-9A-Z]/g, "").slice(0, 10) })}
                     style={{
@@ -661,7 +728,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                   <input
                     type="text"
                     maxLength={19}
-                    placeholder="e.g. UDYAM-TS-02-0004821"
+                    placeholder="Enter Udyam registration number"
                     value={formData.udyamRegNo}
                     onChange={(e) => setFormData({ ...formData, udyamRegNo: e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 19) })}
                     style={{
@@ -702,7 +769,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. Rajesh Sharma (Head of Sales)"
+                    placeholder="Enter contact person"
                     value={formData.contactPerson}
                     onChange={(e) => setFormData({ ...formData, contactPerson: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
@@ -717,7 +784,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                     type="tel"
                     inputMode="numeric"
                     maxLength={10}
-                    placeholder="e.g. 9849012345"
+                    placeholder="Enter 10-digit mobile number"
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })}
                     style={{
@@ -743,7 +810,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                   </label>
                   <input
                     type="email"
-                    placeholder="sales@vendor.com"
+                    placeholder="Enter email address"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     style={{
@@ -866,7 +933,7 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                   </label>
                   <input
                     type="text"
-                    placeholder="e.g. LNT-BN-EPC-2025-09 (Valid till 2027)"
+                    placeholder="Enter active contract reference"
                     value={formData.activeContractRef}
                     onChange={(e) => setFormData({ ...formData, activeContractRef: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
@@ -1055,9 +1122,9 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                 <CreditCard size={24} />
               </div>
               <div className="inv-kpi-info">
-                <h3>Credit & Contract Facility</h3>
-                <div className="inv-kpi-value">₹{totalCreditExposure.toFixed(1)} Cr</div>
-                <p className="inv-kpi-subtext">Active Disbursed PO Lines</p>
+                <h3>Credit & Contract Enterprises</h3>
+                <div className="inv-kpi-value">{creditContractCount} Enterprises</div>
+                <p className="inv-kpi-subtext">Credit exposure: ₹{totalCreditExposure.toFixed(1)} Cr</p>
               </div>
             </div>
           </div>
@@ -1522,6 +1589,31 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                 onClick={confirmDeleteVendor}
               >
                 Delete Vendor
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {duplicateAlert && (
+        <div className="inv-modal-overlay" onClick={() => setDuplicateAlert(null)} style={{ zIndex: 1065 }}>
+          <div className="inv-modal-content" style={{ maxWidth: "440px" }} onClick={(e) => e.stopPropagation()} role="alertdialog" aria-modal="true" aria-label="Duplicate vendor">
+            <div className="inv-modal-header">
+              <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+                <AlertTriangle size={20} color="#dc2626" />
+                <h3 style={{ margin: 0, fontSize: "16px", fontWeight: "700" }}>Already Exists</h3>
+              </div>
+              <button className="inv-modal-close" onClick={() => setDuplicateAlert(null)} aria-label="Close">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="inv-modal-body" style={{ padding: "20px" }}>
+              <p style={{ margin: 0, fontSize: "14px", color: "#334155", lineHeight: 1.5 }}>
+                {duplicateAlert}
+              </p>
+            </div>
+            <div className="inv-modal-footer" style={{ display: "flex", justifyContent: "flex-end" }}>
+              <button type="button" className="inv-btn-primary" onClick={() => setDuplicateAlert(null)}>
+                OK
               </button>
             </div>
           </div>

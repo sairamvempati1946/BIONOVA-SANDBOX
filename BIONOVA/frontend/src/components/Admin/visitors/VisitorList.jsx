@@ -27,11 +27,10 @@ import {
   apiUpdateVisitorRecord
 } from "./visitorData";
 import TableActionMenu from "../../TableActionMenu.jsx";
-import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant, isPlantMatch } from "../../../utils/plantContext";
+import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const VisitorList = ({ onNavigate }) => {
   const plantScope = getUserPlantScope();
-  const [plants, setPlants] = useState([]);
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
   );
@@ -39,16 +38,12 @@ const VisitorList = ({ onNavigate }) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [categoryFilter, setCategoryFilter] = useState("All");
-  const [plantFilter, setPlantFilter] = useState("All");
 
   const [selectedVisitor, setSelectedVisitor] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
     setVisitors(getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS));
-    const loadPlants = () => fetchActivePlants().then(setPlants);
-    loadPlants();
-    window.addEventListener("plantsUpdated", loadPlants);
     const handleUpdate = (e) => {
       if (e.detail?.key === STORAGE_KEYS.VISITORS && Array.isArray(e.detail.data)) {
         setVisitors(e.detail.data);
@@ -57,7 +52,6 @@ const VisitorList = ({ onNavigate }) => {
     window.addEventListener("bionova_visitor_updated", handleUpdate);
     return () => {
       window.removeEventListener("bionova_visitor_updated", handleUpdate);
-      window.removeEventListener("plantsUpdated", loadPlants);
     };
   }, []);
 
@@ -101,9 +95,7 @@ const VisitorList = ({ onNavigate }) => {
       (statusFilter === "Overdue" && (v.isOverdue || v.overdueMinutes > 0));
 
     const matchCategory = categoryFilter === "All" || v.visitorType === categoryFilter;
-    const matchPlant = plantFilter === "All" || isPlantMatch(v.plantLocation, plantFilter);
-
-    return matchSearch && matchStatus && matchCategory && matchPlant;
+    return matchSearch && matchStatus && matchCategory;
   });
 
   const exportToCSV = () => {
@@ -345,22 +337,6 @@ const VisitorList = ({ onNavigate }) => {
               <option value="Transporter / Logistics">Transporter / Logistics</option>
             </select>
 
-            <select
-              value={plantScope.isPlantRestricted ? plantScope.userPltNm : plantFilter}
-              disabled={plantScope.isPlantRestricted}
-              onChange={(e) => setPlantFilter(e.target.value)}
-              className="vm-select-sm"
-            >
-              {!plantScope.isPlantRestricted && <option value="All">All Plant Complexes</option>}
-              {plants.map(p => {
-                const pName = p.pltNm || p.plantNm || p.name;
-                const pId = p.pltId || p.plantId || p.id || pName;
-                return <option key={pId} value={pName}>{pName}</option>;
-              })}
-              {plantScope.isPlantRestricted && plantScope.userPltNm && !plants.some(p => (p.pltNm || p.plantNm || p.name) === plantScope.userPltNm) && (
-                <option value={plantScope.userPltNm}>{plantScope.userPltNm}</option>
-              )}
-            </select>
           </div>
         </div>
       </div>

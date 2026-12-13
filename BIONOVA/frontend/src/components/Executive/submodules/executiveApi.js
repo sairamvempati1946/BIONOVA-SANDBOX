@@ -28,12 +28,26 @@ export async function deleteBudgetItem(id) {
 }
 
 // 3. Multi-Stream Revenue
+// The backend stores a numeric DB id plus a separate invoiceCode
+// (e.g. REV-INV-2026-123). Display the full invoiceCode as `id` and keep the
+// numeric id in `dbId` for PUT/DELETE — otherwise the UI shows the bare
+// numeric id, truncating the complete Invoice ID to a few digits.
+function normalizeRevenueRecord(res) {
+  if (!res || typeof res !== "object") return res;
+  if (res.invoiceCode) return { ...res, dbId: res.id, id: res.invoiceCode };
+  return res;
+}
 export async function getRevenueRecords() {
-  return await apiGet("/api/executive/revenue") || [];
+  const data = await apiGet("/api/executive/revenue") || [];
+  return Array.isArray(data) ? data.map(normalizeRevenueRecord) : data;
 }
 export async function saveRevenueRecord(record, id = null) {
-  const payload = !id && record && typeof record.id === "string" && isNaN(Number(record.id)) ? { ...record, id: null, invoiceCode: record.invoiceCode || record.id } : record;
-  return id ? await apiPut(`/api/executive/revenue/${id}`, payload) : await apiPost("/api/executive/revenue", payload);
+  const dbId = id ?? record?.dbId ?? (typeof record?.id === "number" ? record.id : null);
+  const invoiceCode = record?.invoiceCode || (typeof record?.id === "string" ? record.id : undefined);
+  const payload = { ...record, id: dbId, ...(invoiceCode ? { invoiceCode } : {}) };
+  delete payload.dbId;
+  const res = dbId ? await apiPut(`/api/executive/revenue/${dbId}`, payload) : await apiPost("/api/executive/revenue", payload);
+  return normalizeRevenueRecord(res && invoiceCode && !res.invoiceCode ? { ...res, invoiceCode } : res);
 }
 export async function deleteRevenueRecord(id) {
   return await apiDelete(`/api/executive/revenue/${id}`);

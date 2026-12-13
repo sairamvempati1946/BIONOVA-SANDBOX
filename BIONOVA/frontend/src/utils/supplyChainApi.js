@@ -21,15 +21,17 @@ function createSupplyChainCrud(path, label) {
 
     async save(record) {
       const hasId = Boolean(record?.id);
-      const isUpdate = hasId && (typeof record.id === "string" || isPersistedId(record.id));
+      const isUpdate = hasId && isPersistedId(record.id);
       try {
         const saved = isUpdate
           ? await apiPut(`${path}/${record.id}`, record)
           : await apiPost(path, { ...record, id: undefined });
-        return saved || record;
+        // Return null (not the local record) when the backend did not persist
+        // anything, so callers do not show a record that vanishes on refresh.
+        return saved || null;
       } catch (err) {
         console.error(`Failed to save ${label}:`, err);
-        return record;
+        return null;
       }
     },
 

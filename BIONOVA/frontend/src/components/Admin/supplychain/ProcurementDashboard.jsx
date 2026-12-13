@@ -44,7 +44,10 @@ const ProcurementDashboard = ({
 }) => {
   const stats = useMemo(() => {
     const totalSpend = purchaseOrders.reduce((sum, po) => sum + getPoTotal(po), 0);
-    const pendingPrs = requisitions.filter((r) => (r.status || "").toLowerCase().includes("pending")).length;
+    const pendingPrs = requisitions.filter((r) => {
+      const status = String(r.status || "").trim().toLowerCase();
+      return status === "pending" || status.startsWith("pending ");
+    }).length;
     const approvedVendors = suppliers.filter((s) => (s.status || "Active").toLowerCase() === "active").length;
     const passedGrns = deliveryNotes.filter((g) => (g.inspectionStatus || "").toLowerCase().includes("pass")).length;
 
@@ -199,13 +202,16 @@ const ProcurementDashboard = ({
             </button>
           </div>
           <div className="sco-card-body">
-            {requisitions.length === 0 ? (
+            {stats.pendingPrs === 0 ? (
               <div style={{ textAlign: "center", color: "#64748b", padding: "20px", fontSize: "13px" }}>
-                No purchase requisitions logged.
+                No pending purchase requisitions.
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                {requisitions.slice(0, 5).map((pr, idx) => (
+                {requisitions.filter((r) => {
+                  const status = String(r.status || "").trim().toLowerCase();
+                  return status === "pending" || status.startsWith("pending ");
+                }).slice(0, 5).map((pr, idx) => (
                   <div key={pr.id || idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 12px", border: "1px solid #e2e8f0", borderRadius: "8px", background: "#f8fafc" }}>
                     <div>
                       <div style={{ fontWeight: 700, fontSize: "13px", color: "#0f172a" }}>{pr.prNumber || `PR-${idx + 1}`} — {pr.department || "Operations"}</div>

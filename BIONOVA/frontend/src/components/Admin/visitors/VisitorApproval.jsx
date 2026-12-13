@@ -16,11 +16,24 @@ import {
 import {
   STORAGE_KEYS,
   INITIAL_VISITORS,
+  INITIAL_REQUESTS,
+  INITIAL_APPOINTMENTS,
   getStoredData,
   saveStoredData
 } from "./visitorData";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { validateGovtId } from "../../../utils/validation";
+
+const wasReviewedToday = (record) => {
+  if (!record?.reviewedAt) return false;
+  const reviewed = new Date(record.reviewedAt);
+  const now = new Date();
+  return !Number.isNaN(reviewed.getTime()) &&
+    reviewed.getFullYear() === now.getFullYear() &&
+    reviewed.getMonth() === now.getMonth() &&
+    reviewed.getDate() === now.getDate();
+};
 
 const VisitorApproval = ({ onNavigate }) => {
   const [viewRecord, setViewRecord] = useState(null);
@@ -28,10 +41,20 @@ const VisitorApproval = ({ onNavigate }) => {
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
   );
+  const [requests, setRequests] = useState(() =>
+    getStoredData(STORAGE_KEYS.REQUESTS, INITIAL_REQUESTS)
+  );
+  const [appointments, setAppointments] = useState(() =>
+    getStoredData(STORAGE_KEYS.APPOINTMENTS, INITIAL_APPOINTMENTS)
+  );
 
   useEffect(() => {
-    const handleUpdate = () => {
-      setVisitors(getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS));
+    const handleUpdate = (event) => {
+      const key = event?.detail?.key;
+      const data = event?.detail?.data;
+      if (!key || key === STORAGE_KEYS.VISITORS) setVisitors(Array.isArray(data) ? data : getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS));
+      if (!key || key === STORAGE_KEYS.REQUESTS) setRequests(Array.isArray(data) ? data : getStoredData(STORAGE_KEYS.REQUESTS, INITIAL_REQUESTS));
+      if (!key || key === STORAGE_KEYS.APPOINTMENTS) setAppointments(Array.isArray(data) ? data : getStoredData(STORAGE_KEYS.APPOINTMENTS, INITIAL_APPOINTMENTS));
     };
     window.addEventListener("bionova_visitor_updated", handleUpdate);
     return () => window.removeEventListener("bionova_visitor_updated", handleUpdate);
@@ -50,14 +73,79 @@ const VisitorApproval = ({ onNavigate }) => {
     ? filterRecordsByPlant(visitors, (v) => v.plantLocation)
     : visitors;
   const pendingList = scopedVisitors.filter((v) => v.status === "Pending Approval");
+  const scopedRequests = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(requests, (request) => request.plantLocation)
+    : requests;
+  const scopedAppointments = plantScope.isPlantRestricted
+    ? filterRecordsByPlant(appointments, (appointment) => appointment.plantLocation)
+    : appointments;
+  const pendingRequests = scopedRequests.filter((request) => request.status === "Under Review" || request.status === "Pending Approval");
+  const pendingAppointments = scopedAppointments.filter((appointment) => appointment.status === "Pending Approval" || appointment.status === "Under Review");
+  const approvedAppointments = scopedAppointments.filter((appointment) => appointment.status === "Approved" || appointment.status === "Confirmed");
+  const pendingAdvanceItems = [
+    ...pendingRequests.map((request) => ({
+      ...request,
+      source: "request",
+      recordType: "Visit Request",
+      visitorName: request.requesterName,
+      category: request.visitorCategory,
+      host: request.hostName,
+      date: request.requestedDate,
+      time: request.requestedTime,
+      plant: request.plantLocation
+    })),
+    ...pendingAppointments.map((appointment) => ({
+      ...appointment,
+      source: "appointment",
+      recordType: "Appointment",
+      category: appointment.type,
+      host: appointment.hostEmployee,
+      date: appointment.scheduledDate,
+      time: appointment.scheduledTime,
+      plant: appointment.plantLocation
+    }))
+  ];
+  const approvedTodayCount = [
+    ...scopedVisitors.filter((visitor) => (visitor.status === "Checked-In" || visitor.status === "Checked-Out") && wasReviewedToday(visitor)),
+    ...scopedRequests.filter((request) => request.status === "Approved" && wasReviewedToday(request)),
+    ...scopedAppointments.filter((appointment) => (appointment.status === "Approved" || appointment.status === "Confirmed") && wasReviewedToday(appointment))
+  ].length;
+  const rejectedCount = [
+    ...scopedVisitors.filter((visitor) => visitor.status === "Rejected"),
+    ...scopedRequests.filter((request) => request.status === "Rejected"),
+    ...scopedAppointments.filter((appointment) => appointment.status === "Rejected")
+  ].length;
+
+  const handleAdvanceDecision = (item, status) => {
+    if (item.source === "request") {
+      const updated = requests.map((request) => request.id === item.id ? { ...request, status, reviewedAt: new Date().toISOString() } : request);
+      setRequests(updated);
+      saveStoredData(STORAGE_KEYS.REQUESTS, updated);
+    } else {
+      const updated = appointments.map((appointment) => appointment.id === item.id ? { ...appointment, status, reviewedAt: new Date().toISOString() } : appointment);
+      setAppointments(updated);
+      saveStoredData(STORAGE_KEYS.APPOINTMENTS, updated);
+    }
+  };
 
   const handleApprove = (v) => {
+    const storedId = String(v.govtId || "").trim();
+    const separatorIndex = storedId.indexOf(":");
+    const idType = v.govtIdType || (separatorIndex >= 0 ? storedId.slice(0, separatorIndex).trim() : "");
+    const idValue = separatorIndex >= 0 ? storedId.slice(separatorIndex + 1).trim() : storedId;
+    const idCheck = validateGovtId(idType, idValue, { required: true });
+    if (!idCheck.valid) {
+      window.alert(`Government ID verification failed: ${idCheck.message}`);
+      return;
+    }
+
     const updated = visitors.map((item) => {
       if (item.id === v.id) {
         return {
           ...item,
           status: "Checked-In",
           actualInTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          reviewedAt: new Date().toISOString(),
           escortRequired: approvalConditions.escortRequired,
           escortName: approvalConditions.escortName,
           ppeIssued: true,
@@ -78,7 +166,8 @@ const VisitorApproval = ({ onNavigate }) => {
         return {
           ...item,
           status: "Rejected",
-          remarks: reason || "Rejected by Plant Security Desk"
+          remarks: reason || "Rejected by Plant Security Desk",
+          reviewedAt: new Date().toISOString()
         };
       }
       return item;
@@ -94,7 +183,7 @@ const VisitorApproval = ({ onNavigate }) => {
       {/* Header */}
       <div className="vm-section-header" style={{ marginBottom: "20px" }}>
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px" }}>
-          Review, endorse, and grant conditional perimeter clearance for visiting vendors, auditors, and contractors.
+          Review visitor passes, advance visit requests, and scheduled appointments before granting plant access.
         </p>
       </div>
 
@@ -341,7 +430,7 @@ const VisitorApproval = ({ onNavigate }) => {
           </div>
           <div className="vm-kpi-info">
             <h3>Pending Clearances</h3>
-            <span className="vm-kpi-value text-amber-600">{pendingList.length}</span>
+            <span className="vm-kpi-value text-amber-600">{pendingList.length + pendingAdvanceItems.length}</span>
           </div>
         </div>
         <div className="vm-kpi-card">
@@ -351,7 +440,7 @@ const VisitorApproval = ({ onNavigate }) => {
           <div className="vm-kpi-info">
             <h3>Approved Today</h3>
             <span className="vm-kpi-value text-emerald-600">
-              {visitors.filter((v) => v.status === "Checked-In" || v.status === "Checked-Out").length}
+              {approvedTodayCount}
             </span>
           </div>
         </div>
@@ -362,11 +451,93 @@ const VisitorApproval = ({ onNavigate }) => {
           <div className="vm-kpi-info">
             <h3>Rejected / Flagged</h3>
             <span className="vm-kpi-value text-red-600">
-              {visitors.filter((v) => v.status === "Rejected").length}
+              {rejectedCount}
             </span>
           </div>
         </div>
       </div>
+
+      {pendingAdvanceItems.length > 0 && (
+        <div className="vm-table-card mb-4">
+          <div className="vm-table-header-row">
+            <div>
+              <h3 className="vm-table-title">Visit Requests & Appointments Awaiting Approval</h3>
+              <p className="vm-table-subtitle">Review advance visitor requests and scheduled appointments before confirming them.</p>
+            </div>
+          </div>
+          <div className="vm-table-responsive">
+            <table className="vm-data-table">
+              <thead>
+                <tr>
+                  <th>Request Type</th>
+                  <th>Visitor</th>
+                  <th>Organization</th>
+                  <th>Category</th>
+                  <th>Requested Date & Time</th>
+                  <th>Host & Plant</th>
+                  <th>Contact</th>
+                  <th style={{ textAlign: "right" }}>Review & Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pendingAdvanceItems.map((item) => (
+                  <tr key={`${item.source}-${item.id}`}>
+                    <td><span className="vm-badge-category">{item.recordType}</span></td>
+                    <td>
+                      <div className="font-bold text-slate-900">{item.visitorName}</div>
+                      <div className="font-mono text-xs text-blue-600">{item.id}</div>
+                    </td>
+                    <td>{item.organization}</td>
+                    <td>{item.category || "—"}</td>
+                    <td>{item.date || "—"}{item.time ? ` · ${item.time}` : ""}</td>
+                    <td>{item.host || "—"}<div className="text-xs text-slate-500">{item.plant || "—"}</div></td>
+                    <td>{item.phone || "—"}</td>
+                    <td style={{ textAlign: "right" }}>
+                      <TableActionMenu
+                        actions={[
+                          { label: "View", icon: Eye, color: "#0ea5e9", onClick: () => setViewRecord(item) },
+                          { label: "Approve Request", icon: CheckCircle2, color: "#059669", onClick: () => handleAdvanceDecision(item, "Approved") },
+                          { label: "Reject Request", icon: XCircle, danger: true, onClick: () => handleAdvanceDecision(item, "Rejected") }
+                        ]}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {approvedAppointments.length > 0 && (
+        <div className="vm-table-card mb-4">
+          <div className="vm-table-header-row">
+            <div>
+              <h3 className="vm-table-title">Approved Appointments</h3>
+              <p className="vm-table-subtitle">Confirmed appointments synchronized from Appointment Management.</p>
+            </div>
+          </div>
+          <div className="vm-table-responsive">
+            <table className="vm-data-table">
+              <thead>
+                <tr><th>Visitor</th><th>Organization</th><th>Scheduled Date & Time</th><th>Host</th><th>Plant Facility</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                {approvedAppointments.map((appointment) => (
+                  <tr key={appointment.id}>
+                    <td>{appointment.visitorName || "—"}</td>
+                    <td>{appointment.organization || "—"}</td>
+                    <td>{appointment.scheduledDate || "—"} {appointment.scheduledTime || ""}</td>
+                    <td>{appointment.hostEmployee || "Host not assigned"}</td>
+                    <td>{appointment.plantLocation || "—"}</td>
+                    <td>{appointment.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* Pending Table */}
       <div className="vm-table-card">

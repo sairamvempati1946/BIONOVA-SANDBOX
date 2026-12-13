@@ -28,6 +28,7 @@ import {
   Building,
   Truck,
   Info,
+  Eye,
   Save
 } from 'lucide-react';
 import { exportToCSV } from '../../../utils/exportUtils';
@@ -145,6 +146,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
   // Modal and Form States
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
   const [editingCutId, setEditingCutId] = useState(null);
+  const [viewingCut, setViewingCut] = useState(null);
   const [feedbackMsg, setFeedbackMsg] = useState(null);
 
   const defaultCutFormData = {
@@ -258,6 +260,11 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
 
   const handleSaveHarvestCut = (e) => {
     e.preventDefault();
+    const cleanAcres = Number.parseFloat(formData.acreage);
+    if (!Number.isFinite(cleanAcres) || cleanAcres < 1 || cleanAcres > 500) {
+      alert("Acreage to Cut must be between 1 and 500 acres.");
+      return;
+    }
     const cleanEstimatedMT = Number(formData.estimatedYieldMT);
     if (!Number.isFinite(cleanEstimatedMT) || cleanEstimatedMT <= 0) {
       alert("Estimated Yield (MT) must be greater than 0.");
@@ -273,7 +280,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
       alert("Moisture (%) must be between 0 and 100.");
       return;
     }
-    const cleanAcreage = formData.acreage ? `${formData.acreage} Acres` : '40 Acres';
+    const acreageLabel = `${cleanAcres} Acres`;
 
     let updatedList;
     let targetBatch = null;
@@ -281,7 +288,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
       targetBatch = {
         ...formData,
         id: editingCutId,
-        acreage: cleanAcreage,
+        acreage: acreageLabel,
         estimatedYieldMT: cleanEstimatedMT,
         actualHarvestedMT: cleanActualMT,
         moisturePercent: cleanMoisture,
@@ -293,7 +300,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
       const newCut = {
         ...formData,
         id: formData.id || generateBatchId(),
-        acreage: cleanAcreage,
+        acreage: acreageLabel,
         estimatedYieldMT: cleanEstimatedMT,
         actualHarvestedMT: cleanActualMT,
         moisturePercent: cleanMoisture,
@@ -472,7 +479,14 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
   };
 
   const handleOpenBunkerModal = () => {
-    const nextNum = silageBunkers.length + 1;
+    // Next number from the highest existing BNK suffix so deleting a bunker
+    // cannot cause the next created bunker to reuse a live ID.
+    const maxNum = silageBunkers.reduce((max, b) => {
+      const m = String(b.id || "").match(/(\d+)$/);
+      const n = m ? parseInt(m[1], 10) : 0;
+      return n > max ? n : max;
+    }, 0);
+    const nextNum = maxNum + 1;
     setBunkerForm({
       id: `BNK-${String(nextNum).padStart(2, '0')}`,
       name: '',
@@ -486,8 +500,31 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     setIsBunkerModalOpen(true);
   };
 
-  const handleSaveBunker = (e) => {
+  const handleSaveBunker = async (e) => {
     e.preventDefault();
+    if (!bunkerForm.name?.trim() || bunkerForm.name.trim().length < 3) {
+      alert("Bunker / Shed Name is mandatory (minimum 3 characters).");
+      return;
+    }
+    if (!bunkerForm.feedstockType?.trim()) {
+      alert("Feedstock Type is mandatory.");
+      return;
+    }
+    if (!bunkerForm.id?.trim()) {
+      alert("Bunker ID is mandatory.");
+      return;
+    }
+    if (silageBunkers.some(b => String(b.id).trim().toLowerCase() === String(bunkerForm.id).trim().toLowerCase())) {
+      alert(`A bunker with ID "${bunkerForm.id}" already exists. Please use a different Bunker ID.`);
+      return;
+    }
+    if (bunkerForm.retentionDays !== "" && bunkerForm.retentionDays !== null && bunkerForm.retentionDays !== undefined) {
+      const ret = String(bunkerForm.retentionDays).trim();
+      if (!/^\d+\s*(days?)?$/i.test(ret) || Number(ret.replace(/[^\d]/g, "")) < 0) {
+        alert("Retention / Security Window must be a non-negative number of days.");
+        return;
+      }
+    }
     const cap = Number(bunkerForm.capacityMT);
     if (!Number.isFinite(cap) || cap <= 0) {
       alert("Bunker Capacity (MT) must be greater than 0.");
@@ -505,18 +542,33 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     }
     const newBunker = {
       ...bunkerForm,
+      id: bunkerForm.id.trim(),
+      name: bunkerForm.name.trim(),
+      feedstockType: bunkerForm.feedstockType.trim(),
       capacityMT: cap,
       currentStockMT: stock,
       fillingPercent: Math.min(100, Math.round((stock / cap) * 100)),
       temperatureC: temp,
       plantLocation: bunkerForm.plantLocation || plantName
     };
-    const updated = [newBunker, ...silageBunkers.filter(b => b.id !== newBunker.id)];
-    setSilageBunkers(updated);
-    saveSilageBunker(newBunker).catch(() => { });
-    setIsBunkerModalOpen(false);
-    setFeedbackMsg(`Silage bunker ${newBunker.id} (${newBunker.name}) saved.`);
-    setTimeout(() => setFeedbackMsg(null), 4000);
+    try {
+      const saved = await saveSilageBunker(newBunker);
+      const fresh = await getSilageBunkers().catch(() => null);
+      if (Array.isArray(fresh)) {
+        setSilageBunkers(fresh);
+      } else if (saved) {
+        setSilageBunkers(prev => [saved, ...prev.filter(b => b.id !== saved.id)]);
+      } else {
+        setSilageBunkers(prev => [newBunker, ...prev.filter(b => b.id !== newBunker.id)]);
+      }
+      setIsBunkerModalOpen(false);
+      setFeedbackMsg(`Silage bunker ${newBunker.id} (${newBunker.name}) saved.`);
+      setTimeout(() => setFeedbackMsg(null), 4000);
+    } catch (err) {
+      console.warn("Failed to save silage bunker:", err);
+      alert("Failed to save silage bunker to the database. Please try again.");
+      getSilageBunkers().then(data => { if (Array.isArray(data)) setSilageBunkers(data); }).catch(() => { });
+    }
   };
 
   const handleDeleteBunker = (id) => {
@@ -528,7 +580,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     });
   };
 
-  const executeConfirmDelete = () => {
+  const executeConfirmDelete = async () => {
     if (!deleteConfirm) return;
     const { type, id } = deleteConfirm;
     if (type === 'cut') {
@@ -548,12 +600,34 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
       const relatedBatches = harvestBatches.filter(
         b => b.silageBunker === id || (targetBunker?.name && b.silageBunker === targetBunker.name)
       );
-      setSilageBunkers(prev => prev.filter(b => b.id !== id));
-      deleteSilageBunker(id).catch(() => { });
+      try {
+        await deleteSilageBunker(id);
+      } catch (err) {
+        console.warn("Failed to delete silage bunker:", err);
+        alert(`Failed to delete silage bunker "${id}" from the database. It has been restored in the list.`);
+        setDeleteConfirm(null);
+        getSilageBunkers().then(data => { if (Array.isArray(data)) setSilageBunkers(data); }).catch(() => { });
+        return;
+      }
       if (relatedBatches.length > 0) {
+        await Promise.allSettled(relatedBatches.map(b => deleteHarvestBatch(b.id)));
+      }
+      // Resync from the database so the deleted bunker is gone from the list
+      // view (and linked batches are refreshed too), not just locally hidden.
+      const [freshBunkers, freshBatches] = await Promise.all([
+        getSilageBunkers().catch(() => null),
+        getHarvestBatches().catch(() => null)
+      ]);
+      if (Array.isArray(freshBunkers)) {
+        setSilageBunkers(freshBunkers);
+      } else {
+        setSilageBunkers(prev => prev.filter(b => b.id !== id));
+      }
+      if (Array.isArray(freshBatches)) {
+        setHarvestBatches(freshBatches);
+      } else if (relatedBatches.length > 0) {
         const relatedIds = new Set(relatedBatches.map(b => b.id));
         setHarvestBatches(prev => prev.filter(b => !relatedIds.has(b.id)));
-        relatedBatches.forEach(b => deleteHarvestBatch(b.id).catch(() => { }));
       }
       setFeedbackMsg(`Silage bunker ${id} and ${relatedBatches.length} linked harvesting record(s) deleted.`);
     }
@@ -917,9 +991,14 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                         {b.silageBunker}
                       </td>
                       <td className="harvest-actions-cell" data-label="Actions" style={{ textAlign: 'center' }}>
-                        {(screenPerm.canEdit || screenPerm.canDelete) && (
+                        {(screenPerm.canView || screenPerm.canEdit || screenPerm.canDelete) && (
                           <TableActionMenu
                             actions={[
+                              {
+                                label: 'View Harvest Cut',
+                                icon: Eye,
+                                onClick: () => setViewingCut(b)
+                              },
                               {
                                 label: 'Edit Harvest Cut',
                                 icon: Edit3,
@@ -1715,6 +1794,28 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                 <button type="submit" className="harvest-btn-submit"><Save size={15} /><span>Save Silage Bunker</span></button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {viewingCut && (
+        <div className="harvest-modal-overlay" onClick={() => setViewingCut(null)}>
+          <div className="harvest-modal-content" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <div className="harvest-modal-header">
+              <div className="harvest-modal-title-group"><Eye size={20} /><h3 className="harvest-modal-title">Harvest Cut Details</h3></div>
+              <button type="button" className="harvest-modal-close" onClick={() => setViewingCut(null)}><X size={18} /></button>
+            </div>
+            <div className="harvest-modal-body">
+              <div className="harvest-form-grid harvest-form-grid-3">
+                {[
+                  ["Batch", viewingCut.id], ["Farm", viewingCut.farmName], ["Crop", viewingCut.crop],
+                  ["Acreage", viewingCut.acreage], ["Cut Cycle", viewingCut.cutNumber],
+                  ["Planned Date", viewingCut.plannedHarvestDate], ["Estimated Yield", `${viewingCut.estimatedYieldMT || 0} MT`],
+                  ["Actual Harvested", `${viewingCut.actualHarvestedMT || 0} MT`], ["Status", viewingCut.status],
+                  ["Assigned Fleet", viewingCut.assignedFleet], ["Silage Bunker", viewingCut.silageBunker]
+                ].map(([label, value]) => <div className="harvest-form-group" key={label}><label className="harvest-form-label">{label}</label><div>{value || "—"}</div></div>)}
+              </div>
+            </div>
+            <div className="harvest-modal-footer"><button type="button" onClick={() => setViewingCut(null)} className="harvest-btn-cancel">Close</button></div>
           </div>
         </div>
       )}

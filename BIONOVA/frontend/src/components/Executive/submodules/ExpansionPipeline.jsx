@@ -35,6 +35,22 @@ const STAGES = [
   "Cold/Hot Commissioning"
 ];
 
+const formatDateDDMMYYYY = (value) => {
+  const raw = String(value || "").trim();
+  if (/^\d{2}-\d{2}-\d{4}$/.test(raw)) return raw;
+  const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return match ? `${match[3]}-${match[2]}-${match[1]}` : raw;
+};
+
+const parseDateDDMMYYYY = (value) => {
+  const match = String(value || "").trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (!match) return "";
+  const [, day, month, year] = match;
+  const date = new Date(Number(year), Number(month) - 1, Number(day));
+  if (date.getFullYear() !== Number(year) || date.getMonth() !== Number(month) - 1 || date.getDate() !== Number(day)) return "";
+  return `${year}-${month}-${day}`;
+};
+
 const ExpansionPipeline = () => {
   const [projects, setProjects] = useState(INITIAL_PROJECTS);
 
@@ -59,7 +75,7 @@ const ExpansionPipeline = () => {
     stage: "",
     startDate: "",
     targetCommissioning: "",
-    completionPct: 0,
+    completionPct: "",
     capexApproved: "",
     capexSpent: "",
     leadPM: "",
@@ -69,10 +85,10 @@ const ExpansionPipeline = () => {
 
   const filteredProjects = projects.filter((p) => {
     const matchesSearch =
-      p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.location.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.leadPM.toLowerCase().includes(searchQuery.toLowerCase());
+      String(p.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(p.id ?? "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(p.location || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+      String(p.leadPM || "").toLowerCase().includes(searchQuery.toLowerCase());
     const matchesStage = stageFilter === "All Stages" || p.stage === stageFilter;
     const matchesType = typeFilter === "All Types" || p.type === typeFilter;
     return matchesSearch && matchesStage && matchesType;
@@ -87,7 +103,7 @@ const ExpansionPipeline = () => {
   const handleOpenModal = (project = null) => {
     if (project) {
       setEditingProject(project);
-      setFormData(project);
+      setFormData({ ...project, targetCommissioning: formatDateDDMMYYYY(project.targetCommissioning) });
     } else {
       setEditingProject(null);
       const nextId = `EXP-PLANT-0${projects.length + 1}`;
@@ -100,7 +116,7 @@ const ExpansionPipeline = () => {
         stage: "",
         startDate: new Date().toISOString().split("T")[0],
         targetCommissioning: "",
-        completionPct: 0,
+        completionPct: "",
         capexApproved: "",
         capexSpent: "",
         leadPM: "",
@@ -121,13 +137,34 @@ const ExpansionPipeline = () => {
       alert("Please select Target Commissioning Date.");
       return;
     }
+    const commissioningIso = parseDateDDMMYYYY(formData.targetCommissioning);
+    if (!commissioningIso) {
+      alert("Target Commissioning Date must use DD-MM-YYYY format and be a valid date.");
+      return;
+    }
     if (!formData.leadPM || !formData.leadPM.trim()) {
       alert("Please enter Lead Project Manager.");
       return;
     }
+    if (!formData.stage) {
+      alert("Operational Stage is mandatory. Please select the Current Execution Stage.");
+      return;
+    }
+    if (formData.completionPct === "" || formData.completionPct === null || formData.completionPct === undefined || isNaN(Number(formData.completionPct)) || Number(formData.completionPct) < 0 || Number(formData.completionPct) > 100) {
+      alert("Milestone Progress (Completion %) is mandatory and must be between 0 and 100.");
+      return;
+    }
 
     try {
-      const payload = { ...formData };
+      const duplicateProject = projects.some(project =>
+        String(project.name || "").trim().toLowerCase() === String(formData.name || "").trim().toLowerCase() &&
+        String(project.id) !== String(editingProject?.id ?? "")
+      );
+      if (duplicateProject) {
+        alert("Already Exists: a project with this name is already in the Expansion Pipeline.");
+        return;
+      }
+      const payload = { ...formData, targetCommissioning: commissioningIso, completionPct: Number(formData.completionPct) };
       if (!editingProject && typeof payload.id !== "number") {
         delete payload.id;
       }
@@ -338,9 +375,10 @@ const ExpansionPipeline = () => {
               <div className="exec-form-grid-inner" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: "18px" }}>
                 <div>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                    Current Execution Stage
+                    Current Execution Stage <span style={{ color: "#ef4444" }}>*</span>
                   </label>
                   <select
+                    required
                     value={formData.stage}
                     onChange={(e) => setFormData({ ...formData, stage: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
@@ -374,12 +412,14 @@ const ExpansionPipeline = () => {
 
                 <div>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                    Completion Percentage (%)
+                    Completion Percentage (%) <span style={{ color: "#ef4444" }}>*</span>
                   </label>
                   <input
                     type="number"
+                    required
                     min="0"
                     max="100"
+                    placeholder="Enter milestone progress (0-100)"
                     value={formData.completionPct}
                     onChange={(e) => setFormData({ ...formData, completionPct: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
@@ -446,10 +486,12 @@ const ExpansionPipeline = () => {
                     Target Commissioning Date <span style={{ color: "#ef4444" }}>*</span>
                   </label>
                   <input
-                    type="date"
+                    type="text"
                     required
+                    placeholder="DD-MM-YYYY"
+                    inputMode="numeric"
                     value={formData.targetCommissioning}
-                    onChange={(e) => setFormData({ ...formData, targetCommissioning: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, targetCommissioning: e.target.value.replace(/[^0-9-]/g, "").slice(0, 10) })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   />
                 </div>
@@ -698,7 +740,7 @@ const ExpansionPipeline = () => {
                         <td style={{ minWidth: "150px" }}>
                           <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", marginBottom: "4px" }}>
                             <span style={{ fontWeight: "600", color: "#0f172a" }}>{p.completionPct}%</span>
-                            <span style={{ color: "#64748b" }}>Target: {p.targetCommissioning}</span>
+                            <span style={{ color: "#64748b" }}>Target: {formatDateDDMMYYYY(p.targetCommissioning)}</span>
                           </div>
                           <div style={{ width: "100%", height: "6px", backgroundColor: "#e2e8f0", borderRadius: "999px", overflow: "hidden" }}>
                             <div
@@ -811,7 +853,7 @@ const ExpansionPipeline = () => {
               </div>
               <div>
                 <div style={{ fontSize: "11px", color: "#64748b" }}>TARGET COMMISSIONING</div>
-                <div style={{ fontSize: "14px", fontWeight: "700", color: "#0f172a" }}>{viewProject.targetCommissioning}</div>
+                <div style={{ fontSize: "14px", fontWeight: "700", color: "#0f172a" }}>{formatDateDDMMYYYY(viewProject.targetCommissioning)}</div>
               </div>
               <div>
                 <div style={{ fontSize: "11px", color: "#64748b" }}>OVERALL VELOCITY</div>

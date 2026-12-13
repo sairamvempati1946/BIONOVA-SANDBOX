@@ -94,4 +94,49 @@ public class InventoryVendor {
 
     @Column(name = "rating")
     private Double rating;
+
+    // Fields edited in the Vendor form that previously had no column, so
+    // their values were dropped on save and reset to fabricated defaults
+    // on reload. Additive columns only — existing columns unchanged.
+    @JsonAlias("payment_terms")
+    @Column(name = "payment_terms", length = 100)
+    private String paymentTerms;
+
+    @JsonAlias("credit_limit")
+    @Column(name = "credit_limit")
+    private Double creditLimit;
+
+    @JsonAlias("contract_value")
+    @Column(name = "contract_value", length = 50)
+    private String contractValue;
+
+    @JsonAlias("on_time_delivery_rate")
+    @Column(name = "on_time_delivery_rate")
+    private Double onTimeDeliveryRate;
+
+    @JsonAlias("quality_acceptance_rate")
+    @Column(name = "quality_acceptance_rate")
+    private Double qualityAcceptanceRate;
+
+    @JsonAlias("performance_grade")
+    @Column(name = "performance_grade", length = 100)
+    private String performanceGrade;
+
+    @Column(name = "address", length = 255)
+    private String address;
+
+    @JsonAlias("active_contract_ref")
+    @Column(name = "active_contract_ref", length = 100)
+    private String activeContractRef;
+
+    @JsonAlias("contract_start_date")
+    @Column(name = "contract_start_date", length = 20)
+    private String contractStartDate;
+
+    @JsonAlias("contract_end_date")
+    @Column(name = "contract_end_date", length = 20)
+    private String contractEndDate;
+
+    @Column(name = "notes", columnDefinition = "TEXT")
+    private String notes;
 }

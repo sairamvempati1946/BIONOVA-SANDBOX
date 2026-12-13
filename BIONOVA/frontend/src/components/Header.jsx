@@ -171,16 +171,6 @@ const Header = ({ title, subtitle, showSearch = false, statusBadge, progressPerc
               try {
                 const allPlts = await apiGet("/api/plants");
                 if (Array.isArray(allPlts) && allPlts.length > 0) {
-                  const pName = allPlts[0].pltNm || allPlts[0].plantNm || "";
-                  const pId = allPlts[0].pltId || allPlts[0].id || "";
-                  if (pName) {
-                    sessionStorage.setItem("userPltNm", pName);
-                    localStorage.setItem("userPltNm", pName);
-                  }
-                  if (pId) {
-                    sessionStorage.setItem("userPltId", String(pId));
-                    localStorage.setItem("userPltId", String(pId));
-                  }
                   localStorage.setItem("bionova_real_plants", JSON.stringify(allPlts));
                 }
               } catch (err) {

@@ -46,11 +46,11 @@ public class InventoryController {
     // --- 1. Agri & Core Stock Items ---
     @GetMapping("/items")
     public List<InventoryItem> getAllItems(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<InventoryItem> list = itemRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(item -> plantScopeService.isPlantMatch(item.getPlantLocation(), targetPlant))
+                    .filter(item -> plantScopeService.isPlantMatch(item.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -111,11 +111,11 @@ public class InventoryController {
     // --- 2. Civil Materials BOM ---
     @GetMapping("/civil-bom")
     public List<InventoryCivilBom> getAllCivilBom(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<InventoryCivilBom> list = civilBomRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(bom -> plantScopeService.isPlantMatch(bom.getPlantLocation(), targetPlant))
+                    .filter(bom -> plantScopeService.isPlantMatch(bom.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -157,11 +157,11 @@ public class InventoryController {
     // --- 3. Fasteners & Hardware ---
     @GetMapping("/fasteners")
     public List<InventoryFastener> getAllFasteners(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<InventoryFastener> list = fastenerRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(f -> plantScopeService.isPlantMatch(f.getPlantLocation(), targetPlant))
+                    .filter(f -> plantScopeService.isPlantMatch(f.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -205,11 +205,11 @@ public class InventoryController {
     // --- 4. Piping & Instrumentation ---
     @GetMapping("/piping")
     public List<InventoryPiping> getAllPiping(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<InventoryPiping> list = pipingRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(p -> plantScopeService.isPlantMatch(p.getPlantLocation(), targetPlant))
+                    .filter(p -> plantScopeService.isPlantMatch(p.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -252,11 +252,11 @@ public class InventoryController {
     // --- 5. Equipment Warranties ---
     @GetMapping("/warranties")
     public List<InventoryWarranty> getAllWarranties(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<InventoryWarranty> list = warrantyRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(w -> plantScopeService.isPlantMatch(w.getPlantLocation(), targetPlant))
+                    .filter(w -> plantScopeService.isPlantMatch(w.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -290,11 +290,11 @@ public class InventoryController {
     // --- 6. Stock Expiry & Low Stock Alerts ---
     @GetMapping("/alerts")
     public List<InventoryAlert> getAllAlerts(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<InventoryAlert> list = alertRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(a -> plantScopeService.isPlantMatch(a.getPlantLocation(), targetPlant))
+                    .filter(a -> plantScopeService.isPlantMatch(a.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -328,11 +328,11 @@ public class InventoryController {
     // --- 7. Warehouse & Weighbridge Live Logs ---
     @GetMapping("/weighbridge")
     public List<InventoryWeighbridge> getAllWeighbridge(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<InventoryWeighbridge> list = weighbridgeRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(wb -> plantScopeService.isPlantMatch(wb.getPlantLocation(), targetPlant))
+                    .filter(wb -> plantScopeService.isPlantMatch(wb.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -366,11 +366,11 @@ public class InventoryController {
     // --- 8. Multi-Tier Vendors ---
     @GetMapping("/vendors")
     public List<InventoryVendor> getAllVendors(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<InventoryVendor> list = vendorRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(v -> plantScopeService.isPlantMatch(v.getPlantLocation(), targetPlant))
+                    .filter(v -> plantScopeService.isPlantMatch(v.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;

@@ -2,6 +2,7 @@ package com.bionova.controller;
 
 import com.bionova.entity.executive.*;
 import com.bionova.repository.executive.*;
+import com.bionova.service.PlantScopeService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -32,6 +33,9 @@ public class ExecutiveController {
 
     @Autowired
     private ExecutiveAlertRepository alertRepository;
+
+    @Autowired
+    private PlantScopeService plantScopeService;
 
     // --- Cockpit & High Level KPIs ---
     @GetMapping("/cockpit-kpis")
@@ -70,7 +74,11 @@ public class ExecutiveController {
     // --- 1. Pipeline Projects ---
     @GetMapping("/pipeline")
     public List<ExecutiveProjectPipeline> getPipeline() {
-        return pipelineRepository.findAll();
+        PlantScopeService.Scope scope = plantScopeService.resolveScope(null);
+        return pipelineRepository.findAll().stream()
+                .filter(project -> plantScopeService.isAnyPlantMatch(
+                        scope, project.getName(), project.getLocation()))
+                .toList();
     }
 
     @PostMapping("/pipeline")

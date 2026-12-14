@@ -6,4 +6,5 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface DprRecordRepository extends JpaRepository<DprRecord, String> {
+    java.util.List<DprRecord> findByAuditTrailContainingIgnoreCase(String actorName);
 }

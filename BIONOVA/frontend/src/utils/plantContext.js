@@ -7,36 +7,17 @@ import { apiGet } from "./api";
 export const getUserPlantScope = () => {
   let userPltId = sessionStorage.getItem("userPltId") || localStorage.getItem("userPltId") || "";
   let userPltNm = sessionStorage.getItem("userPltNm") || localStorage.getItem("userPltNm") || "";
+  const userCoyId = sessionStorage.getItem("userCoyId") || localStorage.getItem("userCoyId") || "";
+  const userCoyNm = sessionStorage.getItem("userCoyNm") || localStorage.getItem("userCoyNm") || "";
   const userRole = (sessionStorage.getItem("userRole") || sessionStorage.getItem("userDesignation") || "").toLowerCase();
-
-  // If user has no plant in storage yet, fallback to the first active plant from Plant Master cache
-  if (!userPltNm) {
-    try {
-      const cached = localStorage.getItem("bionova_real_plants");
-      if (cached) {
-        const plants = JSON.parse(cached);
-        if (Array.isArray(plants) && plants.length > 0) {
-          const first = plants[0];
-          userPltNm = first.pltNm || first.plantName || first.name || "";
-          userPltId = first.pltId || first.id || "";
-          if (userPltNm) {
-            sessionStorage.setItem("userPltNm", userPltNm);
-            localStorage.setItem("userPltNm", userPltNm);
-          }
-          if (userPltId) {
-            sessionStorage.setItem("userPltId", String(userPltId));
-            localStorage.setItem("userPltId", String(userPltId));
-          }
-        }
-      }
-    } catch (e) {}
-  }
-
-  // Everyone (including Admin) is strictly plant-scoped. No separate bypass for admin.
+  if (!userPltId) userPltNm = "";
   return {
-    isPlantRestricted: true,
+    isPlantRestricted: Boolean(userPltId),
     userPltId,
     userPltNm: (userPltNm || "").trim(),
+    userCoyId,
+    userCoyNm: (userCoyNm || "").trim(),
+    isCompanyScoped: !userPltId && Boolean(userCoyId),
     isGlobalAdmin: false,
     role: userRole
   };
@@ -75,29 +56,54 @@ export const isPlantMatch = (itemPlant, targetPlant) => {
 };
 
 /**
- * Fetches real active plants from /api/plants, falls back to cache or storage.
+ * Fetches plants available to the logged-in user. A plant employee gets only their
+ * assigned plant, a company employee gets their company's plants, and an unscoped
+ * account gets the global list without assigning its first row as the user's plant.
  */
 export const fetchActivePlants = async () => {
-  let plants = [];
+  const { userPltId, userPltNm, userCoyId } = getUserPlantScope();
+  const cacheKey = userPltId ? `bionova_plants_${userPltId}` : userCoyId ? `bionova_company_plants_${userCoyId}` : "bionova_real_plants";
+  const cachePlants = () => {
+    try {
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || "[]");
+      if (!Array.isArray(cached)) return [];
+      if (userPltId) return cached.filter(p => String(p.pltId || p.id || "") === String(userPltId));
+      if (userCoyId) return cached.filter(p => String(p.coyId || p.companyId || "") === String(userCoyId));
+      return cached;
+    } catch { return []; }
+  };
+  if (userPltId) {
+    try {
+      const plant = await apiGet(`/api/plants/${userPltId}`);
+      if (plant) {
+        const resolved = { ...plant, pltNm: plant.pltNm || plant.plantNm || userPltNm };
+        localStorage.setItem(cacheKey, JSON.stringify([resolved]));
+        return [resolved];
+      }
+    } catch (e) { console.warn("Failed to fetch assigned plant", e); }
+    const cached = cachePlants();
+    return cached.length ? cached : (userPltNm ? [{ pltId: userPltId, pltNm: userPltNm }] : []);
+  }
+  if (userCoyId) {
+    try {
+      const plants = await apiGet(`/api/plants/by-company/${userCoyId}`);
+      if (Array.isArray(plants)) {
+        localStorage.setItem(cacheKey, JSON.stringify(plants));
+        return plants;
+      }
+    } catch (e) { console.warn("Failed to fetch company plants", e); }
+    return cachePlants();
+  }
   try {
     const res = await apiGet("/api/plants");
     if (Array.isArray(res) && res.length > 0) {
-      plants = res;
-      localStorage.setItem("bionova_real_plants", JSON.stringify(plants));
-      return plants;
+      localStorage.setItem("bionova_real_plants", JSON.stringify(res));
+      return res;
     }
   } catch (e) {
     console.warn("Failed to fetch plants from API, trying cache", e);
   }
-
-  if (!plants || plants.length === 0) {
-    try {
-      const cached = localStorage.getItem("bionova_real_plants");
-      if (cached) plants = JSON.parse(cached);
-    } catch (e) {}
-  }
-
-  return Array.isArray(plants) ? plants : [];
+  return cachePlants();
 };
 
 /**

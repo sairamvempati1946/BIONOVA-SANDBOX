@@ -92,12 +92,12 @@ public class VisitorController {
     // --- Dashboard Summary Stats ---
     @GetMapping("/dashboard-stats")
     public ResponseEntity<Map<String, Object>> getDashboardStats(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         Map<String, Object> stats = new HashMap<>();
 
         List<VisitorRecord> records = recordRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
-            records = records.stream().filter(r -> plantScopeService.isPlantMatch(r.getPlantLocation(), targetPlant)).toList();
+        if (plantScopeService.requiresFiltering(plantScope)) {
+            records = records.stream().filter(r -> plantScopeService.isPlantMatch(r.getPlantLocation(), plantScope)).toList();
         }
         long insideCount = records.stream().filter(r -> "Checked-In".equalsIgnoreCase(r.getStatus())).count();
         long overdueCount = records.stream().filter(r -> Boolean.TRUE.equals(r.getIsOverdue())).count();
@@ -105,20 +105,20 @@ public class VisitorController {
         long totalToday = records.size();
 
         List<VisitorRequest> requests = requestRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
-            requests = requests.stream().filter(r -> plantScopeService.isPlantMatch(r.getPlantLocation(), targetPlant)).toList();
+        if (plantScopeService.requiresFiltering(plantScope)) {
+            requests = requests.stream().filter(r -> plantScopeService.isPlantMatch(r.getPlantLocation(), plantScope)).toList();
         }
         long pendingApprovals = requests.stream().filter(r -> "Pending".equalsIgnoreCase(r.getStatus()) || "Pending Approval".equalsIgnoreCase(r.getStatus())).count();
 
         List<VisitorVehicle> vehicles = vehicleRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
-            vehicles = vehicles.stream().filter(v -> plantScopeService.isPlantMatch(v.getPlantLocation(), targetPlant)).toList();
+        if (plantScopeService.requiresFiltering(plantScope)) {
+            vehicles = vehicles.stream().filter(v -> plantScopeService.isPlantMatch(v.getPlantLocation(), plantScope)).toList();
         }
         long vehiclesInside = vehicles.stream().filter(v -> "Inside".equalsIgnoreCase(v.getStatus()) || "Inside Plant".equalsIgnoreCase(v.getStatus())).count();
 
         List<VisitorSafetyClearance> clearances = safetyClearanceRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
-            clearances = clearances.stream().filter(s -> plantScopeService.isPlantMatch(s.getPlantLocation(), targetPlant)).toList();
+        if (plantScopeService.requiresFiltering(plantScope)) {
+            clearances = clearances.stream().filter(s -> plantScopeService.isPlantMatch(s.getPlantLocation(), plantScope)).toList();
         }
         long safetyCleared = clearances.stream().filter(s -> "Cleared".equalsIgnoreCase(s.getStatus())).count();
 
@@ -136,11 +136,11 @@ public class VisitorController {
     // --- 1. Visitor Records (Desk, Pass, Check-In, Check-Out, History) ---
     @GetMapping("/records")
     public List<VisitorRecord> getAllRecords(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<VisitorRecord> list = recordRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(r -> plantScopeService.isPlantMatch(r.getPlantLocation(), targetPlant))
+                    .filter(r -> plantScopeService.isPlantMatch(r.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -231,11 +231,11 @@ public class VisitorController {
     // --- 2. Visit Requests & Approvals ---
     @GetMapping("/requests")
     public List<VisitorRequest> getAllRequests(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<VisitorRequest> list = requestRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(r -> plantScopeService.isPlantMatch(r.getPlantLocation(), targetPlant))
+                    .filter(r -> plantScopeService.isPlantMatch(r.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -296,11 +296,11 @@ public class VisitorController {
     // --- 3. Appointments ---
     @GetMapping("/appointments")
     public List<VisitorAppointment> getAllAppointments(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<VisitorAppointment> list = appointmentRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(a -> plantScopeService.isPlantMatch(a.getPlantLocation(), targetPlant))
+                    .filter(a -> plantScopeService.isPlantMatch(a.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -349,11 +349,11 @@ public class VisitorController {
     // --- 4. Vehicles ---
     @GetMapping("/vehicles")
     public List<VisitorVehicle> getAllVehicles(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<VisitorVehicle> list = vehicleRepository.findAll(Sort.by(Sort.Direction.DESC, "id"));
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(v -> plantScopeService.isPlantMatch(v.getPlantLocation(), targetPlant))
+                    .filter(v -> plantScopeService.isPlantMatch(v.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -448,11 +448,11 @@ public class VisitorController {
     // --- 5. Material Inward ---
     @GetMapping("/material-inward")
     public List<VisitorMaterialInward> getAllMaterialInward(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<VisitorMaterialInward> list = materialInwardRepository.findAll(Sort.by(Sort.Direction.DESC, "id"));
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(m -> plantScopeService.isPlantMatch(m.getPlantLocation(), targetPlant))
+                    .filter(m -> plantScopeService.isPlantMatch(m.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -505,11 +505,11 @@ public class VisitorController {
     // --- 6. Material Outward ---
     @GetMapping("/material-outward")
     public List<VisitorMaterialOutward> getAllMaterialOutward(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<VisitorMaterialOutward> list = materialOutwardRepository.findAll(Sort.by(Sort.Direction.DESC, "id"));
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(m -> plantScopeService.isPlantMatch(m.getPlantLocation(), targetPlant))
+                    .filter(m -> plantScopeService.isPlantMatch(m.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -562,11 +562,11 @@ public class VisitorController {
     // --- 7. Safety Clearances ---
     @GetMapping("/safety-clearances")
     public List<VisitorSafetyClearance> getAllSafetyClearances(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<VisitorSafetyClearance> list = safetyClearanceRepository.findAll(Sort.by(Sort.Direction.DESC, "id"));
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(s -> plantScopeService.isPlantMatch(s.getPlantLocation(), targetPlant))
+                    .filter(s -> plantScopeService.isPlantMatch(s.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -618,22 +618,26 @@ public class VisitorController {
     @GetMapping("/config")
     public ResponseEntity<VisitorConfig> getConfig() {
         String userPlant = plantScopeService.resolveUserPlantName();
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(null);
         List<VisitorConfig> configs = configRepository.findAll();
         // Deterministic row selection (lowest id first) in GET and PUT alike:
         // heap order changes after UPDATE, so unsorted findFirst could return
         // different duplicate config rows between calls.
         configs.sort(java.util.Comparator.comparing(c -> c.getId() == null ? Long.MAX_VALUE : c.getId()));
-        if (userPlant != null && !userPlant.isBlank()) {
-            Optional<VisitorConfig> matched = configs.stream()
-                    .filter(c -> plantScopeService.isPlantMatch(c.getPlantName(), userPlant))
-                    .findFirst();
-            if (matched.isPresent()) {
-                return ResponseEntity.ok(matched.get());
-            }
+        Optional<VisitorConfig> matched = configs.stream()
+                .filter(c -> plantScopeService.isPlantMatch(c.getPlantName(), plantScope))
+                .findFirst();
+        if (matched.isPresent()) {
+            return ResponseEntity.ok(matched.get());
+        }
+        if (!configs.isEmpty() && plantScopeService.requiresFiltering(plantScope)) {
+            return ResponseEntity.notFound().build();
         }
         if (configs.isEmpty()) {
             VisitorConfig c = new VisitorConfig();
-            c.setPlantName(userPlant != null && !userPlant.isBlank() ? userPlant : "BioNova Biogas Complex");
+            c.setPlantName(userPlant != null && !userPlant.isBlank()
+                    ? userPlant
+                    : (plantScopeService.isCompanyScope(plantScope) ? null : "BioNova Biogas Complex"));
             c.setMaxPassDurationHours(8);
             c.setGateOpeningTime("06:00 AM");
             c.setGateClosingTime("10:00 PM");
@@ -649,16 +653,23 @@ public class VisitorController {
     @PutMapping("/config")
     public ResponseEntity<VisitorConfig> updateConfig(@RequestBody VisitorConfig updated) {
         String userPlant = plantScopeService.resolveUserPlantName();
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(updated.getPlantName());
         List<VisitorConfig> configs = configRepository.findAll();
         configs.sort(java.util.Comparator.comparing(c -> c.getId() == null ? Long.MAX_VALUE : c.getId()));
-        VisitorConfig c = configs.stream()
-                .filter(cfg -> userPlant == null || plantScopeService.isPlantMatch(cfg.getPlantName(), userPlant))
-                .findFirst()
-                // Fall back to the same first row GET returns; previously this
-                // created a new orphan row on every save, so updates (incl.
-                // blacklistedVisitors) never persisted to the row being read.
-                .orElseGet(() -> configs.isEmpty() ? new VisitorConfig() : configs.get(0));
-        c.setPlantName(updated.getPlantName() != null && !updated.getPlantName().isBlank() ? updated.getPlantName() : (userPlant != null ? userPlant : "BioNova Biogas Complex"));
+        Optional<VisitorConfig> matched = configs.stream()
+                .filter(cfg -> plantScopeService.isPlantMatch(cfg.getPlantName(), plantScope))
+                .findFirst();
+        VisitorConfig c = matched.orElseGet(() ->
+                !configs.isEmpty() && !plantScopeService.requiresFiltering(plantScope)
+                        ? configs.get(0)
+                        : new VisitorConfig());
+        if (updated.getPlantName() != null && !updated.getPlantName().isBlank()) {
+            c.setPlantName(updated.getPlantName());
+        } else if (userPlant != null) {
+            c.setPlantName(userPlant);
+        } else if (!plantScopeService.isCompanyScope(plantScope) && c.getPlantName() == null) {
+            c.setPlantName("BioNova Biogas Complex");
+        }
         c.setMaxPassDurationHours(updated.getMaxPassDurationHours());
         c.setGateOpeningTime(updated.getGateOpeningTime());
         c.setGateClosingTime(updated.getGateClosingTime());

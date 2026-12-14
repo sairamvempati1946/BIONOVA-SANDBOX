@@ -31,11 +31,11 @@ public class AssetMaintenanceController {
     // --- Assets ---
     @GetMapping("/assets")
     public List<MachineryAsset> getAssets(@RequestParam(required = false) String facility) {
-        String targetPlant = plantScopeService.getEffectivePlant(facility);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(facility);
         List<MachineryAsset> list = assetRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(a -> plantScopeService.isPlantMatch(a.getFacility(), targetPlant))
+                    .filter(a -> plantScopeService.isPlantMatch(a.getFacility(), plantScope))
                     .toList();
         }
         return list;
@@ -77,11 +77,11 @@ public class AssetMaintenanceController {
     // --- Schedules ---
     @GetMapping("/schedules")
     public List<MaintenanceSchedule> getSchedules(@RequestParam(required = false) String facility) {
-        String targetPlant = plantScopeService.getEffectivePlant(facility);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(facility);
         List<MaintenanceSchedule> list = scheduleRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(s -> plantScopeService.isPlantMatch(s.getFacility(), targetPlant))
+                    .filter(s -> plantScopeService.isPlantMatch(s.getFacility(), plantScope))
                     .toList();
         }
         return list;
@@ -123,11 +123,11 @@ public class AssetMaintenanceController {
     // --- Incidents ---
     @GetMapping("/incidents")
     public List<BreakdownIncident> getIncidents(@RequestParam(required = false) String facility) {
-        String targetPlant = plantScopeService.getEffectivePlant(facility);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(facility);
         List<BreakdownIncident> list = incidentRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(i -> plantScopeService.isPlantMatch(i.getFacility(), targetPlant))
+                    .filter(i -> plantScopeService.isPlantMatch(i.getFacility(), plantScope))
                     .toList();
         }
         return list;
@@ -170,11 +170,11 @@ public class AssetMaintenanceController {
     // --- Servicing Costs ---
     @GetMapping("/servicing-costs")
     public List<ServicingCostLog> getServicingCosts(@RequestParam(required = false) String facility) {
-        String targetPlant = plantScopeService.getEffectivePlant(facility);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(facility);
         List<ServicingCostLog> list = costLogRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(c -> plantScopeService.isPlantMatch(c.getFacility(), targetPlant))
+                    .filter(c -> plantScopeService.isPlantMatch(c.getFacility(), plantScope))
                     .toList();
         }
         return list;

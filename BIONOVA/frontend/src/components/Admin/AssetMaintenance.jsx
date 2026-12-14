@@ -953,9 +953,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
   const handleOpenCreateSchedule = () => {
     setScheduleErrors({});
     const nextCode = generateNextScheduleCode(schedules);
-    const defaultPlant = plantScope.isPlantRestricted
-      ? plantScope.userPltNm
-      : (plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "");
+    const defaultPlant = plantScope.userPltNm || "";
     setScheduleForm({
       scheduleCode: nextCode,
       assetName: "",
@@ -1048,9 +1046,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
   const handleOpenCreateIncident = () => {
     setIncidentErrors({});
     const nextTicket = generateNextIncidentTicket(incidents);
-    const defaultPlant = plantScope.isPlantRestricted
-      ? plantScope.userPltNm
-      : (plants[0]?.pltNm || plants[0]?.plantNm || plants[0]?.name || "");
+    const defaultPlant = plantScope.userPltNm || "";
     setIncidentForm({
       ticketNumber: nextTicket,
       facility: defaultPlant,
@@ -1073,7 +1069,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
     setEditingItem(incident);
     setIncidentForm({
       ticketNumber: incident.ticketNumber || incident.ticket_number || "",
-      facility: incident.facility || plants[0]?.pltNm || plants[0]?.plantNm || "20 TPD CBG Plant",
+      facility: incident.facility || "",
       assetName: incident.assetName || incident.asset_name || "",
       reportedTime: formatToDDMMYYYYTime(incident.reportedTime || incident.reported_time || new Date()),
       severity: incident.severity || "",
@@ -1188,7 +1184,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
     setCostForm({
       logNumber: costLog.logNumber || costLog.log_number || "",
       assetName: costLog.assetName || costLog.asset_name || "",
-      facility: costLog.facility || plants[0]?.pltNm || plants[0]?.plantNm || "20 TPD CBG Plant",
+      facility: costLog.facility || "",
       serviceDate: formatToDDMMYYYY(costLog.serviceDate || costLog.service_date || new Date()),
       serviceNature: costLog.serviceNature || costLog.service_nature || "Emergency Breakdown Repair",
       sparesConsumed: costLog.sparesConsumed || costLog.spares_consumed || "",
@@ -2903,7 +2899,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
 
                   <div style={{ background: "#f8fafc", padding: "12px 14px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
                     <p style={{ fontSize: "12px", color: "#64748b", margin: "0 0 4px 0", fontWeight: "600", textTransform: "uppercase" }}>Plant Facility</p>
-                    <p style={{ fontSize: "13.5px", fontWeight: "600", color: "#0f172a", margin: 0 }}>{viewingItem.data.facility || plants[0]?.pltNm || "20 TPD CBG Plant"}</p>
+                    <p style={{ fontSize: "13.5px", fontWeight: "600", color: "#0f172a", margin: 0 }}>{viewingItem.data.facility || ""}</p>
                   </div>
 
                   <div style={{ background: "#f8fafc", padding: "12px 14px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>

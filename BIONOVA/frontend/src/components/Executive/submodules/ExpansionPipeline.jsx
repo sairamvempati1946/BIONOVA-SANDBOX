@@ -55,9 +55,9 @@ const ExpansionPipeline = () => {
   const [projects, setProjects] = useState(INITIAL_PROJECTS);
 
   useEffect(() => {
-    getPipelineProjects().then(data => {
-      if (Array.isArray(data) && data.length > 0) setProjects(data);
-    }).catch(err => console.warn("Failed to load pipeline projects:", err));
+    getPipelineProjects()
+      .then(data => setProjects(Array.isArray(data) ? data : []))
+      .catch(err => console.warn("Failed to load pipeline projects:", err));
   }, []);
   const [searchQuery, setSearchQuery] = useState("");
   const [stageFilter, setStageFilter] = useState("All Stages");
@@ -83,7 +83,9 @@ const ExpansionPipeline = () => {
     upcomingMilestone: ""
   });
 
-  const filteredProjects = projects.filter((p) => {
+  const scopedProjects = projects;
+
+  const filteredProjects = scopedProjects.filter((p) => {
     const matchesSearch =
       String(p.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       String(p.id ?? "").toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -94,10 +96,10 @@ const ExpansionPipeline = () => {
     return matchesSearch && matchesStage && matchesType;
   });
 
-  const totalCapex = projects.reduce((acc, p) => acc + Number(p.capexApproved || 0), 0);
-  const totalSpent = projects.reduce((acc, p) => acc + Number(p.capexSpent || 0), 0);
+  const totalCapex = scopedProjects.reduce((acc, p) => acc + Number(p.capexApproved || 0), 0);
+  const totalSpent = scopedProjects.reduce((acc, p) => acc + Number(p.capexSpent || 0), 0);
   const avgCompletion = Math.round(
-    projects.reduce((acc, p) => acc + Number(p.completionPct || 0), 0) / (projects.length || 1)
+    scopedProjects.reduce((acc, p) => acc + Number(p.completionPct || 0), 0) / (scopedProjects.length || 1)
   );
 
   const handleOpenModal = (project = null) => {
@@ -574,17 +576,17 @@ const ExpansionPipeline = () => {
 
             <div className="exec-fin-tile">
               <div className="exec-fin-tile-label">ACTIVE CAPITAL PROJECTS</div>
-              <div className="exec-fin-tile-val">{projects.length} Facilities</div>
+              <div className="exec-fin-tile-val">{scopedProjects.length} Facilities</div>
               <div className="exec-fin-tile-sub" style={{ color: "#2563eb" }}>
-                {projects.filter((p) => p.type === "Greenfield").length} Greenfield • {projects.filter((p) => p.type === "Brownfield").length} Brownfield
+                {scopedProjects.filter((p) => p.type === "Greenfield").length} Greenfield • {scopedProjects.filter((p) => p.type === "Brownfield").length} Brownfield
               </div>
             </div>
 
             <div className="exec-fin-tile">
               <div className="exec-fin-tile-label">AVERAGE PIPELINE VELOCITY</div>
-              <div className="exec-fin-tile-val">{projects.length > 0 ? `${avgCompletion}%` : "--"}</div>
-              <div className="exec-fin-tile-sub" style={{ color: projects.length > 0 ? "#059669" : "#64748b" }}>
-                {projects.length > 0 ? (
+              <div className="exec-fin-tile-val">{scopedProjects.length > 0 ? `${avgCompletion}%` : "--"}</div>
+              <div className="exec-fin-tile-sub" style={{ color: scopedProjects.length > 0 ? "#059669" : "#64748b" }}>
+                {scopedProjects.length > 0 ? (
                   <>
                     <TrendingUp size={14} /> +3.4% Milestone Pace
                   </>
@@ -596,11 +598,11 @@ const ExpansionPipeline = () => {
 
             <div className="exec-fin-tile">
               <div className="exec-fin-tile-label">NEAREST COMMISSIONING</div>
-              <div className="exec-fin-tile-val" style={{ fontSize: "18px", color: projects.length > 0 ? "#d97706" : "#64748b" }}>
-                {projects.length > 0 ? (projects[0]?.name || "Upcoming Unit") : "--"}
+              <div className="exec-fin-tile-val" style={{ fontSize: "18px", color: scopedProjects.length > 0 ? "#d97706" : "#64748b" }}>
+                {scopedProjects.length > 0 ? (scopedProjects[0]?.name || "--") : "--"}
               </div>
               <div className="exec-fin-tile-sub" style={{ color: "#64748b" }}>
-                {projects.length > 0 ? `${projects[0]?.completionPct || 0}% Execution Complete` : "No Scheduled Commissioning"}
+                {scopedProjects.length > 0 ? `${scopedProjects[0]?.completionPct || 0}% Execution Complete` : "No Scheduled Commissioning"}
               </div>
             </div>
           </div>

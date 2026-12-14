@@ -552,7 +552,7 @@ const InventoryDashboard = ({ screenPerm }) => {
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: "13px", fontWeight: 700, color: "#0f172a" }}>{item.name}</div>
                     <div style={{ fontSize: "11.5px", color: "#64748b" }}>
-                      {item.sku} • {item.plantLocation || "Main Plant"} • Exp: {item.expiryDate}
+                      {item.sku} • {item.plantLocation || "Plant not specified"} • Exp: {item.expiryDate}
                     </div>
                   </div>
                   <span

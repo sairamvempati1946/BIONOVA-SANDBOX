@@ -1064,3 +1064,307 @@ Processing reminders check for projects, milestones, and tasks...
 Processing reminders check for projects, milestones, and tasks...
 Processing reminders check for projects, milestones, and tasks...
 Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+2026-12-13T18:10:01.027+05:30  INFO 24532 --- [bionova-backend] [MessageBroker-5] o.s.w.s.c.WebSocketMessageBrokerStats    : WebSocketSession[2 current WS(2)-HttpStream(0)-HttpPoll(0), 34 total, 0 closed abnormally (0 connect failure, 0 send limit, 2 transport error)], stompSubProtocol[processed CONNECT(34)-CONNECTED(34)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 396], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 66], sockJsScheduler[pool size = 8, active threads = 1, queued tasks = 2, completed tasks = 989]
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Saved AppNotification reminder for TASK ID: 94
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-001
+Saved AppNotification reminder for TASK ID: 76
+Sent email reminder to: shaikaathikafarheen@gmail.com for TASK: TSK-5872
+Saved AppNotification reminder for TASK ID: 82
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5874
+Saved AppNotification reminder for TASK ID: 59
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-5860
+Saved AppNotification reminder for TASK ID: 102
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK5855
+Saved AppNotification reminder for TASK ID: 18
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-11
+Saved AppNotification reminder for TASK ID: 70
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5882
+Saved AppNotification reminder for TASK ID: 71
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5883
+Saved AppNotification reminder for TASK ID: 24
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK9673
+Saved AppNotification reminder for TASK ID: 16
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-9
+Saved AppNotification reminder for TASK ID: 15
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-8
+Saved AppNotification reminder for TASK ID: 17
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-10
+Saved AppNotification reminder for TASK ID: 12
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5
+Saved AppNotification reminder for TASK ID: 11
+Sent email reminder to: sd.johnybasha03@gmail.com for TASK: TSK-4
+Saved AppNotification reminder for TASK ID: 57
+Sent email reminder to: anushatangella03@gmail.com for TASK: TSK-5858
+Saved AppNotification reminder for TASK ID: 60
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5861
+Saved AppNotification reminder for TASK ID: 95
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5891
+Saved AppNotification reminder for TASK ID: 75
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5871
+Saved AppNotification reminder for TASK ID: 96
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5892
+Saved AppNotification reminder for TASK ID: 97
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5894
+Saved AppNotification reminder for TASK ID: 13
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-6
+Saved AppNotification reminder for TASK ID: 77
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5873
+Saved AppNotification reminder for TASK ID: 78
+Sent email reminder to: giridhar@gmail.com for TASK: TSK-5878
+Saved AppNotification reminder for TASK ID: 14
+Sent email reminder to: gaddamdeekshitha1@gmail.com for TASK: TSK-7
+Saved AppNotification reminder for TASK ID: 79
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5879
+Saved AppNotification reminder for TASK ID: 93
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5890
+Saved AppNotification reminder for TASK ID: 85
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5877
+Saved AppNotification reminder for TASK ID: 89
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5886
+Saved AppNotification reminder for TASK ID: 80
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5880
+Saved AppNotification reminder for TASK ID: 99
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5896
+Saved AppNotification reminder for TASK ID: 63
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-5864
+Saved AppNotification reminder for TASK ID: 65
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5866
+Saved AppNotification reminder for TASK ID: 64
+Sent email reminder to: gaddamdeekshitha1@gmail.com for TASK: TSK-5865
+Saved AppNotification reminder for TASK ID: 62
+Sent email reminder to: sd.johnybasha03@gmail.com for TASK: TSK-5863
+Saved AppNotification reminder for TASK ID: 105
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-7960
+Saved AppNotification reminder for TASK ID: 83
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5875
+Saved AppNotification reminder for TASK ID: 100
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5897
+Saved AppNotification reminder for TASK ID: 104
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-7959
+Saved AppNotification reminder for TASK ID: 67
+Sent email reminder to: anushatangella03@gmail.com for TASK: TSK-5868
+Saved AppNotification reminder for TASK ID: 101
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5898
+Saved AppNotification reminder for TASK ID: 84
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5876
+Saved AppNotification reminder for MILESTONE ID: 34
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 8
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS1PRJ5
+Saved AppNotification reminder for MILESTONE ID: 9
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS8190
+Saved AppNotification reminder for MILESTONE ID: 40
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 28
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 36
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-111
+Saved AppNotification reminder for MILESTONE ID: 38
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-113
+Saved AppNotification reminder for MILESTONE ID: 42
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 43
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 44
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 46
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 45
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 47
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS5855
+Saved AppNotification reminder for MILESTONE ID: 49
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 29
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 14
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS1725
+Saved AppNotification reminder for MILESTONE ID: 15
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS9673
+Saved AppNotification reminder for MILESTONE ID: 31
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 10
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS7197
+Saved AppNotification reminder for MILESTONE ID: 11
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS1150
+Saved AppNotification reminder for MILESTONE ID: 30
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for PROJECT ID: 34
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-021
+Saved AppNotification reminder for PROJECT ID: 58
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-031
+Saved AppNotification reminder for PROJECT ID: 55
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-030
+Saved AppNotification reminder for PROJECT ID: 20
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ9673
+Saved AppNotification reminder for PROJECT ID: 12
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-06
+Saved AppNotification reminder for PROJECT ID: 44
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-023
+Saved AppNotification reminder for PROJECT ID: 11
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-05
+Saved AppNotification reminder for PROJECT ID: 45
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-028
+Saved AppNotification reminder for PROJECT ID: 40
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-027
+Saved AppNotification reminder for PROJECT ID: 33
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-020
+Saved AppNotification reminder for PROJECT ID: 47
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ-029
+Saved AppNotification reminder for PROJECT ID: 56
+Sent email reminder to: vsv.vempati@gmail.com for PROJECT: PRJ5855
+Processing reminders check for projects, milestones, and tasks...
+2026-12-13T18:53:21.442+05:30  INFO 24532 --- [bionova-backend] [MessageBroker-1] o.s.w.s.c.WebSocketMessageBrokerStats    : WebSocketSession[0 current WS(0)-HttpStream(0)-HttpPoll(0), 34 total, 0 closed abnormally (0 connect failure, 0 send limit, 2 transport error)], stompSubProtocol[processed CONNECT(34)-CONNECTED(34)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 402], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 68], sockJsScheduler[pool size = 8, active threads = 3, queued tasks = 0, completed tasks = 1154]
+2026-12-13T18:53:21.442+05:30  WARN 24532 --- [bionova-backend] [MessageBroker-4] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@2ae9b7bf (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+2026-12-13T18:53:21.507+05:30  WARN 24532 --- [bionova-backend] [MessageBroker-8] com.zaxxer.hikari.pool.PoolBase          : HikariPool-1 - Failed to validate connection org.postgresql.jdbc.PgConnection@4e82a84f (This connection has been closed.). Possibly consider using a shorter maxLifetime value.
+Processing reminders check for projects, milestones, and tasks...
+2026-12-13T18:53:24.154+05:30  WARN 24532 --- [bionova-backend] [l-1:housekeeper] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Thread starvation or clock leap detected (housekeeper delta=16m44s925ms499µs400ns).
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+2026-12-13T19:23:21.443+05:30  INFO 24532 --- [bionova-backend] [MessageBroker-3] o.s.w.s.c.WebSocketMessageBrokerStats    : WebSocketSession[0 current WS(0)-HttpStream(0)-HttpPoll(0), 34 total, 0 closed abnormally (0 connect failure, 0 send limit, 2 transport error)], stompSubProtocol[processed CONNECT(34)-CONNECTED(34)-DISCONNECT(0)], stompBrokerRelay[null], inboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 402], outboundChannel[pool size = 0, active threads = 0, queued tasks = 0, completed tasks = 68], sockJsScheduler[pool size = 8, active threads = 1, queued tasks = 2, completed tasks = 1338]
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...
+Saved AppNotification reminder for TASK ID: 94
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-001
+Saved AppNotification reminder for TASK ID: 76
+Sent email reminder to: shaikaathikafarheen@gmail.com for TASK: TSK-5872
+Saved AppNotification reminder for TASK ID: 82
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5874
+Saved AppNotification reminder for TASK ID: 59
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-5860
+Saved AppNotification reminder for TASK ID: 102
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK5855
+Saved AppNotification reminder for TASK ID: 18
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-11
+Saved AppNotification reminder for TASK ID: 70
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5882
+Saved AppNotification reminder for TASK ID: 71
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5883
+Saved AppNotification reminder for TASK ID: 24
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK9673
+Saved AppNotification reminder for TASK ID: 16
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-9
+Saved AppNotification reminder for TASK ID: 15
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-8
+Saved AppNotification reminder for TASK ID: 17
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-10
+Saved AppNotification reminder for TASK ID: 12
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5
+Saved AppNotification reminder for TASK ID: 11
+Sent email reminder to: sd.johnybasha03@gmail.com for TASK: TSK-4
+Saved AppNotification reminder for TASK ID: 57
+Sent email reminder to: anushatangella03@gmail.com for TASK: TSK-5858
+Saved AppNotification reminder for TASK ID: 60
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5861
+Saved AppNotification reminder for TASK ID: 95
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5891
+Saved AppNotification reminder for TASK ID: 75
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5871
+Saved AppNotification reminder for TASK ID: 96
+Sent email reminder to: sruthirangu8@gmail.com for TASK: TSK-5892
+Saved AppNotification reminder for TASK ID: 97
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5894
+Saved AppNotification reminder for TASK ID: 13
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-6
+Saved AppNotification reminder for TASK ID: 77
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5873
+Saved AppNotification reminder for TASK ID: 78
+Sent email reminder to: giridhar@gmail.com for TASK: TSK-5878
+Saved AppNotification reminder for TASK ID: 14
+Sent email reminder to: gaddamdeekshitha1@gmail.com for TASK: TSK-7
+Saved AppNotification reminder for TASK ID: 79
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5879
+Saved AppNotification reminder for TASK ID: 93
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5890
+Saved AppNotification reminder for TASK ID: 85
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5877
+Saved AppNotification reminder for TASK ID: 89
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5886
+Saved AppNotification reminder for TASK ID: 80
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5880
+Saved AppNotification reminder for TASK ID: 99
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5896
+Saved AppNotification reminder for TASK ID: 63
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-5864
+Saved AppNotification reminder for TASK ID: 65
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5866
+Saved AppNotification reminder for TASK ID: 64
+Sent email reminder to: gaddamdeekshitha1@gmail.com for TASK: TSK-5865
+Saved AppNotification reminder for TASK ID: 62
+Sent email reminder to: sd.johnybasha03@gmail.com for TASK: TSK-5863
+Saved AppNotification reminder for TASK ID: 105
+Sent email reminder to: hpriya6968@gmail.com for TASK: TSK-7960
+Saved AppNotification reminder for TASK ID: 83
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5875
+Saved AppNotification reminder for TASK ID: 100
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5897
+Saved AppNotification reminder for TASK ID: 104
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-7959
+Saved AppNotification reminder for TASK ID: 67
+Sent email reminder to: anushatangella03@gmail.com for TASK: TSK-5868
+Saved AppNotification reminder for TASK ID: 101
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5898
+Saved AppNotification reminder for TASK ID: 84
+Sent email reminder to: vsv.vempati@gmail.com for TASK: TSK-5876
+Saved AppNotification reminder for MILESTONE ID: 34
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 8
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS1PRJ5
+Saved AppNotification reminder for MILESTONE ID: 9
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS8190
+Saved AppNotification reminder for MILESTONE ID: 40
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 28
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 36
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-111
+Saved AppNotification reminder for MILESTONE ID: 38
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-113
+Saved AppNotification reminder for MILESTONE ID: 42
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 43
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 44
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 46
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 45
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 47
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS5855
+Saved AppNotification reminder for MILESTONE ID: 49
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-001
+Saved AppNotification reminder for MILESTONE ID: 29
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 14
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS1725
+Saved AppNotification reminder for MILESTONE ID: 15
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MS9673
+Saved AppNotification reminder for MILESTONE ID: 31
+Sent email reminder to: vsv.vempati@gmail.com for MILESTONE: MLS-002
+Saved AppNotification reminder for MILESTONE ID: 10
+Saved AppNotification reminder for MILESTONE ID: 11
+Saved AppNotification reminder for MILESTONE ID: 30
+Saved AppNotification reminder for PROJECT ID: 34
+Saved AppNotification reminder for PROJECT ID: 58
+Saved AppNotification reminder for PROJECT ID: 55
+Saved AppNotification reminder for PROJECT ID: 20
+Saved AppNotification reminder for PROJECT ID: 12
+Saved AppNotification reminder for PROJECT ID: 44
+Saved AppNotification reminder for PROJECT ID: 11
+Saved AppNotification reminder for PROJECT ID: 45
+Saved AppNotification reminder for PROJECT ID: 40
+Saved AppNotification reminder for PROJECT ID: 33
+Saved AppNotification reminder for PROJECT ID: 47
+Saved AppNotification reminder for PROJECT ID: 56
+Processing reminders check for projects, milestones, and tasks...
+Processing reminders check for projects, milestones, and tasks...

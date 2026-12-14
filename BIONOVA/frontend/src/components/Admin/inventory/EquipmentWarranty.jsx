@@ -700,7 +700,7 @@ const EquipmentWarranty = ({ screenPerm }) => {
               <div className="inv-kpi-info">
                 <h3>Registered Machinery</h3>
                 <div className="inv-kpi-value">{totalCount} Heavy Assets</div>
-                <p className="inv-kpi-subtext">Across 3 Operating Plant Sites</p>
+                <p className="inv-kpi-subtext">Across registered machinery</p>
               </div>
             </div>
 

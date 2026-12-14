@@ -31,11 +31,11 @@ public class HarvestingController {
     // --- 1. Harvest Batches / Cycles ---
     @GetMapping("/batches")
     public List<HarvestBatch> getBatches(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<HarvestBatch> list = harvestBatchRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(b -> plantScopeService.isPlantMatch(b.getPlantLocation(), targetPlant))
+                    .filter(b -> plantScopeService.isPlantMatch(b.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -95,11 +95,11 @@ public class HarvestingController {
     // --- 2. Contracted Plantation Blocks ---
     @GetMapping("/parcels")
     public List<PlantationParcel> getParcels(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<PlantationParcel> list = parcelRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(p -> plantScopeService.isPlantMatch(p.getPlantLocation(), targetPlant))
+                    .filter(p -> plantScopeService.isPlantMatch(p.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -153,11 +153,11 @@ public class HarvestingController {
     // --- 3. Forage Harvesters & Machinery Fleet ---
     @GetMapping("/fleet")
     public List<HarvestMachinery> getFleet(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<HarvestMachinery> list = machineryRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(m -> plantScopeService.isPlantMatch(m.getPlantLocation(), targetPlant))
+                    .filter(m -> plantScopeService.isPlantMatch(m.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -210,11 +210,11 @@ public class HarvestingController {
     // --- 4. Silage Bunkers & Ensiling Reserve ---
     @GetMapping("/bunkers")
     public List<SilageBunker> getBunkers(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<SilageBunker> list = bunkerRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(b -> plantScopeService.isPlantMatch(b.getPlantLocation(), targetPlant))
+                    .filter(b -> plantScopeService.isPlantMatch(b.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;

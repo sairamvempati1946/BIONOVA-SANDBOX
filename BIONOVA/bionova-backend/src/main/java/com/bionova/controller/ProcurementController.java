@@ -32,11 +32,11 @@ public class ProcurementController {
     // --- Suppliers ---
     @GetMapping("/suppliers")
     public List<ProcurementSupplier> getSuppliers(@RequestParam(required = false) String plantFacility) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantFacility);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantFacility);
         List<ProcurementSupplier> list = supplierRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(s -> plantScopeService.isPlantMatch(s.getPlantFacility(), targetPlant))
+                    .filter(s -> plantScopeService.isPlantMatch(s.getPlantFacility(), plantScope))
                     .toList();
         }
         return list;
@@ -83,11 +83,11 @@ public class ProcurementController {
     // --- Requisitions ---
     @GetMapping("/requisitions")
     public List<PurchaseRequisition> getRequisitions(@RequestParam(required = false) String plantFacility) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantFacility);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantFacility);
         List<PurchaseRequisition> list = requisitionRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(r -> plantScopeService.isPlantMatch(r.getPlantFacility(), targetPlant))
+                    .filter(r -> plantScopeService.isPlantMatch(r.getPlantFacility(), plantScope))
                     .toList();
         }
         return list;
@@ -133,11 +133,11 @@ public class ProcurementController {
     // --- Purchase Orders ---
     @GetMapping("/purchase-orders")
     public List<PurchaseOrder> getPurchaseOrders(@RequestParam(required = false) String plantFacility) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantFacility);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantFacility);
         List<PurchaseOrder> list = purchaseOrderRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(po -> plantScopeService.isPlantMatch(po.getPlantFacility(), targetPlant))
+                    .filter(po -> plantScopeService.isPlantMatch(po.getPlantFacility(), plantScope))
                     .toList();
         }
         return list;
@@ -247,11 +247,11 @@ public class ProcurementController {
     // --- Delivery Notes ---
     @GetMapping("/delivery-notes")
     public List<DeliveryNote> getDeliveryNotes(@RequestParam(required = false) String plantFacility) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantFacility);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantFacility);
         List<DeliveryNote> list = deliveryNoteRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(dn -> plantScopeService.isPlantMatch(dn.getPlantFacility(), targetPlant))
+                    .filter(dn -> plantScopeService.isPlantMatch(dn.getPlantFacility(), plantScope))
                     .toList();
         }
         return list;

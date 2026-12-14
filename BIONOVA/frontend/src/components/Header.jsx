@@ -159,6 +159,17 @@ const Header = ({ title, subtitle, showSearch = false, statusBadge, progressPerc
             const cName = me.coyNm || me.companyNm || me.companyName;
             sessionStorage.setItem("userCoyNm", cName);
             localStorage.setItem("userCoyNm", cName);
+          } else {
+            sessionStorage.removeItem("userCoyNm");
+            localStorage.removeItem("userCoyNm");
+          }
+          if (me.coyId || me.companyId) {
+            const cId = me.coyId || me.companyId;
+            sessionStorage.setItem("userCoyId", String(cId));
+            localStorage.setItem("userCoyId", String(cId));
+          } else {
+            sessionStorage.removeItem("userCoyId");
+            localStorage.removeItem("userCoyId");
           }
 
           // Fetch logo using pltId or coyId
@@ -178,7 +189,7 @@ const Header = ({ title, subtitle, showSearch = false, statusBadge, progressPerc
               } catch (err) {
                 console.error("Failed to fetch plant logo", err);
               }
-            } else if (!(sessionStorage.getItem("userPltNm") || localStorage.getItem("userPltNm"))) {
+            } else if (!me.coyId && !me.companyId) {
               try {
                 const allPlts = await apiGet("/api/plants");
                 if (Array.isArray(allPlts) && allPlts.length > 0) {

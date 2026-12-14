@@ -469,7 +469,7 @@ export default function ProjectForecasting({ project }) {
               <span className="fc-project-code">{forecastData.projectCode || project?.projectCode}</span>
             </div>
             <div className="fc-meta-row">
-              <span><span className="fc-meta-icon">📍</span> {project?.plantName || "Plant Site"}</span>
+              <span><span className="fc-meta-icon">📍</span> {project?.plantName || "Plant not specified"}</span>
               <span><span className="fc-meta-icon">📁</span> Department: {project?.department || "Projects"}</span>
               <span><Calendar size={13} className="fc-meta-icon"/> {getHelperDateStr(forecastData.startDate)} to {getHelperDateStr(forecastData.endDate)}</span>
             </div>

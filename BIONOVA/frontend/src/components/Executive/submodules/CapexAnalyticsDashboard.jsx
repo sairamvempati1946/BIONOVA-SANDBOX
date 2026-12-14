@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { getPipelineProjects, savePipelineProject, deletePipelineProject } from "./executiveApi";
 import TableActionMenu from "../../TableActionMenu.jsx";
+import { fetchActivePlants } from "../../../utils/plantContext";
 
 const INITIAL_ANALYTICS = [];
 
@@ -47,6 +48,11 @@ const calculatePlannedProgress = (project) => {
 const CapexAnalyticsDashboard = () => {
   const [viewRecord, setViewRecord] = useState(null);
   const [data, setData] = useState([]);
+  const [plants, setPlants] = useState([]);
+
+  useEffect(() => {
+    fetchActivePlants().then(setPlants).catch(err => console.warn("Failed to load plants:", err));
+  }, []);
 
   useEffect(() => {
     getPipelineProjects().then((projects) => {
@@ -309,10 +315,11 @@ const CapexAnalyticsDashboard = () => {
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   >
                     <option value="">-- Select Plant Facility --</option>
-                    <option value="Plant 1 - Hyderabad East CBG">Plant 1 - Hyderabad East CBG</option>
-                    <option value="Plant 2 - Medak Agri Hub">Plant 2 - Medak Agri Hub</option>
-                    <option value="Plant 3 - Nalgonda Biomass Facility">Plant 3 - Nalgonda Facility</option>
-                    <option value="Plant 4 - Bidar Agro Conversion Unit">Plant 4 - Bidar Facility</option>
+                    {plants.map((plant) => {
+                      const name = plant.pltNm || plant.plantNm || plant.plantName || plant.name || "";
+                      const id = plant.pltId || plant.id || name;
+                      return name ? <option key={id} value={name}>{name}</option> : null;
+                    })}
                   </select>
                 </div>
 

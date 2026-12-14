@@ -94,6 +94,10 @@ const Login = ({ onLogin }) => {
       }
 
       if (data && data.success) {
+        ["userPltId", "userPltNm", "userCoyId", "userCoyNm"].forEach((key) => {
+          sessionStorage.removeItem(key);
+          localStorage.removeItem(key);
+        });
         sessionStorage.setItem("isLoggedIn", "true");
         sessionStorage.setItem("userEmail", emailInput);
         sessionStorage.setItem("userRole", data.role || "full_access");
@@ -145,19 +149,21 @@ const Login = ({ onLogin }) => {
               }
             }
 
-            // If still no plant assigned (e.g. Admin account), fallback to first active plant from Plant Master
-            if (!pltNm) {
-              try {
-                const allPlts = await apiGet("/api/plants");
-                if (Array.isArray(allPlts) && allPlts.length > 0) {
-                  const first = allPlts[0];
-                  pltNm = first.pltNm || first.plantNm || first.name || "";
-                  if (!pltId) pltId = first.pltId || first.id || "";
-                  localStorage.setItem("bionova_real_plants", JSON.stringify(allPlts));
-                }
-              } catch (pe) {
-                console.warn("Could not fetch plants list on login", pe);
-              }
+            const coyId = me.coyId || me.companyId || "";
+            const coyNm = me.coyNm || me.companyNm || me.companyName || "";
+            if (coyId) {
+              sessionStorage.setItem("userCoyId", String(coyId));
+              localStorage.setItem("userCoyId", String(coyId));
+            } else {
+              sessionStorage.removeItem("userCoyId");
+              localStorage.removeItem("userCoyId");
+            }
+            if (coyNm) {
+              sessionStorage.setItem("userCoyNm", coyNm);
+              localStorage.setItem("userCoyNm", coyNm);
+            } else {
+              sessionStorage.removeItem("userCoyNm");
+              localStorage.removeItem("userCoyNm");
             }
 
             if (pltId) {

@@ -115,7 +115,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
   }, []);
 
   // Plant scope
-  const plantName = selectedPlant ? selectedPlant.name : (plantScope.userPltNm || plants[0]?.pltNm || plants[0]?.plantName || '');
+  const plantName = selectedPlant ? selectedPlant.name : plantScope.userPltNm;
 
   // 1. Harvesting Cycles & Schedules Data (Live DB Only)
   const [harvestBatches, setHarvestBatches] = useState([]);

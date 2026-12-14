@@ -55,13 +55,12 @@ public class DispatchLogisticsController {
     // --- Trip Sheets ---
     @GetMapping("/trip-sheets")
     public List<VehicleTripSheet> getTripSheets(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<VehicleTripSheet> list = tripSheetRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(t -> plantScopeService.isPlantMatch(t.getPlantLocation(), targetPlant)
-                            || (t.getDestination() != null && plantScopeService.isPlantMatch(t.getDestination(), targetPlant))
-                            || (t.getOrigin() != null && plantScopeService.isPlantMatch(t.getOrigin(), targetPlant)))
+                    .filter(t -> plantScopeService.isAnyPlantMatch(plantScope,
+                            t.getPlantLocation(), t.getDestination(), t.getOrigin()))
                     .toList();
         }
         return list;
@@ -110,11 +109,11 @@ public class DispatchLogisticsController {
     // --- Drivers ---
     @GetMapping("/drivers")
     public List<FleetDriver> getDrivers(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<FleetDriver> list = driverRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(d -> plantScopeService.isPlantMatch(d.getPlantLocation(), targetPlant))
+                    .filter(d -> plantScopeService.isPlantMatch(d.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -157,11 +156,11 @@ public class DispatchLogisticsController {
     // --- Weighbridge Slips ---
     @GetMapping("/weighbridge-slips")
     public List<LogisticsWeighbridgeSlip> getWeighbridgeSlips(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<LogisticsWeighbridgeSlip> list = weighbridgeSlipRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(w -> plantScopeService.isPlantMatch(w.getPlantLocation(), targetPlant))
+                    .filter(w -> plantScopeService.isPlantMatch(w.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -211,11 +210,11 @@ public class DispatchLogisticsController {
     // --- Temperature Logs ---
     @GetMapping("/temperature-logs")
     public List<TransitTemperatureLog> getTemperatureLogs(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<TransitTemperatureLog> list = temperatureLogRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(l -> plantScopeService.isPlantMatch(l.getPlantLocation(), targetPlant))
+                    .filter(l -> plantScopeService.isPlantMatch(l.getPlantLocation(), plantScope))
                     .toList();
         }
         return list;
@@ -264,13 +263,12 @@ public class DispatchLogisticsController {
     // --- Route Tracking & Transit Telemetry ---
     @GetMapping("/routes")
     public List<RouteCorridor> getRoutes(@RequestParam(required = false) String plantLocation) {
-        String targetPlant = plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<RouteCorridor> list = routeCorridorRepository.findAll();
-        if (targetPlant != null && !targetPlant.isBlank()) {
+        if (plantScopeService.requiresFiltering(plantScope)) {
             return list.stream()
-                    .filter(r -> plantScopeService.isPlantMatch(r.getPlantLocation(), targetPlant)
-                            || (r.getDestination() != null && plantScopeService.isPlantMatch(r.getDestination(), targetPlant))
-                            || (r.getOrigin() != null && plantScopeService.isPlantMatch(r.getOrigin(), targetPlant)))
+                    .filter(r -> plantScopeService.isAnyPlantMatch(plantScope,
+                            r.getPlantLocation(), r.getDestination(), r.getOrigin()))
                     .toList();
         }
         return list;

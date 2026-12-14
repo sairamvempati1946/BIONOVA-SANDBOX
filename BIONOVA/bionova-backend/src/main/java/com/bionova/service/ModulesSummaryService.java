@@ -71,13 +71,13 @@ public class ModulesSummaryService {
     // DPR
     @Autowired private DprRecordRepository dprRepo;
 
-    private <T> List<T> scopeFilter(List<T> items, String targetPlant, Function<T, String> plantExtractor) {
-        if (targetPlant == null || targetPlant.isBlank()) {
+    private <T> List<T> scopeFilter(List<T> items, PlantScopeService.Scope scope, Function<T, String> plantExtractor) {
+        if (!plantScopeService.requiresFiltering(scope)) {
             return items;
         }
         List<T> out = new ArrayList<>();
         for (T item : items) {
-            if (plantScopeService.isPlantMatch(plantExtractor.apply(item), targetPlant)) {
+            if (plantScopeService.isPlantMatch(plantExtractor.apply(item), scope)) {
                 out.add(item);
             }
         }
@@ -100,22 +100,23 @@ public class ModulesSummaryService {
 
     public Map<String, Object> getModulesSummary(String scope, String plantLocation) {
         boolean isAllScope = "ALL".equalsIgnoreCase(scope);
-        String targetPlant = isAllScope ? null : plantScopeService.getEffectivePlant(plantLocation);
+        PlantScopeService.Scope targetScope = plantScopeService.resolveScope(plantLocation);
+        String targetPlant = plantScopeService.describeScope(targetScope);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("scope", isAllScope ? "ALL" : "PLANT");
-        result.put("effectivePlant", targetPlant != null ? targetPlant : "All Plants");
+        result.put("effectivePlant", targetPlant);
         result.put("totalPlants", plantRepository.count());
 
         // 1. INVENTORY
-        List<InventoryItem> agriItems = scopeFilter(inventoryItemRepo.findAll(), targetPlant, InventoryItem::getPlantLocation);
-        List<InventoryCivilBom> civilBoms = scopeFilter(civilBomRepo.findAll(), targetPlant, InventoryCivilBom::getPlantLocation);
-        List<InventoryFastener> fasteners = scopeFilter(fastenerRepo.findAll(), targetPlant, InventoryFastener::getPlantLocation);
-        List<InventoryPiping> piping = scopeFilter(pipingRepo.findAll(), targetPlant, InventoryPiping::getPlantLocation);
-        List<InventoryWarranty> warranties = scopeFilter(warrantyRepo.findAll(), targetPlant, InventoryWarranty::getPlantLocation);
-        List<InventoryAlert> alerts = scopeFilter(alertRepo.findAll(), targetPlant, InventoryAlert::getPlantLocation);
-        List<InventoryWeighbridge> wbSlips = scopeFilter(weighbridgeRepo.findAll(), targetPlant, InventoryWeighbridge::getPlantLocation);
-        List<InventoryVendor> vendors = scopeFilter(vendorRepo.findAll(), targetPlant, InventoryVendor::getPlantLocation);
+        List<InventoryItem> agriItems = scopeFilter(inventoryItemRepo.findAll(), targetScope, InventoryItem::getPlantLocation);
+        List<InventoryCivilBom> civilBoms = scopeFilter(civilBomRepo.findAll(), targetScope, InventoryCivilBom::getPlantLocation);
+        List<InventoryFastener> fasteners = scopeFilter(fastenerRepo.findAll(), targetScope, InventoryFastener::getPlantLocation);
+        List<InventoryPiping> piping = scopeFilter(pipingRepo.findAll(), targetScope, InventoryPiping::getPlantLocation);
+        List<InventoryWarranty> warranties = scopeFilter(warrantyRepo.findAll(), targetScope, InventoryWarranty::getPlantLocation);
+        List<InventoryAlert> alerts = scopeFilter(alertRepo.findAll(), targetScope, InventoryAlert::getPlantLocation);
+        List<InventoryWeighbridge> wbSlips = scopeFilter(weighbridgeRepo.findAll(), targetScope, InventoryWeighbridge::getPlantLocation);
+        List<InventoryVendor> vendors = scopeFilter(vendorRepo.findAll(), targetScope, InventoryVendor::getPlantLocation);
 
         double agriVal = agriItems.stream().mapToDouble(i ->
                 (i.getCurrentStock() != null ? i.getCurrentStock() : 0.0) * (i.getUnitCost() != null ? i.getUnitCost() : 0.0)
@@ -186,9 +187,9 @@ public class ModulesSummaryService {
         result.put("inventory", invMap);
 
         // 2. VISITOR MANAGEMENT
-        List<VisitorRecord> visitors = scopeFilter(visitorRecordRepo.findAll(), targetPlant, VisitorRecord::getPlantLocation);
-        List<VisitorVehicle> visitorVehicles = scopeFilter(visitorVehicleRepo.findAll(), targetPlant, VisitorVehicle::getPlantLocation);
-        List<VisitorRequest> visitorRequests = scopeFilter(visitorRequestRepo.findAll(), targetPlant, VisitorRequest::getPlantLocation);
+        List<VisitorRecord> visitors = scopeFilter(visitorRecordRepo.findAll(), targetScope, VisitorRecord::getPlantLocation);
+        List<VisitorVehicle> visitorVehicles = scopeFilter(visitorVehicleRepo.findAll(), targetScope, VisitorVehicle::getPlantLocation);
+        List<VisitorRequest> visitorRequests = scopeFilter(visitorRequestRepo.findAll(), targetScope, VisitorRequest::getPlantLocation);
 
         long checkedInVisitors = visitors.stream().filter(v -> "Checked-In".equalsIgnoreCase(v.getStatus())).count();
         long pendingVisitors = visitors.stream().filter(v -> "Pending Approval".equalsIgnoreCase(v.getStatus())).count();
@@ -209,10 +210,10 @@ public class ModulesSummaryService {
         result.put("visitors", visMap);
 
         // 3. PROCUREMENT
-        List<ProcurementSupplier> suppliers = scopeFilter(supplierRepo.findAll(), targetPlant, ProcurementSupplier::getPlantFacility);
-        List<PurchaseRequisition> prs = scopeFilter(requisitionRepo.findAll(), targetPlant, PurchaseRequisition::getPlantFacility);
-        List<PurchaseOrder> pos = scopeFilter(purchaseOrderRepo.findAll(), targetPlant, PurchaseOrder::getPlantFacility);
-        List<DeliveryNote> grns = scopeFilter(deliveryNoteRepo.findAll(), targetPlant, DeliveryNote::getPlantFacility);
+        List<ProcurementSupplier> suppliers = scopeFilter(supplierRepo.findAll(), targetScope, ProcurementSupplier::getPlantFacility);
+        List<PurchaseRequisition> prs = scopeFilter(requisitionRepo.findAll(), targetScope, PurchaseRequisition::getPlantFacility);
+        List<PurchaseOrder> pos = scopeFilter(purchaseOrderRepo.findAll(), targetScope, PurchaseOrder::getPlantFacility);
+        List<DeliveryNote> grns = scopeFilter(deliveryNoteRepo.findAll(), targetScope, DeliveryNote::getPlantFacility);
 
         double totalPoSpend = pos.stream().mapToDouble(p -> p.getTotalAmount() != null ? p.getTotalAmount() : 0.0).sum();
         long pendingPrs = prs.stream().filter(r -> "Pending Approval".equalsIgnoreCase(r.getStatus())).count();
@@ -228,10 +229,10 @@ public class ModulesSummaryService {
         result.put("procurement", procMap);
 
         // 4. ASSET MAINTENANCE (CMMS)
-        List<MachineryAsset> assets = scopeFilter(machineryAssetRepo.findAll(), targetPlant, MachineryAsset::getFacility);
-        List<MaintenanceSchedule> schedules = scopeFilter(scheduleRepo.findAll(), targetPlant, MaintenanceSchedule::getFacility);
-        List<BreakdownIncident> incidents = scopeFilter(incidentRepo.findAll(), targetPlant, BreakdownIncident::getFacility);
-        List<ServicingCostLog> costs = scopeFilter(costLogRepo.findAll(), targetPlant, ServicingCostLog::getFacility);
+        List<MachineryAsset> assets = scopeFilter(machineryAssetRepo.findAll(), targetScope, MachineryAsset::getFacility);
+        List<MaintenanceSchedule> schedules = scopeFilter(scheduleRepo.findAll(), targetScope, MaintenanceSchedule::getFacility);
+        List<BreakdownIncident> incidents = scopeFilter(incidentRepo.findAll(), targetScope, BreakdownIncident::getFacility);
+        List<ServicingCostLog> costs = scopeFilter(costLogRepo.findAll(), targetScope, ServicingCostLog::getFacility);
 
         long operationalAssets = assets.stream().filter(a -> "Operational".equalsIgnoreCase(a.getOperatingStatus())).count();
         long activeBreakdowns = incidents.stream().filter(i ->
@@ -251,10 +252,10 @@ public class ModulesSummaryService {
         result.put("assetMaintenance", cmmsMap);
 
         // 5. DISPATCH & LOGISTICS
-        List<VehicleTripSheet> trips = scopeFilter(tripSheetRepo.findAll(), targetPlant, VehicleTripSheet::getPlantLocation);
-        List<FleetDriver> drivers = scopeFilter(driverRepo.findAll(), targetPlant, FleetDriver::getPlantLocation);
-        List<LogisticsWeighbridgeSlip> logWeighbridge = scopeFilter(logisticsWeighbridgeRepo.findAll(), targetPlant, LogisticsWeighbridgeSlip::getPlantLocation);
-        List<RouteCorridor> routes = scopeFilter(routeCorridorRepo.findAll(), targetPlant, RouteCorridor::getPlantLocation);
+        List<VehicleTripSheet> trips = scopeFilter(tripSheetRepo.findAll(), targetScope, VehicleTripSheet::getPlantLocation);
+        List<FleetDriver> drivers = scopeFilter(driverRepo.findAll(), targetScope, FleetDriver::getPlantLocation);
+        List<LogisticsWeighbridgeSlip> logWeighbridge = scopeFilter(logisticsWeighbridgeRepo.findAll(), targetScope, LogisticsWeighbridgeSlip::getPlantLocation);
+        List<RouteCorridor> routes = scopeFilter(routeCorridorRepo.findAll(), targetScope, RouteCorridor::getPlantLocation);
 
         long activeTransitTrips = trips.stream().filter(t ->
                 t.getStatus() != null && (t.getStatus().toLowerCase().contains("transit") || t.getStatus().toLowerCase().contains("route") || t.getStatus().toLowerCase().contains("dispatch"))
@@ -278,10 +279,10 @@ public class ModulesSummaryService {
         result.put("dispatchLogistics", dispatchMap);
 
         // 6. HARVESTING
-        List<HarvestBatch> batches = scopeFilter(harvestBatchRepo.findAll(), targetPlant, HarvestBatch::getPlantLocation);
-        List<PlantationParcel> parcels = scopeFilter(parcelRepo.findAll(), targetPlant, PlantationParcel::getPlantLocation);
-        List<HarvestMachinery> fleet = scopeFilter(harvestMachineryRepo.findAll(), targetPlant, HarvestMachinery::getPlantLocation);
-        List<SilageBunker> bunkers = scopeFilter(bunkerRepo.findAll(), targetPlant, SilageBunker::getPlantLocation);
+        List<HarvestBatch> batches = scopeFilter(harvestBatchRepo.findAll(), targetScope, HarvestBatch::getPlantLocation);
+        List<PlantationParcel> parcels = scopeFilter(parcelRepo.findAll(), targetScope, PlantationParcel::getPlantLocation);
+        List<HarvestMachinery> fleet = scopeFilter(harvestMachineryRepo.findAll(), targetScope, HarvestMachinery::getPlantLocation);
+        List<SilageBunker> bunkers = scopeFilter(bunkerRepo.findAll(), targetScope, SilageBunker::getPlantLocation);
 
         double harvestedMT = batches.stream().mapToDouble(b -> b.getActualHarvestedMT() != null ? b.getActualHarvestedMT() : 0.0).sum();
         long activeHarvests = batches.stream().filter(b ->
@@ -302,7 +303,7 @@ public class ModulesSummaryService {
         result.put("harvesting", harvMap);
 
         // 7. DAILY PROGRESS REPORT (DPR)
-        List<DprRecord> dprs = scopeFilter(dprRepo.findAll(), targetPlant, d ->
+        List<DprRecord> dprs = scopeFilter(dprRepo.findAll(), targetScope, d ->
                 (d.getPlantLocation() != null && !d.getPlantLocation().isBlank()) ? d.getPlantLocation() : d.getProjectName()
         );
         long approvedDprs = dprs.stream().filter(d -> "Approved".equalsIgnoreCase(d.getStatus())).count();

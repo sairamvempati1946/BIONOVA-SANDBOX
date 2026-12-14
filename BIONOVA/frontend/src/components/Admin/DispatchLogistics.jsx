@@ -282,7 +282,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     try {
       const payload = {
         ...tripForm,
-        plantLocation: plantScope.userPltNm || tripForm.destination || plants[0]?.pltNm || "",
+        plantLocation: plantScope.userPltNm || tripForm.destination || tripForm.plantLocation || "",
         id: editingItem ? editingItem.id : undefined
       };
       const saved = await saveVehicleTripSheet(payload);
@@ -391,7 +391,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     }
     const payload = {
       ...driverForm,
-      plantLocation: plantScope.userPltNm || plants[0]?.pltNm || "",
+      plantLocation: plantScope.userPltNm || driverForm.plantLocation || "",
       id: editingItem ? editingItem.id : undefined
     };
     const saved = await saveDriver(payload);
@@ -491,7 +491,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     const payload = {
       ...wbForm,
       netWeightMT: Number(net.toFixed(2)),
-      plantLocation: plantScope.userPltNm || plants[0]?.pltNm || "",
+      plantLocation: plantScope.userPltNm || wbForm.plantLocation || "",
       id: editingItem ? editingItem.id : undefined
     };
     const saved = await saveLogisticsWeighbridgeSlip(payload);
@@ -589,7 +589,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       sensorTag: String(tempForm.sensorTag).trim().toUpperCase(),
       ambientTempC: Number(tempForm.ambientTempC),
       status,
-      plantLocation: plantScope.userPltNm || plants[0]?.pltNm || "",
+      plantLocation: plantScope.userPltNm || tempForm.plantLocation || "",
       id: editingItem ? editingItem.id : undefined
     };
     const saved = await saveTransitTemperatureLog(payload);
@@ -704,7 +704,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       speedKmh: Number(routeForm.speedKmh) || 0,
       transitProgressPercent: parseInt(routeForm.transitProgressPercent, 10) || 0,
       badgeColor,
-      plantLocation: plantScope.userPltNm || routeForm.destination || plants[0]?.pltNm || "",
+      plantLocation: plantScope.userPltNm || routeForm.destination || routeForm.plantLocation || "",
       id: editingItem ? editingItem.id : undefined
     };
 
@@ -770,7 +770,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     document.body.removeChild(link);
   };
 
-  const activePlant = plantScope.userPltNm || plants[0]?.pltNm || plants[0]?.plantNm || "";
+  const activePlant = plantScope.userPltNm;
   const scopedTrips = plantScope.isPlantRestricted && activePlant
     ? trips.filter(t => (!t.plantLocation && !t.destination) || isPlantMatch(t.plantLocation || t.destination, activePlant))
     : trips;
@@ -1008,13 +1008,6 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                           </option>
                         );
                       })}
-                      {!plants.length && (
-                        <>
-                          <option value="20 TPD CBG Plant">20 TPD CBG Plant</option>
-                          <option value="CBG Plant">CBG Plant</option>
-                          <option value="Atirath CBG">Atirath CBG</option>
-                        </>
-                      )}
                     </select>
                   </div>
 

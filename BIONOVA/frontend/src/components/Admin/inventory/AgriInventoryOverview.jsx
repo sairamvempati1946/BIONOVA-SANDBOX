@@ -951,7 +951,7 @@ const AgriInventoryOverview = ({ screenPerm }) => {
               <div className="inv-kpi-info">
                 <h3>Total Tracked Items</h3>
                 <div className="inv-kpi-value">{totalItemsCount} SKUs</div>
-                <p className="inv-kpi-subtext">Across 3 Plant Sites</p>
+                <p className="inv-kpi-subtext">Across recorded inventory items</p>
               </div>
             </div>
 

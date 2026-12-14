@@ -215,7 +215,7 @@ const ProcurementDashboard = ({
                   <div key={pr.id || idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 12px", border: "1px solid #e2e8f0", borderRadius: "8px", background: "#f8fafc" }}>
                     <div>
                       <div style={{ fontWeight: 700, fontSize: "13px", color: "#0f172a" }}>{pr.prNumber || `PR-${idx + 1}`} — {pr.department || "Operations"}</div>
-                      <div style={{ fontSize: "12px", color: "#64748b" }}>{pr.plantFacility || "Plant Site"} • Priority: {pr.priority || "Normal"}</div>
+                      <div style={{ fontSize: "12px", color: "#64748b" }}>{pr.plantFacility || "Plant not specified"} • Priority: {pr.priority || "Normal"}</div>
                     </div>
                     <span className={`sco-badge ${(pr.status || "").toLowerCase().includes("approv") && !(pr.status || "").toLowerCase().includes("pending") ? "badge-green" : "badge-amber"}`}>
                       {pr.status || "Pending Approval"}
@@ -247,7 +247,7 @@ const ProcurementDashboard = ({
                   <div key={po.id || idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 12px", border: "1px solid #e2e8f0", borderRadius: "8px", background: "#f8fafc" }}>
                     <div>
                       <div style={{ fontWeight: 700, fontSize: "13px", color: "#0f172a" }}>{po.poNumber || `PO-${idx + 1}`} — {po.supplierName || "Supplier"}</div>
-                      <div style={{ fontSize: "12px", color: "#64748b" }}>{po.plantFacility || "CBG Plant"} • ₹{getPoTotal(po).toLocaleString("en-IN")}</div>
+                      <div style={{ fontSize: "12px", color: "#64748b" }}>{po.plantFacility || "Plant not specified"} • ₹{getPoTotal(po).toLocaleString("en-IN")}</div>
                     </div>
                     <span className="sco-badge badge-blue">{po.status || "Issued"}</span>
                   </div>

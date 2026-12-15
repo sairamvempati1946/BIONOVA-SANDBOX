@@ -461,8 +461,16 @@ const VisitRequest = ({ onNavigate }) => {
                 </label>
                 <input
                   type="text"
+                  maxLength={10}
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.requestedTime}
+                  onBlur={(e) => {
+                    // Normalize "11:30PM" -> "11:30 PM" (8 chars) on blur.
+                    const normalized = e.target.value.trim().toUpperCase().replace(/(\d)(AM|PM)$/, "$1 $2");
+                    if (normalized && normalized !== formData.requestedTime) {
+                      setFormData(prev => ({ ...prev, requestedTime: normalized }));
+                    }
+                  }}
                   required
                   onChange={(e) => {
                     const formatted = formatRequestedTimeInput(e.target.value);

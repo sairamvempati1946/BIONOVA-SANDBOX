@@ -102,7 +102,7 @@ public class InventoryController {
         if (expiryDate == null || expiryDate.isBlank()) return;
         try {
             java.time.LocalDate expiry = java.time.LocalDate.parse(expiryDate.trim().split("T")[0]);
-            if (expiry.isBefore(java.time.LocalDate.now())) {
+            if (expiry.isBefore(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")))) {
                 throw new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.BAD_REQUEST,
                         "Expiry date cannot be in the past. Please select today or a future date.");

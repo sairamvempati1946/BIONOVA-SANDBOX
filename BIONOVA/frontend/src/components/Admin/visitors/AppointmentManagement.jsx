@@ -313,9 +313,19 @@ const AppointmentManagement = ({ onNavigate }) => {
                 </label>
                 <input
                   type="text"
+                  maxLength={21}
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.scheduledTime}
                   onChange={(e) => setFormData({ ...formData, scheduledTime: e.target.value })}
+                  onBlur={(e) => {
+                    // Normalize each side: "11:30PM" -> "11:30 PM", tidy hyphen spacing.
+                    const normalized = e.target.value.trim().toUpperCase()
+                      .replace(/(\d)(AM|PM)/g, "$1 $2")
+                      .replace(/\s*-\s*/g, " - ");
+                    if (normalized && normalized !== formData.scheduledTime) {
+                      setFormData(prev => ({ ...prev, scheduledTime: normalized }));
+                    }
+                  }}
                   placeholder="e.g. 11:00 AM - 01:00 PM"
                   required
                 />

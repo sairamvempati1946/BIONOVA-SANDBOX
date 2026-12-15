@@ -34,10 +34,16 @@ export function parseDateValue(value) {
   if (!str) return null;
   // DD-MM-YYYY (our display/storage format in several modules): build the
   // local date explicitly instead of relying on engine-specific parsing.
-  const dmy = str.match(/^(\d{1,2})-(\d{1,2})-(\d{4})(?:[T ](\d{2}):(\d{2}))?/);
+  // Supports 24-hour ("15-12-2026 17:54") and 12-hour ("15-12-2026 05:54 PM").
+  const dmy = str.match(/^(\d{1,2})-(\d{1,2})-(\d{4})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?)?/);
   if (dmy && Number(dmy[2]) <= 12) {
+    let hours = dmy[4] ? Number(dmy[4]) : 0;
+    if (dmy[7]) {
+      const isPm = dmy[7].toUpperCase() === "PM";
+      hours = (hours % 12) + (isPm ? 12 : 0);
+    }
     const d = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]),
-      dmy[4] ? Number(dmy[4]) : 0, dmy[5] ? Number(dmy[5]) : 0);
+      hours, dmy[5] ? Number(dmy[5]) : 0, dmy[6] ? Number(dmy[6]) : 0);
     return Number.isNaN(d.getTime()) ? null : d;
   }
   // Treat "YYYY-MM-DD HH:mm:ss" (space separator) as local time, not UTC.

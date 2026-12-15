@@ -1,6 +1,7 @@
 /**
  * Shared validation and date helpers for Inventory and Vendor forms.
  */
+import { parseDateValue } from "./dateFormat";
 
 export const getTodayIso = () => {
   const now = new Date();
@@ -145,12 +146,14 @@ export const validateNotFutureDateTime = (rawValue, label = "Date/Time") => {
   const value = String(rawValue || "").trim();
   if (!value) return { valid: true, message: "" };
 
-  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(value) ? value.replace(" ", "T") : value;
-  const parsed = new Date(normalized);
+  // Parse in the user's local frame (ISO, DD-MM-YYYY, DD-MM-YYYY hh:mm AM/PM)
+  // and allow a 5-minute buffer so a valid "current" timestamp never trips
+  // the future check due to clock skew (server compares in Asia/Kolkata).
+  const parsed = parseDateValue(value) || new Date(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(value) ? value.replace(" ", "T") : value);
   if (Number.isNaN(parsed.getTime())) {
     return { valid: false, message: `${label} is not a valid date/time (expected DD-MM-YYYY).` };
   }
-  if (parsed.getTime() > Date.now()) {
+  if (parsed.getTime() > Date.now() + 5 * 60 * 1000) {
     return {
       valid: false,
       message: `${label} cannot be a future date/time. Please select a date/time that is not after today.`

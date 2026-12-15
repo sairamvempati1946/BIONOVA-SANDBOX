@@ -193,12 +193,19 @@ public class DispatchLogisticsController {
         return null;
     }
 
-    /** Returns a 400 response when the timestamp parses and lies in the future. */
+    /**
+     * Returns a 400 response when the timestamp parses and lies in the future.
+     * "Now" is evaluated in Asia/Kolkata (users enter IST timestamps, while
+     * the server runs in UTC — comparing naive IST input against UTC now
+     * falsely rejected valid current times), with a 5-minute buffer.
+     */
     private ResponseEntity<?> futureTimestampError(String value, String label) {
         if (value == null || value.isBlank()) return null;
         java.time.LocalDateTime parsed = tryParseDateTime(value);
         if (parsed == null) return null; // unparseable legacy values are not rejected here
-        if (parsed.isAfter(java.time.LocalDateTime.now())) {
+        java.time.LocalDateTime nowKolkata = java.time.ZonedDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
+                .toLocalDateTime().plusMinutes(5);
+        if (parsed.isAfter(nowKolkata)) {
             return ResponseEntity.badRequest().body(java.util.Map.of("message",
                     label + " cannot be a future date/time. Please select a date/time that is not after today (DD-MM-YYYY)."));
         }

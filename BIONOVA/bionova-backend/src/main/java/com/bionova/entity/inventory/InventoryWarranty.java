@@ -83,4 +83,36 @@ public class InventoryWarranty {
 
     @Column(name = "status", length = 50)
     private String status;
+
+    @JsonAlias("serial_no")
+    @Column(name = "serial_no", length = 100)
+    private String serialNo;
+
+    @JsonAlias("purchase_date")
+    @Column(name = "purchase_date", length = 30)
+    private String purchaseDate;
+
+    @JsonAlias("warranty_start_date")
+    @Column(name = "warranty_start_date", length = 30)
+    private String warrantyStartDate;
+
+    @JsonAlias("contract_type")
+    @Column(name = "contract_type", length = 100)
+    private String contractType;
+
+    @JsonAlias("sla_response_hours")
+    @Column(name = "sla_response_hours")
+    private Double slaResponseHours;
+
+    @JsonAlias("service_email")
+    @Column(name = "service_email", length = 100)
+    private String serviceEmail;
+
+    @JsonAlias("next_service_date")
+    @Column(name = "next_service_date", length = 30)
+    private String nextServiceDate;
+
+    @JsonAlias("service_contact")
+    @Column(name = "service_contact", length = 100)
+    private String serviceContact;
 }

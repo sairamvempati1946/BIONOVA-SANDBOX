@@ -25,6 +25,16 @@ import {
   Eye
 } from "lucide-react";
 import { getPipelineProjects, savePipelineProject, deletePipelineProject } from "./executiveApi";
+import { extractApiErrorMessage } from "../../../utils/api";
+import { formatDateDDMMYYYY, parseDateValue } from "../../../utils/dateFormat";
+
+// <input type="date"> needs ISO; stored values may be DD-MM-YYYY or ISO.
+const toIsoForInput = (v) => {
+  const s = String(v || "").trim();
+  const dmy = s.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+  return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : "";
+};
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { fetchActivePlants } from "../../../utils/plantContext";
 
@@ -38,8 +48,8 @@ const calculatePlannedProgress = (project) => {
   const startValue = project.startDate || project.start_date || project.startDt || project.start_dt;
   const endValue = project.targetCommissioning || project.target_commissioning || project.plannedFinish;
   if (!startValue || !endValue) return 0;
-  const start = new Date(startValue);
-  const end = new Date(endValue);
+  const start = parseDateValue(startValue);
+  const end = parseDateValue(endValue);
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end <= start) return 0;
   const now = new Date();
   return Math.max(0, Math.min(100, Math.round(((now - start) / (end - start)) * 100)));
@@ -59,6 +69,10 @@ const CapexAnalyticsDashboard = () => {
       if (Array.isArray(projects) && projects.length > 0) {
         setData(projects.map(p => ({
           id: p.projectCode || p.id,
+          dbId: typeof p.id === "number" ? p.id : (p.dbId ?? null),
+          _type: p.type || "",
+          _location: p.location || "",
+          _startDate: p.startDate || "",
           project: p.name,
           engineeringPackage: p.upcomingMilestone || p.stage || "Civil Works",
           approvedCapex: Number(p.capexApproved || 0),
@@ -139,55 +153,82 @@ const CapexAnalyticsDashboard = () => {
     setIsModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.engineeringPackage || !formData.project) {
       alert("Please provide Engineering Package and Project.");
       return;
     }
+    const approvedCapex = Number(formData.approvedCapex);
+    const actualSpent = Number(formData.actualSpent);
+    if (!Number.isFinite(approvedCapex) || approvedCapex < 0 || !Number.isFinite(actualSpent) || actualSpent < 0) {
+      alert("Approved Capex and Actual Spent must be numbers greater than or equal to 0.");
+      return;
+    }
+    // Blank Actual Progress on edit preserves the stored value instead of
+    // silently overwriting completionPct with 0.
+    const actualProgress = formData.actualProgress === "" || formData.actualProgress == null
+      ? (editingItem?.actualProgress ?? 0)
+      : Number(formData.actualProgress);
+    if (!Number.isFinite(actualProgress) || actualProgress < 0 || actualProgress > 100) {
+      alert("Actual Progress must be between 0 and 100.");
+      return;
+    }
     const cleanItem = {
       ...formData,
-      approvedCapex: Number(formData.approvedCapex),
-      actualSpent: Number(formData.actualSpent),
-      plannedProgress: Number(formData.plannedProgress),
-      actualProgress: Number(formData.actualProgress),
-      monthlyBurn: Number(formData.monthlyBurn)
+      approvedCapex,
+      actualSpent,
+      plannedProgress: Number(formData.plannedProgress || 0),
+      actualProgress,
+      monthlyBurn: Number(formData.monthlyBurn || 0)
     };
 
     const pipelinePayload = {
       projectCode: typeof cleanItem.id === "string" ? cleanItem.id : undefined,
       name: cleanItem.project,
+      // Preserve pipeline-only fields the Capex form does not edit, so a
+      // Capex save cannot null-wipe them server-side.
+      type: editingItem?._type || "",
+      location: editingItem?._location || cleanItem.project,
+      startDate: editingItem?._startDate || "",
       upcomingMilestone: cleanItem.engineeringPackage,
       capexApproved: cleanItem.approvedCapex,
       capexSpent: cleanItem.actualSpent,
       completionPct: cleanItem.actualProgress,
-      plannedProgress: cleanItem.plannedProgress,
-      actualProgress: cleanItem.actualProgress,
       capacity: cleanItem.digesterCapacity,
-      targetCommissioning: cleanItem.plannedFinish,
+      targetCommissioning: cleanItem.plannedFinish ? formatDateDDMMYYYY(cleanItem.plannedFinish) : cleanItem.plannedFinish,
       status: cleanItem.health,
       leadPM: cleanItem.leadEngineer,
       stage: cleanItem.engineeringPackage,
     };
 
-    if (editingItem) {
-      const numericId = !isNaN(Number(editingItem.id)) ? editingItem.id : null;
-      savePipelineProject(pipelinePayload, numericId).catch(err => console.warn(err));
-      setData((prev) =>
-        prev.map((i) => (i.id === editingItem.id ? cleanItem : i))
-      );
-    } else {
-      savePipelineProject(pipelinePayload).then(res => {
-        if (res) setData(prev => [{ ...cleanItem, id: res.id || cleanItem.id }, ...prev.filter(i => i.id !== cleanItem.id)]);
-      }).catch(err => console.warn(err));
-      setData((prev) => [cleanItem, ...prev]);
+    try {
+      if (editingItem) {
+        const dbId = editingItem.dbId ?? (typeof editingItem.id === "number" ? editingItem.id : null);
+        const res = await savePipelineProject(pipelinePayload, dbId);
+        setData((prev) => prev.map((i) => (i.id === editingItem.id
+          ? { ...cleanItem, dbId: res?.id ?? dbId, id: res?.projectCode || cleanItem.id } : i)));
+      } else {
+        const res = await savePipelineProject(pipelinePayload);
+        setData(prev => [{ ...cleanItem, dbId: res?.id ?? null, id: res?.projectCode || res?.id || cleanItem.id }, ...prev.filter(i => i.id !== cleanItem.id)]);
+      }
+      setIsModalOpen(false);
+    } catch (err) {
+      console.warn(err);
+      alert(extractApiErrorMessage(err, "Failed to save capex record. Please try again."));
     }
-    setIsModalOpen(false);
   };
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     if (window.confirm(`Delete engineering analytics record ${id}?`)) {
-      setData((prev) => prev.filter((i) => i.id !== id));
+      const target = data.find((i) => String(i.id) === String(id));
+      try {
+        await deletePipelineProject(target?.dbId ?? id);
+        setData((prev) => prev.filter((i) => String(i.id) !== String(id)));
+      } catch (err) {
+        console.warn(err);
+        alert(`Failed to delete engineering analytics record ${id}. Please try again.`);
+      }
     }
   };
 
@@ -196,7 +237,7 @@ const CapexAnalyticsDashboard = () => {
     const rows = filteredData
       .map(
         (i) =>
-          `"${i.id}","${i.project}","${i.engineeringPackage}","${i.approvedCapex}","${i.actualSpent}","${i.plannedProgress}%","${i.actualProgress}%","${i.monthlyBurn}","${i.digesterCapacity}","${i.gasCompressionSkid}","${i.plannedFinish}","${i.health}","${i.leadEngineer}"`
+          `"${i.id}","${i.project}","${i.engineeringPackage}","${i.approvedCapex}","${i.actualSpent}","${i.plannedProgress}%","${i.actualProgress}%","${i.monthlyBurn}","${i.digesterCapacity}","${i.gasCompressionSkid}","${formatDateDDMMYYYY(i.plannedFinish)}","${i.health}","${i.leadEngineer}"`
       )
       .join("\n");
     const blob = new Blob([headers + rows], { type: "text/csv" });
@@ -297,10 +338,11 @@ const CapexAnalyticsDashboard = () => {
                   </label>
                   <input
                     type="text"
+                    readOnly
                     required
-                    value={formData.id}
-                    onChange={(e) => setFormData({ ...formData, id: e.target.value })}
-                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    value={formData.id || ""}
+                    title="Auto-generated by the server on save"
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#f8fafc", cursor: "not-allowed", boxSizing: "border-box" }}
                   />
                 </div>
 
@@ -454,7 +496,7 @@ const CapexAnalyticsDashboard = () => {
                   </label>
                   <input
                     type="date"
-                    value={formData.plannedFinish}
+                    value={toIsoForInput(formData.plannedFinish)}
                     onChange={(e) => setFormData({ ...formData, plannedFinish: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   />
@@ -664,7 +706,7 @@ const CapexAnalyticsDashboard = () => {
                     <td>
                       <div style={{ fontWeight: "700", color: "#0f172a", fontSize: "13px" }}>{item.project}</div>
                       <div style={{ fontSize: "11px", color: "#2563eb", fontWeight: "600" }}>{item.engineeringPackage}</div>
-                      <div style={{ fontSize: "10px", color: "#64748b" }}>Lead: {item.leadEngineer} • Finish: {item.plannedFinish}</div>
+                      <div style={{ fontSize: "10px", color: "#64748b" }}>Lead: {item.leadEngineer} • Finish: {formatDateDDMMYYYY(item.plannedFinish)}</div>
                     </td>
                     <td>
                       <div style={{ fontWeight: "800", color: "#0f172a", fontSize: "13px" }}>

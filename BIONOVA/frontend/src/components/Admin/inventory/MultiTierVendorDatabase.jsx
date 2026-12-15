@@ -554,9 +554,11 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                   <input
                     type="text"
                     required
+                    disabled={modalMode === "edit"}
+                    title={modalMode === "edit" ? "Vendor Code is immutable after creation" : "Unique vendor code (checked on server)"}
                     value={formData.vendorCode}
                     onChange={(e) => setFormData({ ...formData, vendorCode: e.target.value })}
-                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: modalMode === "edit" ? "#f8fafc" : "#ffffff", cursor: modalMode === "edit" ? "not-allowed" : "text", boxSizing: "border-box" }}
                   />
                 </div>
 

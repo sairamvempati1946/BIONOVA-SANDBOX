@@ -55,21 +55,25 @@ const DispatchLogisticsDashboard = ({
     trips.forEach((t) => {
       const raw = String(t.status || t.tripStatus || t.trip_status || "").trim();
       const key = raw.toLowerCase();
-      if (!tripStatusLabels[key]) tripStatusLabels[key] = raw || "Dispatched / En Route";
+      if (!tripStatusLabels[key]) tripStatusLabels[key] = raw || "Unknown";
       tripStatusMap[key] = (tripStatusMap[key] || 0) + 1;
     });
     const tripStatusData = Object.entries(tripStatusMap)
       .map(([key, value]) => ({ name: tripStatusLabels[key], value }))
       .filter((d) => Number(d.value) > 0);
 
+    const isNonOptimal = (t) => {
+      const st = String(t.status || "").toLowerCase();
+      return st.includes("alert") || st.includes("excur") || st.includes("critical") || st.includes("warning");
+    };
     const tempComparison = [
       {
         name: "Optimal",
-        count: tempLogs.filter((t) => !(t.status || "").toLowerCase().includes("alert") && !(t.status || "").toLowerCase().includes("excur")).length
+        count: tempLogs.filter((t) => !isNonOptimal(t)).length
       },
       {
         name: "Excursions",
-        count: tempLogs.filter((t) => (t.status || "").toLowerCase().includes("alert") || (t.status || "").toLowerCase().includes("excur")).length
+        count: tempLogs.filter(isNonOptimal).length
       }
     ];
 
@@ -231,7 +235,7 @@ const DispatchLogisticsDashboard = ({
                       {rt.origin} → {rt.destination} • {rt.assignedVehicle} ({rt.driverName})
                     </div>
                     <div style={{ height: "6px", background: "#e2e8f0", borderRadius: "999px", overflow: "hidden" }}>
-                      <div style={{ width: `${rt.transitProgressPercent || 0}%`, height: "100%", background: "#2563eb" }} />
+                      <div style={{ width: `${Math.min(100, Math.max(0, Number(rt.transitProgressPercent) || 0))}%`, height: "100%", background: "#2563eb" }} />
                     </div>
                   </div>
                 ))}

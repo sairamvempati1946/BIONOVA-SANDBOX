@@ -24,7 +24,7 @@ import {
   apiUpdateVisitorVehicle
 } from "./visitorData";
 import TableActionMenu from "../../TableActionMenu.jsx";
-import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { getUserPlantScope, filterRecordsByPlant, fetchActivePlants } from "../../../utils/plantContext";
 import {
   validateVehiclePlate,
   validatePersonName,
@@ -44,7 +44,8 @@ const getEmptyVehicleForm = () => ({
   sparkArrestorVerified: true,
   gateInTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
   parkingBay: "",
-  weighbridgeSlipNo: ""
+  weighbridgeSlipNo: "",
+  plantLocation: ""
 });
 
 const isVehicleInside = (status) => status === "Inside Plant" || status === "Inside";
@@ -67,6 +68,11 @@ const VehicleManagement = ({ onNavigate }) => {
   const [isSaving, setIsSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [formKey, setFormKey] = useState(0);
+  const [plants, setPlants] = useState([]);
+
+  useEffect(() => {
+    fetchActivePlants().then(setPlants).catch(() => setPlants([]));
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -155,6 +161,11 @@ const VehicleManagement = ({ onNavigate }) => {
       return;
     }
 
+    if (!formData.type || !String(formData.type).trim()) {
+      alert("Vehicle Type is required.");
+      return;
+    }
+
     if (formData.purpose && formData.purpose.trim() && (!/[A-Za-z]/.test(formData.purpose) || formData.purpose.trim().length < 3)) {
       alert("Purpose of Vehicle Movement must be a valid description (at least 3 characters with letters).");
       return;
@@ -172,7 +183,7 @@ const VehicleManagement = ({ onNavigate }) => {
       consignmentWeight: (formData.consignmentWeight || "").trim(),
       sparkArrestorVerified: Boolean(formData.sparkArrestorVerified),
       gateInTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : (formData.plantLocation || ""),
       status: "Inside Plant",
       gateOutTime: null
     };
@@ -428,6 +439,53 @@ const VehicleManagement = ({ onNavigate }) => {
 
               <div>
                 <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                  Driver Phone
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={10}
+                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  value={formData.phone}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/\D/g, "").slice(0, 10) })}
+                  placeholder="10-digit mobile (6-9)"
+                />
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                  Consignment Weight
+                </label>
+                <input
+                  type="text"
+                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  value={formData.consignmentWeight}
+                  onChange={(e) => setFormData({ ...formData, consignmentWeight: e.target.value })}
+                  placeholder="e.g. 12 MT Biomass"
+                />
+              </div>
+
+              {!plantScope.isPlantRestricted && (
+                <div>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                    Plant Location
+                  </label>
+                  <select
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    value={formData.plantLocation || ""}
+                    onChange={(e) => setFormData({ ...formData, plantLocation: e.target.value })}
+                  >
+                    <option value="">-- Select Plant --</option>
+                    {plants.map(p => {
+                      const name = p.pltNm || p.plantNm || p.name;
+                      return <option key={p.pltId || p.plantId || p.id} value={name}>{name}</option>;
+                    })}
+                  </select>
+                </div>
+              )}
+
+              <div>
+                <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
                   Assigned Parking Bay
                 </label>
                 <input
@@ -597,8 +655,8 @@ const VehicleManagement = ({ onNavigate }) => {
               <div className="vm-kpi-info">
                 <h3>Spark Arrestor Tested</h3>
                 <span className="vm-kpi-value text-emerald-600">
-                  {vehicles.length > 0
-                    ? `${Math.round((vehicles.filter((v) => v.sparkArrestorVerified).length / vehicles.length) * 100)}%`
+                  {scopedVehicles.length > 0
+                    ? `${Math.round((scopedVehicles.filter((v) => v.sparkArrestorVerified).length / scopedVehicles.length) * 100)}%`
                     : "--"}
                 </span>
               </div>
@@ -610,7 +668,7 @@ const VehicleManagement = ({ onNavigate }) => {
               </div>
               <div className="vm-kpi-info">
                 <h3>Total Vehicle Movements</h3>
-                <span className="vm-kpi-value">{vehicles.length}</span>
+                <span className="vm-kpi-value">{scopedVehicles.length}</span>
               </div>
             </div>
           </div>

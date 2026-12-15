@@ -150,25 +150,30 @@ export async function getDPRRecords() {
       return normalized;
     }
   } catch {
-    // ignore network errors
+    // API-first fallback: serve the last known-good local cache instead of
+    // an empty list (which made failed saves look like vanished records).
   }
-  return [];
+  return getLocal(STORAGE_KEY, []).map(normalizeDPRRecord);
+}
+
+function mergeLocalRecord(saved) {
+  const current = getLocal(STORAGE_KEY, []);
+  const normalized = normalizeDPRRecord(saved);
+  const exists = current.some(r => r.id === normalized.id);
+  const updated = exists
+    ? current.map(r => (r.id === normalized.id ? normalized : r))
+    : [normalized, ...current];
+  setLocal(STORAGE_KEY, updated);
+  return normalized;
 }
 
 export async function saveDPRRecord(record, mode = "Draft", actorName = "Site Engineer") {
-  const current = await getDPRRecords();
   const nowStr = new Date().toISOString().slice(0, 16).replace("T", " ");
   const nextStatus = mode === "Submit" ? "Pending Approval" : "Draft";
-  const exists = current.some(r => r.id === record.id);
-
-  const dprId =
-    record.id ||
-    `DPR-${(record.date || new Date().toISOString().slice(0, 10)).replace(/-/g, "")}-${String(
-      current.length + 1
-    ).padStart(2, "0")}`;
+  const isUpdate = Boolean(record.id) && String(record.id).startsWith("DPR-");
 
   const auditEntry = {
-    step: mode === "Submit" ? "Submitted" : exists ? "Draft Updated" : "Created",
+    step: mode === "Submit" ? "Submitted" : isUpdate ? "Draft Updated" : "Created",
     by: actorName,
     at: nowStr,
     note:
@@ -179,81 +184,38 @@ export async function saveDPRRecord(record, mode = "Draft", actorName = "Site En
 
   const payload = {
     ...record,
-    id: dprId,
+    // Server assigns the DPR id authoritatively on POST (monotonic counter);
+    // never mint ids client-side from list length (reused after deletes).
+    id: isUpdate ? record.id : "",
     status: nextStatus,
     submittedAt: mode === "Submit" ? nowStr : record.submittedAt || "",
     auditTrail: [...(record.auditTrail || []), auditEntry]
   };
 
-  const updated = exists
-    ? current.map(r => (r.id === dprId ? payload : r))
-    : [payload, ...current];
-
-  setLocal(STORAGE_KEY, updated);
-
-  try {
-    if (exists) await apiPut(`/api/dpr/${dprId}`, payload);
-    else await apiPost("/api/dpr", payload);
-  } catch {
-    // localStorage fallback active
-  }
-
-  return payload;
+  // API-first: only cache/return the record after the backend persists it.
+  // Errors propagate so callers keep the form open with the real message.
+  const saved = isUpdate
+    ? await apiPut(`/api/dpr/${payload.id}`, payload)
+    : await apiPost("/api/dpr", payload);
+  if (!saved) throw new Error("Failed to save DPR record to the database. Please try again.");
+  return mergeLocalRecord(saved);
 }
 
 export async function updateDPRApproval(dprId, decision, remarks, actorName = "Project Manager") {
-  const current = await getDPRRecords();
-  const nowStr = new Date().toISOString().slice(0, 16).replace("T", " ");
   const isApprove = decision === "Approved";
   const isReject = decision === "Rejected";
-  const nextStatus = isApprove ? "Approved" : isReject ? "Rejected" : "Returned";
-
-  let updatedItem = null;
-  const updated = current.map(item => {
-    if (item.id !== dprId) return item;
-    updatedItem = {
-      ...item,
-      status: nextStatus,
-      approvedBy: isApprove ? actorName : "",
-      approvedAt: isApprove ? nowStr : "",
-      pmRemarks: remarks || item.pmRemarks || "",
-      auditTrail: [
-        ...(item.auditTrail || []),
-        {
-          step: isApprove ? "Approved & Locked" : isReject ? "Rejected" : "Returned for Correction",
-          by: actorName,
-          at: nowStr,
-          note:
-            remarks ||
-            (isApprove ? "Verified and locked by PM" : isReject ? "Rejected by reviewer" : "Returned to engineer")
-        }
-      ]
-    };
-    return updatedItem;
+  // API-first (errors propagate); adopt the authoritative server record.
+  const saved = await apiPut(`/api/dpr/${dprId}/${isApprove ? "approve" : isReject ? "reject" : "return"}`, {
+    remarks,
+    actorName
   });
-
-  setLocal(STORAGE_KEY, updated);
-
-  try {
-    await apiPut(`/api/dpr/${dprId}/${isApprove ? "approve" : isReject ? "reject" : "return"}`, {
-      remarks,
-      actorName
-    });
-  } catch {
-    // localStorage fallback active
-  }
-
-  return updatedItem;
+  if (!saved) throw new Error("Failed to update DPR approval on the server. Please try again.");
+  return mergeLocalRecord(saved);
 }
 
 export async function deleteDPRRecord(dprId) {
-  const current = await getDPRRecords();
-  const updated = current.filter(item => item.id !== dprId);
-  setLocal(STORAGE_KEY, updated);
-  try {
-    await apiDelete(`/api/dpr/${dprId}`);
-  } catch {
-    // localStorage fallback active
-  }
+  await apiDelete(`/api/dpr/${dprId}`);
+  const current = getLocal(STORAGE_KEY, []);
+  setLocal(STORAGE_KEY, current.filter(item => item.id !== dprId));
   return true;
 }

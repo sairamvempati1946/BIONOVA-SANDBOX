@@ -230,19 +230,43 @@ public class EmployeeController {
                 .orElse(ResponseEntity.status(401).body(Map.of("message", "Employee not found.")));
     }
 
+    /** Normalizes enum-ish fields to DB check-constraint values (MALE/FEMALE/OTHER, FTE/RET/CON). */
+    private static void normalizeEmployeeEnums(Employee employee) {
+        if (employee.getGender() != null && !employee.getGender().isBlank()) {
+            String g = employee.getGender().trim().toUpperCase(java.util.Locale.ROOT);
+            employee.setGender(g.startsWith("M") ? "MALE" : g.startsWith("F") ? "FEMALE" : "OTHER");
+        }
+        if (employee.getEmpTyp() != null && !employee.getEmpTyp().isBlank()) {
+            String t = employee.getEmpTyp().trim().toUpperCase(java.util.Locale.ROOT);
+            employee.setEmpTyp(t.contains("RET") ? "RET" : t.contains("CON") ? "CON" : "FTE");
+        }
+    }
+
     @PostMapping("/employees")
     public ResponseEntity<?> saveEmployee(@RequestBody Employee employee) {
 
         System.out.println("EMPLOYEE POST API HIT");
 
-        if (employee.getEmpCode() != null && !employee.getEmpCode().trim().isEmpty() && employeeRepository.existsByEmpCode(employee.getEmpCode())) {
-            return ResponseEntity.badRequest().body(java.util.Map.of("message", "Employee code already exists."));
-        }
         if (employee.getEmail() != null && !employee.getEmail().trim().isEmpty() && employeeRepository.existsByEmail(employee.getEmail())) {
-            return ResponseEntity.badRequest().body(java.util.Map.of("message", "Employee email already exists."));
+            return ResponseEntity.status(409).body(java.util.Map.of("message", "Already Exists: Employee email already exists."));
         }
         if (employee.getMobNum() != null && !employee.getMobNum().trim().isEmpty() && employeeRepository.existsByMobNum(employee.getMobNum())) {
-            return ResponseEntity.badRequest().body(java.util.Map.of("message", "Employee mobile number already exists."));
+            return ResponseEntity.status(409).body(java.util.Map.of("message", "Already Exists: Employee mobile number already exists."));
+        }
+        normalizeEmployeeEnums(employee);
+        // Server assigns the employee code (EMP-/EXT- by type) from DB maximum.
+        synchronized (this) {
+            String prefix = "EMP";
+            long maxSeq = 0;
+            for (Employee e : employeeRepository.findAll()) {
+                String code = e.getEmpCode();
+                if (code == null) continue;
+                var m = java.util.regex.Pattern.compile("(\\d+)$").matcher(code.trim());
+                if (m.find()) {
+                    try { maxSeq = Math.max(maxSeq, Long.parseLong(m.group(1))); } catch (Exception ignored) {}
+                }
+            }
+            employee.setEmpCode(String.format("%s-%03d", prefix, maxSeq + 1));
         }
 
 
@@ -254,6 +278,14 @@ public class EmployeeController {
                 .orElseGet(() -> {
                     com.bionova.entity.DesignationMaster newDesig = new com.bionova.entity.DesignationMaster();
                     newDesig.setDesigNm(desigName);
+                    long maxSeq = 0;
+                    for (com.bionova.entity.DesignationMaster d : designationRepository.findAll()) {
+                        String code = d.getDesigCd();
+                        if (code == null) continue;
+                        var m = java.util.regex.Pattern.compile("(\\d+)$").matcher(code.trim());
+                        if (m.find()) { try { maxSeq = Math.max(maxSeq, Long.parseLong(m.group(1))); } catch (Exception ignored) {} }
+                    }
+                    newDesig.setDesigCd(String.format("DESG-%03d", maxSeq + 1));
                     return designationRepository.save(newDesig);
                 });
             employee.setDesigId(desig.getDesigId());
@@ -288,27 +320,28 @@ public class EmployeeController {
                 .orElseThrow(() -> new RuntimeException("Employee not found with id: " + id));
 
         if (employeeDetails.getEmpCode() != null && !employeeDetails.getEmpCode().trim().isEmpty() && employeeRepository.existsByEmpCodeAndEmpIdNot(employeeDetails.getEmpCode(), id)) {
-            return ResponseEntity.badRequest().body(java.util.Map.of("message", "Employee code already exists."));
+            return ResponseEntity.status(409).body(java.util.Map.of("message", "Already Exists: Employee code already exists."));
         }
         if (employeeDetails.getEmail() != null && !employeeDetails.getEmail().trim().isEmpty() && employeeRepository.existsByEmailAndEmpIdNot(employeeDetails.getEmail(), id)) {
-            return ResponseEntity.badRequest().body(java.util.Map.of("message", "Employee email already exists."));
+            return ResponseEntity.status(409).body(java.util.Map.of("message", "Already Exists: Employee email already exists."));
         }
         if (employeeDetails.getMobNum() != null && !employeeDetails.getMobNum().trim().isEmpty() && employeeRepository.existsByMobNumAndEmpIdNot(employeeDetails.getMobNum(), id)) {
-            return ResponseEntity.badRequest().body(java.util.Map.of("message", "Employee mobile number already exists."));
+            return ResponseEntity.status(409).body(java.util.Map.of("message", "Already Exists: Employee mobile number already exists."));
         }
 
-        employee.setEmpCode(employeeDetails.getEmpCode());
-        employee.setFirstName(employeeDetails.getFirstName());
-        employee.setLastName(employeeDetails.getLastName());
-        employee.setGender(employeeDetails.getGender());
-        employee.setDob(employeeDetails.getDob());
-        employee.setEmail(employeeDetails.getEmail());
-        employee.setMobNum(employeeDetails.getMobNum());
-        employee.setBldGrp(employeeDetails.getBldGrp());
-        employee.setAddress(employeeDetails.getAddress());
-        employee.setPhotoUrl(employeeDetails.getPhotoUrl());
-        employee.setDoj(employeeDetails.getDoj());
-        employee.setEmpTyp(employeeDetails.getEmpTyp());
+        // empCode is immutable once issued.
+        normalizeEmployeeEnums(employeeDetails);
+        if (employeeDetails.getFirstName() != null) employee.setFirstName(employeeDetails.getFirstName());
+        if (employeeDetails.getLastName() != null) employee.setLastName(employeeDetails.getLastName());
+        if (employeeDetails.getGender() != null) employee.setGender(employeeDetails.getGender());
+        if (employeeDetails.getDob() != null) employee.setDob(employeeDetails.getDob());
+        if (employeeDetails.getEmail() != null) employee.setEmail(employeeDetails.getEmail());
+        if (employeeDetails.getMobNum() != null) employee.setMobNum(employeeDetails.getMobNum());
+        if (employeeDetails.getBldGrp() != null) employee.setBldGrp(employeeDetails.getBldGrp());
+        if (employeeDetails.getAddress() != null) employee.setAddress(employeeDetails.getAddress());
+        if (employeeDetails.getPhotoUrl() != null) employee.setPhotoUrl(employeeDetails.getPhotoUrl());
+        if (employeeDetails.getDoj() != null) employee.setDoj(employeeDetails.getDoj());
+        if (employeeDetails.getEmpTyp() != null) employee.setEmpTyp(employeeDetails.getEmpTyp());
         
         if (employeeDetails.getDesignation() != null && !employeeDetails.getDesignation().trim().isEmpty()) {
             String desigName = employeeDetails.getDesignation().trim();
@@ -318,19 +351,27 @@ public class EmployeeController {
                 .orElseGet(() -> {
                     com.bionova.entity.DesignationMaster newDesig = new com.bionova.entity.DesignationMaster();
                     newDesig.setDesigNm(desigName);
+                    long maxSeq = 0;
+                    for (com.bionova.entity.DesignationMaster d : designationRepository.findAll()) {
+                        String code = d.getDesigCd();
+                        if (code == null) continue;
+                        var m = java.util.regex.Pattern.compile("(\\d+)$").matcher(code.trim());
+                        if (m.find()) { try { maxSeq = Math.max(maxSeq, Long.parseLong(m.group(1))); } catch (Exception ignored) {} }
+                    }
+                    newDesig.setDesigCd(String.format("DESG-%03d", maxSeq + 1));
                     return designationRepository.save(newDesig);
                 });
             employee.setDesigId(desig.getDesigId());
-        } else {
+        } else if (employeeDetails.getDesigId() != null) {
             employee.setDesigId(employeeDetails.getDesigId());
         }
-        
-        employee.setCoyId(employeeDetails.getCoyId());
-        employee.setPltId(employeeDetails.getPltId());
-        employee.setDeptId(employeeDetails.getDeptId());
-        employee.setWLoc(employeeDetails.getWLoc());
-        employee.setRepManId(employeeDetails.getRepManId());
-        employee.setStatus(employeeDetails.getStatus());
+
+        if (employeeDetails.getCoyId() != null) employee.setCoyId(employeeDetails.getCoyId());
+        if (employeeDetails.getPltId() != null) employee.setPltId(employeeDetails.getPltId());
+        if (employeeDetails.getDeptId() != null) employee.setDeptId(employeeDetails.getDeptId());
+        if (employeeDetails.getWLoc() != null) employee.setWLoc(employeeDetails.getWLoc());
+        if (employeeDetails.getRepManId() != null) employee.setRepManId(employeeDetails.getRepManId());
+        if (employeeDetails.getStatus() != null) employee.setStatus(employeeDetails.getStatus());
 
         if (employeeDetails.getPassword() != null && !employeeDetails.getPassword().isEmpty()) {
             String rawPwd = employeeDetails.getPassword();

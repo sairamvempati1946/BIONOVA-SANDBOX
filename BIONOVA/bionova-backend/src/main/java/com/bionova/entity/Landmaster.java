@@ -78,4 +78,7 @@ public class Landmaster {
 
     @Column(name = "sts")
     private Boolean sts;
+
+    @Column(name = "photos", columnDefinition = "TEXT")
+    private String photos;
 }

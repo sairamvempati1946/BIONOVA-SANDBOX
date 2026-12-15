@@ -1296,9 +1296,16 @@ const ProjectAccess = ({ userRole, onLogout }) => {
   };
 
   const handleAddEmployee = async (empId) => {
+    // External employees (EXT_<id>) must never be stripped to a bare numeric
+    // id: that collides with unrelated internal employees. Project access
+    // grants are internal-employee only; externals are assigned per-task.
+    if (typeof empId === 'string' && empId.startsWith('EXT_')) {
+      showAlert('warning', 'External Employee', 'External employees cannot be granted project access from here. Assign them to individual tasks instead.');
+      return;
+    }
     if (!selectedEmployees.includes(empId)) {
       try {
-        const rawId = typeof empId === 'string' && empId.startsWith('EXT_') ? Number(empId.replace('EXT_', '')) : Number(empId);
+        const rawId = Number(empId);
         await apiPost(`/api/projects/${selectedProject.id}/access`, {
           empId: rawId,
           accessType: 'EDITOR',

@@ -6,4 +6,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface RouteCorridorRepository extends JpaRepository<RouteCorridor, Long> {
+    boolean existsByCorridorNameIgnoreCase(String corridorName);
+    boolean existsByCorridorNameIgnoreCaseAndIdNot(String corridorName, Long id);
 }

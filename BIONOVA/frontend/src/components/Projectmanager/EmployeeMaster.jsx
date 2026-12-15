@@ -436,6 +436,7 @@ const EmployeeCreation = ({ userRole, onLogout }) => {
       const desigData = desigRes.ok ? await desigRes.json() : [];
       const mapData = mapRes.ok ? await mapRes.json() : [];
 
+      let fetchedEmps = null;
       if (empRes.ok) {
         const data = await empRes.json();
         const mappedEmps = data.map(emp => {
@@ -504,6 +505,7 @@ const EmployeeCreation = ({ userRole, onLogout }) => {
             workingFor: emp.pltId ? "plant" : "company"
           };
         });
+        fetchedEmps = mappedEmps;
         setEmployees(mappedEmps);
         setForm(prev => {
           if (!prev.employeeCode || /^EMP-\d+$/i.test(prev.employeeCode)) {
@@ -523,6 +525,7 @@ const EmployeeCreation = ({ userRole, onLogout }) => {
       setDepartments(deptData);
       setDesignations(desigData);
       setMappings(mapData);
+      return fetchedEmps;
     } catch (err) {
       console.error("Error fetching data:", err);
       // alertConfig might not be available right away, so we just log
@@ -541,8 +544,8 @@ const EmployeeCreation = ({ userRole, onLogout }) => {
       const emailVal = value.trim();
       if (!emailVal) {
         error = "Email is required.";
-      } else if (!/^[a-zA-Z0-9._%+-]+@(gmail|bionova|company|mailinator)\.com$/i.test(emailVal)) {
-        error = "Please enter a valid email address ending with @gmail.com, @bionova.com, @company.com, or @mailinator.com.";
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(emailVal)) {
+        error = "Please enter a valid email address (e.g. name@company.com).";
       }
     } else if (name === "password") {
       if (!value) {
@@ -986,31 +989,36 @@ const EmployeeCreation = ({ userRole, onLogout }) => {
           const newDept = await response.json();
           const newDeptId = newDept.deptId || newDept.id;
 
-          // If company or plant is selected, auto-map this new department to the company/plant
-          if (form.workingFor === "company" && form.company) {
+          // Auto-map the new department: the mapping entity requires dept +
+          // company + plant, so resolve the missing side (first plant of the
+          // company, or the plant's owning company) instead of sending a
+          // guaranteed-to-fail XOR payload and swallowing the error.
+          const mapPayload = (() => {
+            if (form.workingFor === "company" && form.company) {
+              const coyId = parseInt(form.company);
+              const plant = (plants || []).find(p => Number(p.coyId || p.companyId) === coyId);
+              const pltId = form.plant ? parseInt(form.plant) : (plant ? Number(plant.pltId || plant.plantId || plant.id) : NaN);
+              return Number.isFinite(pltId) ? { coyId, pltId, deptId: newDeptId, sts: true } : null;
+            }
+            if (form.workingFor === "plant" && form.plant) {
+              const pltId = parseInt(form.plant);
+              const plant = (plants || []).find(p => Number(p.pltId || p.plantId || p.id) === pltId);
+              const coyId = form.company ? parseInt(form.company) : (plant ? Number(plant.coyId || plant.companyId) : NaN);
+              return Number.isFinite(coyId) ? { coyId, pltId, deptId: newDeptId, sts: true } : null;
+            }
+            return null;
+          })();
+          if (mapPayload) {
             try {
-              await fetch(`${apiBaseUrl}/api/dept-coy-plt-maps`, {
+              const mapRes = await fetch(`${apiBaseUrl}/api/dept-coy-plt-maps`, {
                 method: "POST",
                 headers: getAuthHeaders(),
-                body: JSON.stringify({
-                  coyId: parseInt(form.company),
-                  deptId: newDeptId,
-                  sts: true
-                })
+                body: JSON.stringify(mapPayload)
               });
-            } catch (e) {}
-          } else if (form.workingFor === "plant" && form.plant) {
-            try {
-              await fetch(`${apiBaseUrl}/api/dept-coy-plt-maps`, {
-                method: "POST",
-                headers: getAuthHeaders(),
-                body: JSON.stringify({
-                  pltId: parseInt(form.plant),
-                  deptId: newDeptId,
-                  sts: true
-                })
-              });
-            } catch (e) {}
+              if (!mapRes.ok) throw new Error("mapping rejected");
+            } catch (e) {
+              triggerAlert("warning", "Mapping Failed", "Department was created, but its company/plant mapping could not be saved. Please create the mapping from Department Master.");
+            }
           }
 
           triggerAlert("success", "Success", "Department created successfully!");
@@ -1180,8 +1188,8 @@ const EmployeeCreation = ({ userRole, onLogout }) => {
       return;
     }
     const emailVal = form.email.trim();
-    if (!/^[a-zA-Z0-9._%+-]+@(gmail|bionova|company|mailinator)\.com$/i.test(emailVal)) {
-      triggerAlert("error", "Validation Error", "Please enter a valid email address ending with @gmail.com, @bionova.com, @company.com, or @mailinator.com.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(emailVal)) {
+      triggerAlert("error", "Validation Error", "Please enter a valid email address (e.g. name@company.com).");
       return;
     }
 
@@ -1387,9 +1395,9 @@ const EmployeeCreation = ({ userRole, onLogout }) => {
         triggerAlert("success", "Success", successMsg);
         setIsEditing(false);
         setEditId(null);
-        handleReset();
+        const freshEmps = await fetchAllData();
+        handleReset(Array.isArray(freshEmps) ? freshEmps : employees);
         setView("list");
-        fetchAllData();
       } else {
         let errorMsg = "Ensure Unique constraints are met.";
         try {
@@ -1626,12 +1634,15 @@ const EmployeeCreation = ({ userRole, onLogout }) => {
       empTypVal = emp.employmentType;
     }
 
+    const genderUpper = String(emp.gender || "").trim().toUpperCase();
     const payload = {
       empId: emp.empId || emp.id,
       empCode: emp.empCode || emp.employeeCode,
       fstNm: emp.firstName || "",
       lstNm: emp.lastName || "",
-      gender: emp.gender || "",
+      // DB check constraint requires MALE/FEMALE/OTHER (display values like
+      // "Male" would 500); send the canonical code, never a fallback desigId.
+      gender: genderUpper.startsWith("M") ? "MALE" : genderUpper.startsWith("F") ? "FEMALE" : genderUpper ? "OTHER" : null,
       dob: emp.dob || emp.dateOfBirth,
       email: emp.email,
       mobNum: emp.mobNum || emp.mobile,
@@ -1640,7 +1651,7 @@ const EmployeeCreation = ({ userRole, onLogout }) => {
       photoUrl: emp.photoUrl || emp.photoPath || null,
       doj: emp.doj || emp.joiningDate,
       empTyp: empTypVal,
-      desigId: emp.desigId || 1,
+      desigId: emp.desigId || null,
       coyId: emp.coyId || null,
       pltId: emp.pltId || null,
       deptId: emp.deptId || null,

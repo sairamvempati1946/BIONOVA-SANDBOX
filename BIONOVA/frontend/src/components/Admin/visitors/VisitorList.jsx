@@ -23,10 +23,10 @@ import {
   STORAGE_KEYS,
   INITIAL_VISITORS,
   getStoredData,
-  saveStoredData,
   apiUpdateVisitorRecord,
   fetchLiveVisitorData
 } from "./visitorData";
+import { extractApiErrorMessage } from "../../../utils/api";
 import { validateGovtId } from "../../../utils/validation";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
@@ -60,7 +60,7 @@ const VisitorList = ({ onNavigate }) => {
     };
   }, []);
 
-  const handleStatusChange = (id, newStatus) => {
+  const handleStatusChange = async (id, newStatus) => {
     // Gate check-in transitions on Govt ID validity (BN-QA-286), matching
     // VisitorApproval: derive the type from the stored "Type: number" prefix.
     if (newStatus === "Checked-In") {
@@ -89,10 +89,13 @@ const VisitorList = ({ onNavigate }) => {
       }
       return v;
     });
-    setVisitors(updated);
-    saveStoredData(STORAGE_KEYS.VISITORS, updated);
-    if (target) {
-      apiUpdateVisitorRecord(id, target).catch(() => {});
+    if (!target) return;
+    // Single awaited write (previously saveStoredData + apiUpdate raced).
+    try {
+      const saved = await apiUpdateVisitorRecord(id, target);
+      setVisitors(prev => prev.map(v => v.id === id ? (saved || target) : v));
+    } catch (err) {
+      alert(extractApiErrorMessage(err, "Failed to update visitor status. Please try again."));
     }
   };
 

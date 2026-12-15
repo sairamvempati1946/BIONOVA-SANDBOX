@@ -17,7 +17,8 @@ import {
 import {
   STORAGE_KEYS,
   INITIAL_VISITORS,
-  getStoredData
+  getStoredData,
+  fetchLiveVisitorData
 } from "./visitorData";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
@@ -30,6 +31,7 @@ const GatePassManagement = ({ onNavigate }) => {
   const [searchTerm, setSearchTerm] = useState("");
 
   useEffect(() => {
+    fetchLiveVisitorData(STORAGE_KEYS.VISITORS).catch(() => {});
     const handleUpdate = () => {
       const data = getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS);
       setVisitors(data);
@@ -51,9 +53,9 @@ const GatePassManagement = ({ onNavigate }) => {
 
   const filteredVisitors = scopedVisitors.filter(
     (v) =>
-      v.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      v.passNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      v.organization.toLowerCase().includes(searchTerm.toLowerCase())
+      String(v.name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(v.passNo || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(v.organization || "").toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (

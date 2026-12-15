@@ -15,9 +15,9 @@ import {
   STORAGE_KEYS,
   INITIAL_VISITORS,
   getStoredData,
-  saveStoredData,
   apiCheckInVisitor
 } from "./visitorData";
+import { extractApiErrorMessage } from "../../../utils/api";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 import { validateGovtId } from "../../../utils/validation";
 
@@ -49,10 +49,10 @@ const GateCheckIn = ({ onNavigate }) => {
   const handleSelectVisitor = (v) => {
     setActiveCheckInVisitor(v);
     setAssignedRfid(v.badgeRfid && v.badgeRfid !== "UNASSIGNED" ? v.badgeRfid : `RFID-${Math.floor(1000 + Math.random() * 9000)}`);
-    setPpeVerified(v.ppeIssued || true);
+    setPpeVerified(Boolean(v.ppeIssued));
   };
 
-  const handlePerformCheckIn = (e) => {
+  const handlePerformCheckIn = async (e) => {
     e.preventDefault();
     if (!activeCheckInVisitor) return;
 
@@ -68,23 +68,14 @@ const GateCheckIn = ({ onNavigate }) => {
     }
 
     const inTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    const updated = visitors.map((v) => {
-      if (v.id === activeCheckInVisitor.id) {
-        return {
-          ...v,
-          status: "Checked-In",
-          actualInTime: inTime,
-          badgeRfid: assignedRfid,
-          ppeIssued: ppeVerified
-        };
-      }
-      return v;
-    });
-
-    setVisitors(updated);
-    saveStoredData(STORAGE_KEYS.VISITORS, updated);
-    if (activeCheckInVisitor.id) {
-      apiCheckInVisitor(activeCheckInVisitor.id, { badgeRfid: assignedRfid, ppeIssued: ppeVerified }).catch(() => {});
+    // Single awaited check-in write (previously local save + API raced).
+    try {
+      const saved = await apiCheckInVisitor(activeCheckInVisitor.id, { badgeRfid: assignedRfid, ppeIssued: ppeVerified });
+      setVisitors(prev => prev.map(v => v.id === activeCheckInVisitor.id
+        ? (saved || { ...v, status: "Checked-In", actualInTime: inTime, badgeRfid: assignedRfid, ppeIssued: ppeVerified }) : v));
+    } catch (err) {
+      alert(extractApiErrorMessage(err, "Failed to check in visitor. Please try again."));
+      return;
     }
     setSuccessBanner(`${activeCheckInVisitor.name} (${activeCheckInVisitor.passNo}) successfully Checked-In at ${inTime}. RFID Badge: ${assignedRfid}`);
     setActiveCheckInVisitor(null);

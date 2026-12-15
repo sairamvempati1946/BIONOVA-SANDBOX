@@ -110,10 +110,10 @@ const PipingInstrumentation = ({ screenPerm }) => {
       const specs = cat === "INSTRUMENTATION"
         ? { instrumentType: updated.instrumentType, range: updated.range, connection: updated.connection }
         : { pipingType: updated.pipingType, pipingMaterial: updated.pipingMaterial, pipingSize: updated.pipingSize, pressureClass: updated.pressureClass };
+      // In edit mode the issued tag/SKU is immutable.
+      if (modalMode !== "add") return updated;
       const skuParts = String(prev.tagNo || prev.sku || "").split("-");
-      const serialToUse = modalMode === "add"
-        ? nextSerial
-        : (skuParts.length >= 2 ? skuParts[skuParts.length - 1] : nextSerial);
+      const serialToUse = nextSerial;
       const preview = generateLiveSkuPreview(cat, specs, serialToUse);
       updated.tagNo = preview.sku;
       updated.sku = preview.sku;

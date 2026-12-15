@@ -18,8 +18,12 @@ import {
   STORAGE_KEYS,
   INITIAL_REQUESTS,
   getStoredData,
-  saveStoredData
+  saveStoredData,
+  fetchLiveVisitorData,
+  apiCreateVisitorRequest
 } from "./visitorData";
+import { extractApiErrorMessage } from "../../../utils/api";
+import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
@@ -172,6 +176,7 @@ const VisitRequest = ({ onNavigate }) => {
   );
 
   useEffect(() => {
+    fetchLiveVisitorData(STORAGE_KEYS.REQUESTS).catch(() => {});
     const handleUpdate = () => {
       setRequests(getStoredData(STORAGE_KEYS.REQUESTS, INITIAL_REQUESTS));
     };
@@ -195,7 +200,7 @@ const VisitRequest = ({ onNavigate }) => {
     return () => window.removeEventListener("plantsUpdated", loadPlants);
   }, []);
 
-  const handleCreateRequest = (e) => {
+  const handleCreateRequest = async (e) => {
     e.preventDefault();
     setShowValidation(true);
     const errors = formErrors;
@@ -203,18 +208,22 @@ const VisitRequest = ({ onNavigate }) => {
     const requestedDate = parseRequestedDate(formData.requestedDate);
     const visitorCount = formData.visitorCount === "" ? "" : Number(formData.visitorCount);
 
+    // Server assigns reqCode authoritatively; await the POST before
+    // navigating so a rejected request never shows as a phantom success.
     const newReq = {
-      id: `VR-2026-${String(requests.length + 104).padStart(4, "0")}`,
       ...formData,
       requestedDate,
       visitorCount,
       status: "Pending Approval",
-      submittedAt: new Date().toLocaleString()
+      submittedAt: formatDateDDMMYYYY(new Date())
     };
-
-    const updated = [newReq, ...requests];
-    setRequests(updated);
-    saveStoredData(STORAGE_KEYS.REQUESTS, updated);
+    try {
+      const saved = await apiCreateVisitorRequest(newReq);
+      if (saved) setRequests(prev => [saved, ...prev.filter(r => r.id !== saved.id)]);
+    } catch (err) {
+      alert(extractApiErrorMessage(err, "Failed to submit visit request. Please try again."));
+      return;
+    }
     setIsNewModalOpen(false);
     setFormData(getEmptyRequestForm(defaultPlant));
     setShowValidation(false);
@@ -229,7 +238,7 @@ const VisitRequest = ({ onNavigate }) => {
     const matchSearch =
       String(r.requesterName || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
       String(r.organization || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
-      String(r.id ?? "").toLowerCase().includes(searchTerm.toLowerCase());
+      String(r.reqCode || (r.id ?? "")).toLowerCase().includes(searchTerm.toLowerCase());
     const matchStatus = filterStatus === "All" || r.status === filterStatus;
     return matchSearch && matchStatus;
   });
@@ -616,7 +625,7 @@ const VisitRequest = ({ onNavigate }) => {
               </div>
               <div className="vm-kpi-info">
                 <h3>Total Requests</h3>
-                <span className="vm-kpi-value">{requests.length}</span>
+                <span className="vm-kpi-value">{scopedRequests.length}</span>
               </div>
             </div>
             <div className="vm-kpi-card">
@@ -626,7 +635,7 @@ const VisitRequest = ({ onNavigate }) => {
               <div className="vm-kpi-info">
                 <h3>Under Review</h3>
                 <span className="vm-kpi-value text-amber-600">
-                  {requests.filter((r) => r.status === "Under Review" || r.status === "Pending Approval").length}
+                  {scopedRequests.filter((r) => r.status === "Under Review" || r.status === "Pending Approval").length}
                 </span>
               </div>
             </div>
@@ -637,7 +646,7 @@ const VisitRequest = ({ onNavigate }) => {
               <div className="vm-kpi-info">
                 <h3>Approved Requests</h3>
                 <span className="vm-kpi-value text-emerald-600">
-                  {requests.filter((r) => r.status === "Approved").length}
+                  {scopedRequests.filter((r) => r.status === "Approved").length}
                 </span>
               </div>
             </div>
@@ -699,7 +708,7 @@ const VisitRequest = ({ onNavigate }) => {
                     filteredRequests.map((req) => (
                       <tr key={req.id}>
                         <td>
-                          <span className="font-mono font-bold text-blue-700 text-xs">{req.id}</span>
+                          <span className="font-mono font-bold text-blue-700 text-xs">{req.reqCode || req.id}</span>
                         </td>
                         <td>
                           <div className="font-bold text-slate-900">{req.requesterName}</div>
@@ -771,7 +780,7 @@ const VisitRequest = ({ onNavigate }) => {
                       {k.replace(/([A-Z])/g, " $1").replace(/_/g, " ")}
                     </div>
                     <div style={{ fontSize: "13.5px", fontWeight: "600", color: "#0f172a", wordBreak: "break-word" }}>
-                      {String(v)}
+                      {k === "requestedDate" || k === "submittedAt" ? formatDateDDMMYYYY(v) : String(v)}
                     </div>
                   </div>
                 ))}

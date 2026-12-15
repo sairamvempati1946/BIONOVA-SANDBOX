@@ -83,7 +83,7 @@ const VisitorDashboard = ({ onNavigate }) => {
   useEffect(() => {
     // Pull live scoped data so these KPIs match the Admin Dashboard counts
     // (BN-QA-299), instead of a possibly stale localStorage cache.
-    [STORAGE_KEYS.VISITORS, STORAGE_KEYS.REQUESTS, STORAGE_KEYS.APPOINTMENTS, STORAGE_KEYS.VEHICLES]
+    [STORAGE_KEYS.VISITORS, STORAGE_KEYS.REQUESTS, STORAGE_KEYS.APPOINTMENTS, STORAGE_KEYS.VEHICLES, STORAGE_KEYS.MATERIAL_INWARD, STORAGE_KEYS.MATERIAL_OUTWARD, STORAGE_KEYS.SAFETY_CLEARANCE, STORAGE_KEYS.CONFIG]
       .forEach((key) => fetchLiveVisitorData(key).catch(() => {}));
     refreshData();
     const handleUpdate = () => refreshData();

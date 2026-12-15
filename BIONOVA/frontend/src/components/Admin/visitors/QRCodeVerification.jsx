@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   QrCode,
   Sparkles,
@@ -13,6 +14,8 @@ import {
 } from "lucide-react";
 
 const QRCodeVerification = ({ onNavigate }) => {
+  const navigate = useNavigate();
+  const goToSubmodule = onNavigate || ((key) => navigate(`/visitor-management/${key}`));
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [emailInput, setEmailInput] = useState("");
 
@@ -116,7 +119,7 @@ const QRCodeVerification = ({ onNavigate }) => {
         </div>
 
         <div className="mt-4 pt-3 border-t border-slate-200">
-          <button onClick={() => onNavigate("dashboard")} className="vm-btn-secondary text-xs">
+          <button onClick={() => goToSubmodule("dashboard")} className="vm-btn-secondary text-xs">
             ← Return to Visitor Dashboard
           </button>
         </div>

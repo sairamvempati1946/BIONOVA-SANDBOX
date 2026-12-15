@@ -15,9 +15,11 @@ import {
   STORAGE_KEYS,
   INITIAL_VISITORS,
   getStoredData,
-  saveStoredData,
-  fetchLiveVisitorData
+  fetchLiveVisitorData,
+  apiCheckOutVisitor
 } from "./visitorData";
+import { extractApiErrorMessage } from "../../../utils/api";
+import { parseDateValue } from "../../../utils/dateFormat";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
@@ -42,34 +44,46 @@ const OverdueTracking = ({ onNavigate }) => {
   const scopedVisitors = plantScope.isPlantRestricted
     ? filterRecordsByPlant(visitors, (v) => v.plantLocation)
     : visitors;
-  const overdueList = scopedVisitors.filter(
-    (v) => (v.isOverdue || v.overdueMinutes > 0) && v.status === "Checked-In"
-  );
+  // Derive overdue from the expected-out time + configured threshold.
+  // (Nothing persisted isOverdue/overdueMinutes, so the stored-flag filter
+  // previously made this screen permanently empty.)
+  const overdueThresholdMinutes = (() => {
+    try {
+      const cfg = getStoredData(STORAGE_KEYS.CONFIG, {});
+      const v = Number(cfg?.autoOverdueThresholdMinutes);
+      return Number.isFinite(v) && v >= 0 ? v : 30;
+    } catch { return 30; }
+  })();
+  const withDerivedOverdue = (v) => {
+    const expected = parseDateValue(v.expectedOutTime);
+    let overdueMinutes = Number(v.overdueMinutes || 0);
+    let isOverdue = Boolean(v.isOverdue);
+    if (expected && v.status === "Checked-In") {
+      const overBy = Math.floor((Date.now() - expected.getTime()) / 60000) - overdueThresholdMinutes;
+      if (overBy > 0) { overdueMinutes = overBy; isOverdue = true; }
+    }
+    return { ...v, isOverdue, overdueMinutes };
+  };
+  const overdueList = scopedVisitors
+    .map(withDerivedOverdue)
+    .filter((v) => (v.isOverdue || v.overdueMinutes > 0) && v.status === "Checked-In");
 
   const handleTriggerHostAlert = (visitor) => {
+    // No SMS gateway is wired up: be honest instead of faking dispatch.
     setAlertSuccess(
-      `Automated SMS & System Alert dispatched to host: ${visitor.hostEmployee} regarding visitor ${visitor.name}.`
+      `Overdue alert noted for host ${visitor.hostEmployee} regarding visitor ${visitor.name}. Please contact the host directly — automated SMS is not configured.`
     );
-    setTimeout(() => setAlertSuccess(""), 5000);
+    setTimeout(() => setAlertSuccess(""), 8000);
   };
 
-  const handleForceCheckout = (id) => {
-    const outTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    const updated = visitors.map((v) =>
-      v.id === id
-        ? {
-            ...v,
-            status: "Checked-Out",
-            actualOutTime: outTime,
-            isOverdue: false,
-            overdueMinutes: 0,
-            remarks: "Checked out after security overdue notification"
-          }
-        : v
-    );
-
-    setVisitors(updated);
-    saveStoredData(STORAGE_KEYS.VISITORS, updated);
+  const handleForceCheckout = async (id) => {
+    try {
+      const saved = await apiCheckOutVisitor(id);
+      setVisitors(prev => prev.map(v => v.id === id
+        ? (saved || { ...v, status: "Checked-Out", isOverdue: false, overdueMinutes: 0, remarks: "Checked out after security overdue notification" }) : v));
+    } catch (err) {
+      alert(extractApiErrorMessage(err, "Failed to check out visitor. Please try again."));
+    }
   };
 
   return (

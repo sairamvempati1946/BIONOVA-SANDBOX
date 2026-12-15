@@ -36,14 +36,20 @@ public class DepartmentController {
         if (!department.getDeptNm().trim().matches(".*[a-zA-Z].*")) {
             return ResponseEntity.badRequest().body(Map.of("message", "Department name must contain at least one letter."));
         }
-        if (department.getDeptCode() != null && !department.getDeptCode().trim().isEmpty()) {
-            if (departmentRepository.existsByDeptCodeIgnoreCase(department.getDeptCode().trim())) {
-                return ResponseEntity.badRequest().body(Map.of("message", "Department code already exists."));
+        if (departmentRepository.existsByDeptNmIgnoreCase(department.getDeptNm().trim())) {
+            return ResponseEntity.status(409).body(Map.of("message", "Already Exists: Department name already exists."));
+        }
+        // Server assigns the department code authoritatively (DB max sequence).
+        long maxSeq = 0;
+        for (DepartmentMaster d : departmentRepository.findAll()) {
+            String code = d.getDeptCode();
+            if (code == null) continue;
+            var m = java.util.regex.Pattern.compile("(\\d+)$").matcher(code.trim());
+            if (m.find()) {
+                try { maxSeq = Math.max(maxSeq, Long.parseLong(m.group(1))); } catch (Exception ignored) {}
             }
         }
-        if (departmentRepository.existsByDeptNmIgnoreCase(department.getDeptNm().trim())) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Department name already exists."));
-        }
+        department.setDeptCode(String.format("DEPT-%03d", maxSeq + 1));
         DepartmentMaster saved = departmentRepository.save(department);
         masterDataService.evictDepartmentCache();
         return ResponseEntity.ok(saved);
@@ -61,18 +67,13 @@ public class DepartmentController {
                 return ResponseEntity.badRequest().body(Map.of("message", "Department name must contain at least one letter."));
             }
             if (departmentRepository.existsByDeptNmIgnoreCaseAndDeptIdNot(details.getDeptNm().trim(), id)) {
-                return ResponseEntity.badRequest().body(Map.of("message", "Department name already exists."));
+                return ResponseEntity.status(409).body(Map.of("message", "Already Exists: Department name already exists."));
             }
         }
-        if (details.getDeptCode() != null && !details.getDeptCode().trim().isEmpty()) {
-            if (departmentRepository.existsByDeptCodeIgnoreCaseAndDeptIdNot(details.getDeptCode().trim(), id)) {
-                return ResponseEntity.badRequest().body(Map.of("message", "Department code already exists."));
-            }
-        }
+        // deptCode is immutable once issued.
         dept.setDeptNm(details.getDeptNm() != null ? details.getDeptNm().trim() : dept.getDeptNm());
-        dept.setDeptCode(details.getDeptCode() != null ? details.getDeptCode().trim() : dept.getDeptCode());
-        dept.setDescr(details.getDescr());
-        dept.setSts(details.getSts());
+        if (details.getDescr() != null) dept.setDescr(details.getDescr());
+        if (details.getSts() != null) dept.setSts(details.getSts());
         DepartmentMaster saved = departmentRepository.save(dept);
         masterDataService.evictDepartmentCache();
         return ResponseEntity.ok(saved);

@@ -1028,15 +1028,38 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
       return;
     }
 
+    // Real-calendar-date check for the due date + non-negative threshold.
+    const dueMatch = String(scheduleForm.nextDueDate || "").trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
+    const dueValid = dueMatch && (() => {
+      const d = new Date(Number(dueMatch[3]), Number(dueMatch[2]) - 1, Number(dueMatch[1]));
+      return d.getFullYear() === Number(dueMatch[3]) && d.getMonth() + 1 === Number(dueMatch[2]) && d.getDate() === Number(dueMatch[1]);
+    })();
+    if (!dueValid) {
+      alert("Next Scheduled Due Date must be a valid date in DD-MM-YYYY format.");
+      return;
+    }
+    if (scheduleForm.meterThresholdHrs !== "" && scheduleForm.meterThresholdHrs != null
+      && (!Number.isFinite(Number(scheduleForm.meterThresholdHrs)) || Number(scheduleForm.meterThresholdHrs) < 0)) {
+      alert("Meter Threshold Hours cannot be negative.");
+      return;
+    }
+
     setScheduleErrors({});
     const payload = {
       ...scheduleForm,
       id: editingItem ? editingItem.id : undefined,
+      meterThresholdHrs: scheduleForm.meterThresholdHrs === "" || scheduleForm.meterThresholdHrs == null
+        ? null : Number(scheduleForm.meterThresholdHrs),
+      facility: (scheduleForm.facility || "").trim() || (plantScope.isPlantRestricted ? plantScope.userPltNm : (editingItem?.facility || "")),
       nextDueDate: formatToDDMMYYYY(scheduleForm.nextDueDate)
     };
     setIsSaving(true);
     try {
-      await saveMaintenanceSchedule(payload);
+      const saved = await saveMaintenanceSchedule(payload);
+      if (!saved) {
+        alert("Failed to save PM schedule to the database. Please try again.");
+        return;
+      }
       await loadAllData();
       setFormMode(null);
       setEditingItem(null);
@@ -1148,7 +1171,11 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
     };
     setIsSaving(true);
     try {
-      await saveBreakdownIncident(payload);
+      const saved = await saveBreakdownIncident(payload);
+      if (!saved) {
+        alert("Failed to save breakdown incident to the database. Please try again.");
+        return;
+      }
       await loadAllData();
       setFormMode(null);
       setEditingItem(null);
@@ -1205,34 +1232,73 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
 
   const handleSaveCost = async (e) => {
     e.preventDefault();
-    const spares = Number(costForm.sparesCost || 0);
-    const labor = Number(costForm.laborCost || 0);
-    const vendorFee = Number(costForm.externalVendorFee || 0);
+    if (isSaving) return;
+    if (!String(costForm.assetName || "").trim()) {
+      alert("Serviced Machinery Asset is required.");
+      return;
+    }
+    if (!String(costForm.serviceNature || "").trim()) {
+      alert("Nature of Service is required.");
+      return;
+    }
+    if (!String(costForm.serviceDate || "").trim()) {
+      alert("Service Date is required.");
+      return;
+    }
+    const parseCost = (v, label) => {
+      const s = String(v ?? "").trim();
+      if (s === "") return 0;
+      const n = Number(s);
+      if (!Number.isFinite(n) || n < 0) {
+        alert(`${label} must be a number greater than or equal to 0.`);
+        return null;
+      }
+      return n;
+    };
+    const spares = parseCost(costForm.sparesCost, "Spares Consumed Cost");
+    if (spares === null) return;
+    const labor = parseCost(costForm.laborCost, "Internal Labor Charges");
+    if (labor === null) return;
+    const vendorFee = parseCost(costForm.externalVendorFee, "External Vendor Charges");
+    if (vendorFee === null) return;
     const totalCost = spares + labor + vendorFee;
     const payload = {
       ...costForm,
       id: editingItem ? editingItem.id : undefined,
+      facility: (costForm.facility || "").trim() || (plantScope.isPlantRestricted ? plantScope.userPltNm : (editingItem?.facility || "")),
       sparesCost: spares,
       laborCost: labor,
       externalVendorFee: vendorFee,
       totalCost,
       serviceDate: formatToDDMMYYYY(costForm.serviceDate)
     };
-    await saveServicingCostLog(payload);
-    await loadAllData();
-    setFormMode(null);
-    setEditingItem(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setIsSaving(true);
+    try {
+      const saved = await saveServicingCostLog(payload);
+      if (!saved) {
+        alert("Failed to save servicing cost log to the database. Please try again.");
+        return;
+      }
+      await loadAllData();
+      setFormMode(null);
+      setEditingItem(null);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
-  // Export to CSV
+  // Export to CSV (union of keys, excludes internal id, preserves 0/false)
   const exportToCSV = (data, filename) => {
     if (!data.length) return;
-    const headers = Object.keys(data[0]).filter(k => typeof data[0][k] !== "object").join(",");
+    const keys = [];
+    data.forEach(obj => Object.keys(obj).forEach(k => {
+      if (k !== "id" && typeof obj[k] !== "object" && !keys.includes(k)) keys.push(k);
+    }));
+    const headers = keys.join(",");
     const rows = data.map(obj =>
-      Object.keys(obj)
-        .filter(k => typeof obj[k] !== "object")
-        .map(k => `"${String(obj[k] || "").replace(/"/g, '""')}"`)
+      keys
+        .map(k => `"${String(obj[k] ?? "").replace(/"/g, '""')}"`)
         .join(",")
     );
     const csvContent = "data:text/csv;charset=utf-8," + [headers, ...rows].join("\n");
@@ -1720,6 +1786,49 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
+                    <label>Plant Facility</label>
+                    <select
+                      value={scheduleForm.facility || ""}
+                      disabled={plantScope.isPlantRestricted}
+                      onChange={(e) => setScheduleForm({ ...scheduleForm, facility: e.target.value })}
+                      style={plantScope.isPlantRestricted ? { backgroundColor: "#f8fafc", cursor: "not-allowed" } : {}}
+                    >
+                      <option value="">-- Choose Plant / Facility --</option>
+                      {plants.map(p => {
+                        const name = p.pltNm || p.plantNm || p.name;
+                        return <option key={p.pltId || p.plantId || p.id} value={name}>{name}</option>;
+                      })}
+                      {scheduleForm.facility && !plants.some(p => (p.pltNm || p.plantNm || p.name) === scheduleForm.facility) && (
+                        <option value={scheduleForm.facility}>{scheduleForm.facility}</option>
+                      )}
+                    </select>
+                  </div>
+
+                  <div className="sco-form-group">
+                    <label>Meter Threshold (Hrs)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={scheduleForm.meterThresholdHrs ?? ""}
+                      onChange={(e) => setScheduleForm({ ...scheduleForm, meterThresholdHrs: e.target.value })}
+                      placeholder="e.g. 500"
+                    />
+                  </div>
+
+                  <div className="sco-form-group">
+                    <label>Schedule Status</label>
+                    <select
+                      value={scheduleForm.status || "Upcoming"}
+                      onChange={(e) => setScheduleForm({ ...scheduleForm, status: e.target.value })}
+                    >
+                      <option value="Upcoming">Upcoming</option>
+                      <option value="In Progress">In Progress</option>
+                      <option value="Completed">Completed</option>
+                      <option value="Overdue">Overdue</option>
+                    </select>
+                  </div>
+
+                  <div className="sco-form-group">
                     <label>Lead Technician / Engineer</label>
                     <input
                       type="text"
@@ -1918,8 +2027,50 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                     ></textarea>
                   </div>
 
+                  <div className="sco-form-group">
+                    <label>Plant Facility</label>
+                    <select
+                      value={incidentForm.facility || ""}
+                      disabled={plantScope.isPlantRestricted}
+                      onChange={(e) => setIncidentForm({ ...incidentForm, facility: e.target.value })}
+                      style={plantScope.isPlantRestricted ? { backgroundColor: "#f8fafc", cursor: "not-allowed" } : {}}
+                    >
+                      <option value="">-- Choose Plant / Facility --</option>
+                      {plants.map(p => {
+                        const name = p.pltNm || p.plantNm || p.name;
+                        return <option key={p.pltId || p.plantId || p.id} value={name}>{name}</option>;
+                      })}
+                      {incidentForm.facility && !plants.some(p => (p.pltNm || p.plantNm || p.name) === incidentForm.facility) && (
+                        <option value={incidentForm.facility}>{incidentForm.facility}</option>
+                      )}
+                    </select>
+                  </div>
+
+                  <div className="sco-form-group">
+                    <label>Incident Status</label>
+                    <select
+                      value={incidentForm.status || "In Progress / Under Repair"}
+                      onChange={(e) => setIncidentForm({ ...incidentForm, status: e.target.value })}
+                    >
+                      <option value="Open">Open</option>
+                      <option value="In Progress / Under Repair">In Progress / Under Repair</option>
+                      <option value="Resolved">Resolved</option>
+                      <option value="Closed">Closed</option>
+                    </select>
+                  </div>
+
                   <div className="sco-form-group col-span-full">
-                    <label>Root Cause Analysis (RCA) & Corrective Action Taken <span className="required">*</span></label>
+                    <label>Root Cause Analysis (RCA)</label>
+                    <textarea
+                      rows="2"
+                      value={incidentForm.rootCause || ""}
+                      onChange={(e) => setIncidentForm({ ...incidentForm, rootCause: e.target.value })}
+                      placeholder="Identified failure mechanism / root cause..."
+                    ></textarea>
+                  </div>
+
+                  <div className="sco-form-group col-span-full">
+                    <label>Corrective Action Taken <span className="required">*</span></label>
                     <textarea
                       rows="2"
                       value={incidentForm.correctiveAction}
@@ -2011,8 +2162,9 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Nature of Service</label>
+                    <label>Nature of Service <span className="required">*</span></label>
                     <select
+                      required
                       value={costForm.serviceNature}
                       onChange={(e) => setCostForm({ ...costForm, serviceNature: e.target.value })}
                     >
@@ -2038,7 +2190,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                       type="number"
                       min="0"
                       value={costForm.sparesCost}
-                      onChange={(e) => setCostForm({ ...costForm, sparesCost: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setCostForm({ ...costForm, sparesCost: e.target.value })}
                     />
                   </div>
 
@@ -2048,7 +2200,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                       type="number"
                       min="0"
                       value={costForm.laborCost}
-                      onChange={(e) => setCostForm({ ...costForm, laborCost: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setCostForm({ ...costForm, laborCost: e.target.value })}
                     />
                   </div>
 
@@ -2058,7 +2210,7 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                       type="number"
                       min="0"
                       value={costForm.externalVendorFee}
-                      onChange={(e) => setCostForm({ ...costForm, externalVendorFee: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setCostForm({ ...costForm, externalVendorFee: e.target.value })}
                     />
                   </div>
 
@@ -2079,6 +2231,46 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                       value={`₹${((Number(costForm.sparesCost) || 0) + (Number(costForm.laborCost) || 0) + (Number(costForm.externalVendorFee) || 0)).toLocaleString("en-IN")}`}
                       style={{ backgroundColor: "#f1f5f9", fontWeight: "700", color: "#047857", cursor: "not-allowed" }}
                     />
+                  </div>
+
+                  <div className="sco-form-group">
+                    <label>Plant Facility</label>
+                    <select
+                      value={costForm.facility || ""}
+                      disabled={plantScope.isPlantRestricted}
+                      onChange={(e) => setCostForm({ ...costForm, facility: e.target.value })}
+                      style={plantScope.isPlantRestricted ? { backgroundColor: "#f8fafc", cursor: "not-allowed" } : {}}
+                    >
+                      <option value="">-- Choose Plant / Facility --</option>
+                      {plants.map(p => {
+                        const name = p.pltNm || p.plantNm || p.name;
+                        return <option key={p.pltId || p.plantId || p.id} value={name}>{name}</option>;
+                      })}
+                      {costForm.facility && !plants.some(p => (p.pltNm || p.plantNm || p.name) === costForm.facility) && (
+                        <option value={costForm.facility}>{costForm.facility}</option>
+                      )}
+                    </select>
+                  </div>
+
+                  <div className="sco-form-group">
+                    <label>Invoice Reference</label>
+                    <input
+                      type="text"
+                      value={costForm.invoiceRef || ""}
+                      onChange={(e) => setCostForm({ ...costForm, invoiceRef: e.target.value })}
+                      placeholder="e.g. INV-2026-1042"
+                    />
+                  </div>
+
+                  <div className="sco-form-group">
+                    <label>Warranty Covered</label>
+                    <select
+                      value={costForm.warrantyCovered ? "yes" : "no"}
+                      onChange={(e) => setCostForm({ ...costForm, warrantyCovered: e.target.value === "yes" })}
+                    >
+                      <option value="no">No</option>
+                      <option value="yes">Yes</option>
+                    </select>
                   </div>
 
                   <div className="sco-form-group col-span-full">
@@ -2103,8 +2295,8 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
                   >
                     Cancel
                   </button>
-                  <button type="submit" className="sco-btn-primary">
-                    <Save size={16} /> {editingItem ? "Update Cost Ledger Entry" : "Save Cost Ledger Entry"}
+                  <button type="submit" disabled={isSaving} className="sco-btn-primary" style={isSaving ? { opacity: 0.65, cursor: "not-allowed" } : {}}>
+                    <Save size={16} /> {isSaving ? "Saving..." : (editingItem ? "Update Cost Ledger Entry" : "Save Cost Ledger Entry")}
                   </button>
                 </div>
               </form>

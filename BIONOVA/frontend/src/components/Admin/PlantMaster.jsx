@@ -161,6 +161,7 @@ const PlantCreation = ({ userRole, onLogout }) => {
           }
           return prev;
         });
+        return data;
       }
     } catch (err) {
       console.error("Error fetching plants:", err);
@@ -646,8 +647,8 @@ const PlantCreation = ({ userRole, onLogout }) => {
       }
 
       triggerAlert("success", "Success", isEditing ? "Plant updated successfully!" : "Plant created successfully!");
-      fetchPlants();
-      handleResetForm();
+      const freshPlants = await fetchPlants();
+      handleResetForm(Array.isArray(freshPlants) ? freshPlants : plants);
       setIsEditing(false);
       setEditingId(null);
       setView("list");

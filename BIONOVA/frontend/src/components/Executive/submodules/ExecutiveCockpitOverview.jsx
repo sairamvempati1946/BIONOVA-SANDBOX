@@ -36,24 +36,30 @@ const ExecutiveCockpitOverview = () => {
   const [kpis, setKpis] = useState(null);
   const [plants, setPlants] = useState([]);
 
+  const [selectedPeriod, setSelectedPeriod] = useState("FY 2026-27 (YTD)");
+  const [selectedUnit, setSelectedUnit] = useState("All Operations");
+
   useEffect(() => {
-    getCockpitKpis().then(data => {
-      if (data && Object.keys(data).length > 0) setKpis(data);
-    }).catch(err => console.warn("Failed to load cockpit KPIs:", err));
     const loadPlants = () => fetchActivePlants().then(list => { if (Array.isArray(list)) setPlants(list); });
     loadPlants();
     window.addEventListener("plantsUpdated", loadPlants);
     return () => window.removeEventListener("plantsUpdated", loadPlants);
   }, []);
-  const [selectedPeriod, setSelectedPeriod] = useState("FY 2026-27 (YTD)");
-  const [selectedUnit, setSelectedUnit] = useState("All Operations");
+
+  // Refetch KPIs whenever the plant selector changes (backend scopes them).
+  useEffect(() => {
+    getCockpitKpis(selectedUnit === "All Operations" ? "" : selectedUnit).then(data => {
+      if (data && Object.keys(data).length > 0) setKpis(data);
+    }).catch(err => console.warn("Failed to load cockpit KPIs:", err));
+  }, [selectedUnit]);
 
   const totalCapex = Number(kpis?.totalCapexApprovedCr || 0);
   const capexIncurred = Number(kpis?.totalCapexSpentCr || 0);
   const capexProgress = totalCapex > 0 ? Math.round((capexIncurred / totalCapex) * 100) : 0;
 
-  const totalOpex = Number(kpis?.actualBudgetCr || 0);
-  const opexIncurred = Number(kpis?.baselineBudgetCr || 0);
+  // Backend keys: baselineBudgetCr = approved baseline, actualBudgetCr = incurred.
+  const totalOpex = Number(kpis?.baselineBudgetCr || 0);
+  const opexIncurred = Number(kpis?.actualBudgetCr || 0);
   const opexProgress = totalOpex > 0 ? Math.round((opexIncurred / totalOpex) * 100) : 0;
 
   const totalAcres = 0;

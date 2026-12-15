@@ -546,13 +546,11 @@ const ProjectCreation = ({ userRole, onLogout }) => {
           createdBy: getLoggedInUser()
         };
       });
-      const statusOverrides = JSON.parse(localStorage.getItem("project_status_overrides") || "{}");
       const mappedLive = live.map(l => {
+        // Backend prjSts is the single source of truth (localStorage status
+        // overrides previously masked other users'/cascade status changes).
         const backendSts = l.prjSts || "LIVE";
-        let displaySts = statusOverrides[l.prjId] || backendSts;
-        if (displaySts === "IN_PROGRESS" && backendSts !== "LIVE") {
-          displaySts = backendSts;
-        }
+        let displaySts = backendSts;
         const dynamicPrio = calculateDynamicPriority(l.prjPrty || "LOW", l.stDt, l.endDt, l.noOfDays);
         return {
           id: l.prjId,
@@ -982,7 +980,7 @@ const ProjectCreation = ({ userRole, onLogout }) => {
     // Validate based on organization type
     if (
       !form.projectName.trim() || !form.startDate || !form.endDate ||
-      !form.projectDescription.trim() || 
+      !form.projectDescription.trim() || !form.priority ||
       (form.organizationType === "company" ? !form.companyName : !form.plantName) ||
       !form.department
     ) {
@@ -991,43 +989,22 @@ const ProjectCreation = ({ userRole, onLogout }) => {
     }
 
     if (form.startDate && form.endDate) {
-      const currentYear = new Date().getFullYear();
       const startParts = form.startDate.split('-');
       const endParts = form.endDate.split('-');
       if (startParts.length === 3 && endParts.length === 3) {
-        const startYear = parseInt(startParts[0], 10);
-        const endYear = parseInt(endParts[0], 10);
-        if (startYear !== currentYear || endYear < currentYear) {
-          triggerAlert("error", "Validation Error", `Start Date must be in the present year (${currentYear}), and End Date must be in the present or a future year.`);
+        const start = new Date(parseInt(startParts[0], 10), parseInt(startParts[1], 10) - 1, parseInt(startParts[2], 10));
+        const end = new Date(parseInt(endParts[0], 10), parseInt(endParts[1], 10) - 1, parseInt(endParts[2], 10));
+        if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+          triggerAlert("error", "Validation Error", "Start and End dates must be valid dates.");
           return;
         }
-        const start = new Date(startYear, parseInt(startParts[1], 10) - 1, parseInt(startParts[2], 10));
-        const end = new Date(endYear, parseInt(endParts[1], 10) - 1, parseInt(endParts[2], 10));
         if (end < start) {
           triggerAlert("error", "Validation Error", "Tentative End Date cannot be earlier than Tentative Start Date.");
           return;
         }
       }
     }
-
-    const isLive = form.status === "Live" || form.status === "LIVE";
-    if (isLive) {
-      const currentYear = new Date().getFullYear();
-      if (form.startDate) {
-        const sYear = parseInt(form.startDate.split('-')[0], 10);
-        if (sYear < currentYear) {
-          triggerAlert("error", "Validation Error", "Project with start date in a past year cannot be saved as Live status.");
-          return;
-        }
-      }
-      if (form.endDate) {
-        const eYear = parseInt(form.endDate.split('-')[0], 10);
-        if (eYear < currentYear) {
-          triggerAlert("error", "Validation Error", "Project with end date in a past year cannot be saved as Live status.");
-          return;
-        }
-      }
-    }
+    // Past-year projects remain creatable/editable (no current-year rule).
     setLoading(true);
     try {
       const isLive = form.status === "Live" || form.status === "LIVE";
@@ -1071,10 +1048,30 @@ const ProjectCreation = ({ userRole, onLogout }) => {
         });
         if (response.ok && isLive) {
           const draft = await response.json();
-          response = await fetch(`${apiBaseUrl}/api/project-live/promote/${draft.drftPrjId}`, {
+          const promoteRes = await fetch(`${apiBaseUrl}/api/project-live/promote/${draft.drftPrjId}`, {
             method: "POST", headers: getAuthHeaders(),
             body: JSON.stringify({ prjSts: "LIVE", stDt: form.startDate, endDt: form.endDate })
           });
+          if (promoteRes.ok) {
+            response = promoteRes;
+          } else {
+            // Promotion needs milestones/tasks first: keep the saved draft
+            // (do NOT orphan it behind an error) and send the user to
+            // Milestone Creation as a draft so they can finish and promote.
+            handleResetForm();
+            setIsEditing(false);
+            setEditingId(null);
+            triggerAlert("warning", "Draft Saved — Add Milestones to Go Live",
+              "The project was saved as a draft. Add at least one milestone and task, then promote it to Live.");
+            navigate("/milestone-creation", {
+              state: {
+                projectId: draft.drftPrjId,
+                projectType: "draft",
+                showSuccessAlert: false
+              }
+            });
+            return;
+          }
         }
       }
 
@@ -1132,7 +1129,7 @@ const ProjectCreation = ({ userRole, onLogout }) => {
     setForm({
       projectCode: project.projectCode || "",
       projectName: project.projectName || "",
-      priority: project.priority || "MEDIUM",
+      priority: project.rawPriority || project.priority || "MEDIUM",
       status: project.status || "DRAFT",
       projectDescription: project.projectDescription || "",
       projectObjective: project.projectObjective || "",
@@ -1347,9 +1344,6 @@ const ProjectCreation = ({ userRole, onLogout }) => {
                   console.warn("Failed to patch status after promotion:", e);
                 }
               }
-              const statusOverrides = JSON.parse(localStorage.getItem("project_status_overrides") || "{}");
-              statusOverrides[newLiveId] = newStatus;
-              localStorage.setItem("project_status_overrides", JSON.stringify(statusOverrides));
             }
 
             triggerAlert("success", "Success", `Project promoted and set to ${newStatus} successfully!`);
@@ -1367,10 +1361,6 @@ const ProjectCreation = ({ userRole, onLogout }) => {
           body: JSON.stringify({ prjSts: newStatus })
         });
         if (res.ok) {
-          const statusOverrides = JSON.parse(localStorage.getItem("project_status_overrides") || "{}");
-          statusOverrides[project.id] = newStatus;
-          localStorage.setItem("project_status_overrides", JSON.stringify(statusOverrides));
-
           triggerAlert("success", "Success", `Project status updated to ${newStatus} successfully!`);
           fetchAllData();
         } else {
@@ -1426,15 +1416,17 @@ const ProjectCreation = ({ userRole, onLogout }) => {
         body: JSON.stringify(updatePayload)
       });
 
+      if (!putRes.ok) {
+        throw new Error(`Schedule update failed (status ${putRes.status}). The project was not resumed.`);
+      }
       const patchRes = await fetch(`${apiBaseUrl}/api/project-live/${project.id}/status`, {
         method: "PATCH",
         headers,
         body: JSON.stringify({ prjSts: "LIVE" })
       });
-
-      const statusOverrides = JSON.parse(localStorage.getItem("project_status_overrides") || "{}");
-      statusOverrides[project.id] = "LIVE";
-      localStorage.setItem("project_status_overrides", JSON.stringify(statusOverrides));
+      if (!patchRes.ok) {
+        throw new Error(`Status update failed (status ${patchRes.status}). The project was not resumed to Live.`);
+      }
 
       setHoldResumeModal({
         isOpen: false,

@@ -20,6 +20,8 @@ import {
   fetchLiveVisitorData
 } from "./visitorData";
 import TableActionMenu from "../../TableActionMenu.jsx";
+import { apiPut, extractApiErrorMessage } from "../../../utils/api";
+import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
 
 // The backend stores blacklistedVisitors as a JSON TEXT string; the UI needs
 // an array. Normalize both shapes so listed persons always render.
@@ -74,23 +76,58 @@ const VisitorConfiguration = ({ onNavigate }) => {
     setConfig((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleSaveSettings = (e) => {
-    e.preventDefault();
-    saveStoredData(STORAGE_KEYS.CONFIG, config);
-    setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 4000);
+  const persistConfig = async (nextConfig) => {
+    await apiPut("/api/visitors/config", nextConfig);
+    await fetchLiveVisitorData(STORAGE_KEYS.CONFIG);
+    setConfig(normalizeConfig(getStoredData(STORAGE_KEYS.CONFIG, INITIAL_CONFIG)));
   };
 
-  const handleAddBlacklist = (e) => {
+  const handleSaveSettings = async (e) => {
     e.preventDefault();
-    if (!newBlacklist.name.trim() || !newBlacklist.reason.trim()) return;
+    const maxHours = Number(config.maxPassDurationHours);
+    if (!Number.isFinite(maxHours) || maxHours <= 0 || maxHours > 72) {
+      alert("Maximum Pass Duration must be between 1 and 72 hours.");
+      return;
+    }
+    const threshold = Number(config.autoOverdueThresholdMinutes);
+    if (!Number.isFinite(threshold) || threshold < 0) {
+      alert("Auto Overdue Threshold cannot be negative.");
+      return;
+    }
+    const timeRe = /^(0?[1-9]|1[0-2]):[0-5]\d\s?(AM|PM)$/i;
+    if (config.gateOpeningTime && !timeRe.test(String(config.gateOpeningTime).trim())) {
+      alert("Gate Opening Time must use hh:mm AM/PM format (e.g. 06:00 AM).");
+      return;
+    }
+    if (config.gateClosingTime && !timeRe.test(String(config.gateClosingTime).trim())) {
+      alert("Gate Closing Time must use hh:mm AM/PM format (e.g. 10:00 PM).");
+      return;
+    }
+    try {
+      await persistConfig({ ...config, maxPassDurationHours: maxHours, autoOverdueThresholdMinutes: threshold });
+      setSaveSuccess(true);
+      setTimeout(() => setSaveSuccess(false), 4000);
+    } catch (err) {
+      alert(extractApiErrorMessage(err, "Failed to save visitor configuration. Please try again."));
+    }
+  };
 
+  const handleAddBlacklist = async (e) => {
+    e.preventDefault();
+    if (!newBlacklist.name.trim() || !newBlacklist.reason.trim()) {
+      alert("Blacklist entry requires both Name and Reason.");
+      return;
+    }
     const updated = {
       ...config,
       blacklistedVisitors: [...(config.blacklistedVisitors || []), newBlacklist]
     };
-    setConfig(updated);
-    saveStoredData(STORAGE_KEYS.CONFIG, updated);
+    try {
+      await persistConfig(updated);
+    } catch (err) {
+      alert(extractApiErrorMessage(err, "Failed to add blacklist entry. Please try again."));
+      return;
+    }
     setNewBlacklist({
       name: "",
       reason: "",
@@ -99,13 +136,16 @@ const VisitorConfiguration = ({ onNavigate }) => {
     });
   };
 
-  const handleRemoveBlacklist = (index) => {
+  const handleRemoveBlacklist = async (index) => {
     const updated = {
       ...config,
       blacklistedVisitors: config.blacklistedVisitors.filter((_, i) => i !== index)
     };
-    setConfig(updated);
-    saveStoredData(STORAGE_KEYS.CONFIG, updated);
+    try {
+      await persistConfig(updated);
+    } catch (err) {
+      alert(extractApiErrorMessage(err, "Failed to remove blacklist entry. Please try again."));
+    }
   };
 
   return (
@@ -300,7 +340,7 @@ const VisitorConfiguration = ({ onNavigate }) => {
                     <span className="text-xs text-slate-700">{b.reason}</span>
                   </td>
                   <td>
-                    <span className="text-xs text-slate-500">{b.date}</span>
+                    <span className="text-xs text-slate-500">{formatDateDDMMYYYY(b.date)}</span>
                   </td>
                   <td style={{ textAlign: "right" }}>
                     <TableActionMenu

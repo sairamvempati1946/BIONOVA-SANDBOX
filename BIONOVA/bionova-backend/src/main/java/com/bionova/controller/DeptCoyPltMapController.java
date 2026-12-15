@@ -41,10 +41,14 @@ public class DeptCoyPltMapController {
 
     @PostMapping("/dept-coy-plt-maps")
     public ResponseEntity<?> createMapping(@RequestBody DeptCoyPltMap mapping) {
+        if (mapping.getDeptId() == null || mapping.getCoyId() == null || mapping.getPltId() == null) {
+            return ResponseEntity.badRequest()
+                    .body(java.util.Map.of("message", "Department, Company and Plant are all required for a mapping."));
+        }
         if (deptCoyPltMapRepository.existsByDeptIdAndCoyIdAndPltId(
                 mapping.getDeptId(), mapping.getCoyId(), mapping.getPltId())) {
-            return ResponseEntity.badRequest()
-                    .body(java.util.Map.of("message", "This Department-Company-Plant mapping already exists."));
+            return ResponseEntity.status(409)
+                    .body(java.util.Map.of("message", "Already Exists: This Department-Company-Plant mapping already exists."));
         }
         DeptCoyPltMap saved = deptCoyPltMapRepository.save(mapping);
         return ResponseEntity.ok(saved);
@@ -55,16 +59,18 @@ public class DeptCoyPltMapController {
         DeptCoyPltMap mapping = deptCoyPltMapRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Mapping not found with id: " + id));
 
-        if (deptCoyPltMapRepository.existsByDeptIdAndCoyIdAndPltIdAndMapIdNot(
-                details.getDeptId(), details.getCoyId(), details.getPltId(), id)) {
-            return ResponseEntity.badRequest()
-                    .body(java.util.Map.of("message", "This Department-Company-Plant mapping already exists."));
+        Long deptId = details.getDeptId() != null ? details.getDeptId() : mapping.getDeptId();
+        Long coyId = details.getCoyId() != null ? details.getCoyId() : mapping.getCoyId();
+        Long pltId = details.getPltId() != null ? details.getPltId() : mapping.getPltId();
+        if (deptCoyPltMapRepository.existsByDeptIdAndCoyIdAndPltIdAndMapIdNot(deptId, coyId, pltId, id)) {
+            return ResponseEntity.status(409)
+                    .body(java.util.Map.of("message", "Already Exists: This Department-Company-Plant mapping already exists."));
         }
 
-        mapping.setDeptId(details.getDeptId());
-        mapping.setCoyId(details.getCoyId());
-        mapping.setPltId(details.getPltId());
-        mapping.setSts(details.getSts());
+        mapping.setDeptId(deptId);
+        mapping.setCoyId(coyId);
+        mapping.setPltId(pltId);
+        if (details.getSts() != null) mapping.setSts(details.getSts());
 
         DeptCoyPltMap saved = deptCoyPltMapRepository.save(mapping);
         return ResponseEntity.ok(saved);

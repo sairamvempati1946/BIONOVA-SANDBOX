@@ -43,6 +43,47 @@ public class InventoryController {
     @Autowired
     private PlantScopeService plantScopeService;
 
+    private static ResponseEntity<?> conflict(String message) {
+        return ResponseEntity.status(409).body(java.util.Map.of("message", message));
+    }
+
+    private static synchronized String nextSeqCode(String prefix, List<String> existingCodes) {
+        long max = 0;
+        for (String code : existingCodes) {
+            if (code == null) continue;
+            var m = java.util.regex.Pattern.compile("(\\d+)$").matcher(code.trim());
+            if (m.find()) {
+                try { max = Math.max(max, Long.parseLong(m.group(1))); } catch (Exception ignored) {}
+            }
+        }
+        return String.format("%s-%d-%04d", prefix, java.time.LocalDate.now().getYear(), max + 1);
+    }
+
+    private static boolean codeExists(List<String> existingCodes, String code) {
+        if (code == null || code.isBlank()) return false;
+        return existingCodes.stream().anyMatch(c -> c != null && c.trim().equalsIgnoreCase(code.trim()));
+    }
+
+    /**
+     * Copies every non-null field from the request entity onto the persisted
+     * one (skipping id and immutable code fields), so partial PUT payloads
+     * can never null-wipe untouched columns.
+     */
+    private static void mergeNonNull(Object existing, Object updated, String... preserveFields) {
+        java.util.Set<String> preserve = new java.util.HashSet<>(java.util.Arrays.asList(preserveFields));
+        preserve.add("id");
+        for (java.lang.reflect.Field field : existing.getClass().getDeclaredFields()) {
+            if (java.lang.reflect.Modifier.isStatic(field.getModifiers()) || preserve.contains(field.getName())) continue;
+            try {
+                field.setAccessible(true);
+                Object value = field.get(updated);
+                if (value != null) field.set(existing, value);
+            } catch (Exception ignored) {
+                // Field-level merge is best-effort; unknown/unreadable fields are skipped.
+            }
+        }
+    }
+
     // --- 1. Agri & Core Stock Items ---
     @GetMapping("/items")
     public List<InventoryItem> getAllItems(@RequestParam(required = false) String plantLocation) {
@@ -74,9 +115,12 @@ public class InventoryController {
     }
 
     @PostMapping("/items")
-    public ResponseEntity<InventoryItem> createItem(@RequestBody InventoryItem item) {
+    public ResponseEntity<?> createItem(@RequestBody InventoryItem item) {
         validateItemExpiryDate(item.getExpiryDate());
         item.setId(null);
+        if (codeExists(itemRepository.findAll().stream().map(InventoryItem::getSku).toList(), item.getSku())) {
+            return conflict("Already Exists: an item with this SKU already exists.");
+        }
         if (item.getPlantLocation() == null || item.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) item.setPlantLocation(userPlant);
@@ -96,8 +140,8 @@ public class InventoryController {
     public ResponseEntity<InventoryItem> updateItem(@PathVariable Long id, @RequestBody InventoryItem item) {
         validateItemExpiryDate(item.getExpiryDate());
         return itemRepository.findById(id).map(existing -> {
-            item.setId(id);
-            return ResponseEntity.ok(itemRepository.save(item));
+            mergeNonNull(existing, item, "sku");
+            return ResponseEntity.ok(itemRepository.save(existing));
         }).orElse(ResponseEntity.notFound().build());
     }
 
@@ -122,8 +166,11 @@ public class InventoryController {
     }
 
     @PostMapping("/civil-bom")
-    public ResponseEntity<InventoryCivilBom> createCivilBom(@RequestBody InventoryCivilBom bom) {
+    public ResponseEntity<?> createCivilBom(@RequestBody InventoryCivilBom bom) {
         bom.setId(null);
+        if (codeExists(civilBomRepository.findAll().stream().map(InventoryCivilBom::getSpecCode).toList(), bom.getSpecCode())) {
+            return conflict("Already Exists: a BOM item with this Spec Code already exists.");
+        }
         if (bom.getPlantLocation() == null || bom.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) bom.setPlantLocation(userPlant);
@@ -142,8 +189,8 @@ public class InventoryController {
     @PutMapping("/civil-bom/{id}")
     public ResponseEntity<InventoryCivilBom> updateCivilBom(@PathVariable Long id, @RequestBody InventoryCivilBom bom) {
         return civilBomRepository.findById(id).map(existing -> {
-            bom.setId(id);
-            return ResponseEntity.ok(civilBomRepository.save(bom));
+            mergeNonNull(existing, bom, "specCode");
+            return ResponseEntity.ok(civilBomRepository.save(existing));
         }).orElse(ResponseEntity.notFound().build());
     }
 
@@ -168,8 +215,11 @@ public class InventoryController {
     }
 
     @PostMapping("/fasteners")
-    public ResponseEntity<InventoryFastener> createFastener(@RequestBody InventoryFastener fastener) {
+    public ResponseEntity<?> createFastener(@RequestBody InventoryFastener fastener) {
         fastener.setId(null);
+        if (codeExists(fastenerRepository.findAll().stream().map(InventoryFastener::getItemCode).toList(), fastener.getItemCode())) {
+            return conflict("Already Exists: a fastener with this Item Code already exists.");
+        }
         if (fastener.getPlantLocation() == null || fastener.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) fastener.setPlantLocation(userPlant);
@@ -190,8 +240,8 @@ public class InventoryController {
     @PutMapping("/fasteners/{id}")
     public ResponseEntity<InventoryFastener> updateFastener(@PathVariable Long id, @RequestBody InventoryFastener fastener) {
         return fastenerRepository.findById(id).map(existing -> {
-            fastener.setId(id);
-            return ResponseEntity.ok(fastenerRepository.save(fastener));
+            mergeNonNull(existing, fastener, "itemCode");
+            return ResponseEntity.ok(fastenerRepository.save(existing));
         }).orElse(ResponseEntity.notFound().build());
     }
 
@@ -216,8 +266,11 @@ public class InventoryController {
     }
 
     @PostMapping("/piping")
-    public ResponseEntity<InventoryPiping> createPiping(@RequestBody InventoryPiping piping) {
+    public ResponseEntity<?> createPiping(@RequestBody InventoryPiping piping) {
         piping.setId(null);
+        if (codeExists(pipingRepository.findAll().stream().map(InventoryPiping::getTagNo).toList(), piping.getTagNo())) {
+            return conflict("Already Exists: a piping item with this Tag No already exists.");
+        }
         if (piping.getPlantLocation() == null || piping.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) piping.setPlantLocation(userPlant);
@@ -237,8 +290,8 @@ public class InventoryController {
     @PutMapping("/piping/{id}")
     public ResponseEntity<InventoryPiping> updatePiping(@PathVariable Long id, @RequestBody InventoryPiping piping) {
         return pipingRepository.findById(id).map(existing -> {
-            piping.setId(id);
-            return ResponseEntity.ok(pipingRepository.save(piping));
+            mergeNonNull(existing, piping, "tagNo");
+            return ResponseEntity.ok(pipingRepository.save(existing));
         }).orElse(ResponseEntity.notFound().build());
     }
 
@@ -265,6 +318,9 @@ public class InventoryController {
     @PostMapping("/warranties")
     public ResponseEntity<InventoryWarranty> createWarranty(@RequestBody InventoryWarranty warranty) {
         warranty.setId(null);
+        // Server-assigned asset tag (never Date.now()-based client values).
+        warranty.setTagCode(nextSeqCode("EQ",
+                warrantyRepository.findAll().stream().map(InventoryWarranty::getTagCode).toList()));
         if (warranty.getPlantLocation() == null || warranty.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) warranty.setPlantLocation(userPlant);
@@ -275,8 +331,8 @@ public class InventoryController {
     @PutMapping("/warranties/{id}")
     public ResponseEntity<InventoryWarranty> updateWarranty(@PathVariable Long id, @RequestBody InventoryWarranty warranty) {
         return warrantyRepository.findById(id).map(existing -> {
-            warranty.setId(id);
-            return ResponseEntity.ok(warrantyRepository.save(warranty));
+            mergeNonNull(existing, warranty, "tagCode");
+            return ResponseEntity.ok(warrantyRepository.save(existing));
         }).orElse(ResponseEntity.notFound().build());
     }
 
@@ -313,8 +369,8 @@ public class InventoryController {
     @PutMapping("/alerts/{id}")
     public ResponseEntity<InventoryAlert> updateAlert(@PathVariable Long id, @RequestBody InventoryAlert alert) {
         return alertRepository.findById(id).map(existing -> {
-            alert.setId(id);
-            return ResponseEntity.ok(alertRepository.save(alert));
+            mergeNonNull(existing, alert);
+            return ResponseEntity.ok(alertRepository.save(existing));
         }).orElse(ResponseEntity.notFound().build());
     }
 
@@ -341,6 +397,16 @@ public class InventoryController {
     @PostMapping("/weighbridge")
     public ResponseEntity<InventoryWeighbridge> createWeighbridge(@RequestBody InventoryWeighbridge wb) {
         wb.setId(null);
+        if (wb.getGrossWeight() == null || !Double.isFinite(wb.getGrossWeight()) || wb.getGrossWeight() <= 0) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Gross Weight must be greater than 0.");
+        }
+        if (wb.getMoisturePercent() != null && (wb.getMoisturePercent() < 0 || wb.getMoisturePercent() > 100)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST, "Moisture Percent must be between 0 and 100.");
+        }
+        wb.setSlipNo(nextSeqCode("WB",
+                weighbridgeRepository.findAll().stream().map(InventoryWeighbridge::getSlipNo).toList()));
         if (wb.getPlantLocation() == null || wb.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) wb.setPlantLocation(userPlant);
@@ -351,8 +417,8 @@ public class InventoryController {
     @PutMapping("/weighbridge/{id}")
     public ResponseEntity<InventoryWeighbridge> updateWeighbridge(@PathVariable Long id, @RequestBody InventoryWeighbridge wb) {
         return weighbridgeRepository.findById(id).map(existing -> {
-            wb.setId(id);
-            return ResponseEntity.ok(weighbridgeRepository.save(wb));
+            mergeNonNull(existing, wb, "slipNo");
+            return ResponseEntity.ok(weighbridgeRepository.save(existing));
         }).orElse(ResponseEntity.notFound().build());
     }
 
@@ -397,8 +463,8 @@ public class InventoryController {
             return ResponseEntity.status(409).body(java.util.Map.of("message", dupError));
         }
         return vendorRepository.findById(id).map(existing -> {
-            vendor.setId(id);
-            return ResponseEntity.ok(vendorRepository.save(vendor));
+            mergeNonNull(existing, vendor, "vendorCode");
+            return ResponseEntity.ok(vendorRepository.save(existing));
         }).orElse(ResponseEntity.notFound().build());
     }
 
@@ -417,6 +483,10 @@ public class InventoryController {
             if (vendor.getUdyamRegNo() != null && !vendor.getUdyamRegNo().isBlank()
                     && existing.getUdyamRegNo() != null && existing.getUdyamRegNo().equalsIgnoreCase(vendor.getUdyamRegNo().trim())) {
                 return "A vendor with this Udyam Registration Number already exists.";
+            }
+            if (vendor.getVendorCode() != null && !vendor.getVendorCode().isBlank()
+                    && existing.getVendorCode() != null && existing.getVendorCode().equalsIgnoreCase(vendor.getVendorCode().trim())) {
+                return "A vendor with this Vendor Code already exists.";
             }
         }
         return null;

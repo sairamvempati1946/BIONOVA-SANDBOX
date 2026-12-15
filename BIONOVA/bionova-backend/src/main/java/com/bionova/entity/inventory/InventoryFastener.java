@@ -119,7 +119,7 @@ public class InventoryFastener {
         return this.standardCert != null ? this.standardCert : "";
     }
 
-    @Transient
+    @Column(name = "coating", length = 100)
     private String coating;
 
     @JsonProperty("coating")
@@ -129,10 +129,10 @@ public class InventoryFastener {
 
     @JsonProperty("coating")
     public String getCoating() {
-        return this.coating != null ? this.coating : "Hot-Dip Galvanized";
+        return this.coating;
     }
 
-    @Transient
+    @Column(name = "batch_no", length = 100)
     private String batchNo;
 
     @JsonProperty("batchNo")
@@ -145,7 +145,7 @@ public class InventoryFastener {
         return this.batchNo != null ? this.batchNo : "";
     }
 
-    @Transient
+    @Column(name = "application", length = 150)
     private String application;
 
     @JsonProperty("application")
@@ -157,6 +157,29 @@ public class InventoryFastener {
     public String getApplication() {
         return this.application != null ? this.application : "";
     }
+
+    @JsonAlias("unit_cost")
+    @Column(name = "unit_cost")
+    private Double unitCost;
+
+    @Column(name = "category", length = 100)
+    private String category;
+
+    @JsonAlias("heat_no")
+    @Column(name = "heat_no", length = 100)
+    private String heatNo;
+
+    @JsonAlias("mtc_file_name")
+    @Column(name = "mtc_file_name", length = 255)
+    private String mtcFileName;
+
+    @JsonAlias("tensile_strength")
+    @Column(name = "tensile_strength", length = 50)
+    private String tensileStrength;
+
+    @JsonAlias("yield_strength")
+    @Column(name = "yield_strength", length = 50)
+    private String yieldStrength;
 
     @JsonAlias("plant_location")
     @Column(name = "plant_location", length = 100)

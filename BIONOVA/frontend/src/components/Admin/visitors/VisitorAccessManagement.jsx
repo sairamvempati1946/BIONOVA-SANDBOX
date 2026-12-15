@@ -17,8 +17,33 @@ import {
   INITIAL_ZONES,
   INITIAL_VISITORS,
   getStoredData,
-  saveStoredData
+  fetchLiveVisitorData,
+  apiUpdateVisitorRecord
 } from "./visitorData";
+import { extractApiErrorMessage } from "../../../utils/api";
+
+// Canonical zone names (from INITIAL_ZONES) plus legacy short-name aliases
+// written by older screens, so grants/revokes operate on one consistent set.
+const ZONE_COLUMNS = [
+  { canonical: "Administrative Building & Reception", aliases: ["Admin Building"] },
+  { canonical: "Weighbridge & Feedstock Unloading Yard", aliases: ["Weighbridge"] },
+  { canonical: "Anaerobic Digesters & Digestate Area", aliases: ["Anaerobic Digesters"] },
+  { canonical: "Gas Scrubbing, Upgradation & ATEX Compression", aliases: ["Gas Purification Unit", "Gas Compression"] },
+  { canonical: "CBG Cascade Filling Bay", aliases: ["Cascade Filling Bay"] }
+];
+const zoneSet = (v) => {
+  const raw = v?.assignedZones;
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw === "string" && raw.trim()) {
+    try { const p = JSON.parse(raw); if (Array.isArray(p)) return p; } catch {}
+    return raw.split(",").map(s => s.trim()).filter(Boolean);
+  }
+  return [];
+};
+const hasZone = (v, col) => {
+  const zones = zoneSet(v);
+  return zones.includes(col.canonical) || col.aliases.some(a => zones.includes(a));
+};
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const VisitorAccessManagement = ({ onNavigate }) => {
@@ -29,6 +54,7 @@ const VisitorAccessManagement = ({ onNavigate }) => {
   );
 
   useEffect(() => {
+    fetchLiveVisitorData(STORAGE_KEYS.VISITORS).catch(() => {});
     const handleUpdate = () => {
       setVisitors(getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS));
     };
@@ -39,23 +65,24 @@ const VisitorAccessManagement = ({ onNavigate }) => {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedZone, setSelectedZone] = useState("All");
 
-  const toggleZonePermission = (visitorId, zoneName) => {
-    const updated = visitors.map((v) => {
-      if (v.id === visitorId) {
-        const currentZones = v.assignedZones || [];
-        const exists = currentZones.includes(zoneName);
-        return {
-          ...v,
-          assignedZones: exists
-            ? currentZones.filter((z) => z !== zoneName)
-            : [...currentZones, zoneName]
-        };
-      }
-      return v;
-    });
-
-    setVisitors(updated);
-    saveStoredData(STORAGE_KEYS.VISITORS, updated);
+  const toggleZonePermission = async (visitor, col) => {
+    if (!visitor || typeof visitor.id !== "number") return;
+    if (visitor.status !== "Checked-In" && visitor.status !== "Pending Approval") {
+      alert("Zone permissions can only be changed for visitors with status Checked-In or Pending Approval.");
+      return;
+    }
+    const currentZones = zoneSet(visitor);
+    const granted = hasZone(visitor, col);
+    const nextZones = granted
+      ? currentZones.filter(z => z !== col.canonical && !col.aliases.includes(z))
+      : [...currentZones.filter(z => !col.aliases.includes(z)), col.canonical];
+    const updatedRecord = { ...visitor, assignedZones: nextZones };
+    try {
+      const saved = await apiUpdateVisitorRecord(visitor.id, updatedRecord);
+      setVisitors(prev => prev.map(v => v.id === visitor.id ? (saved || updatedRecord) : v));
+    } catch (err) {
+      alert(extractApiErrorMessage(err, "Failed to update zone permission. Please try again."));
+    }
   };
 
   const scopedVisitors = plantScope.isPlantRestricted
@@ -64,9 +91,9 @@ const VisitorAccessManagement = ({ onNavigate }) => {
 
   const filteredVisitors = scopedVisitors.filter((v) => {
     const matchSearch =
-      v.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      v.organization.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      v.passNo.toLowerCase().includes(searchTerm.toLowerCase());
+      String(v.name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(v.organization || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(v.passNo || "").toLowerCase().includes(searchTerm.toLowerCase());
     const matchZone =
       selectedZone === "All" || (v.assignedZones && v.assignedZones.includes(selectedZone));
     return matchSearch && matchZone;
@@ -84,8 +111,8 @@ const VisitorAccessManagement = ({ onNavigate }) => {
       {/* Zone Overview Cards */}
       <div className="row g-3 mb-4">
         {zones.map((z) => {
-          const authorizedCount = visitors.filter(
-            (v) => v.assignedZones && v.assignedZones.includes(z.name)
+          const authorizedCount = scopedVisitors.filter(
+            (v) => zoneSet(v).includes(z.name) || ZONE_COLUMNS.find(c => c.canonical === z.name)?.aliases.some(a => zoneSet(v).includes(a))
           ).length;
           return (
             <div key={z.id} className="col-12 col-md-6 col-lg-4">
@@ -181,62 +208,18 @@ const VisitorAccessManagement = ({ onNavigate }) => {
                   <td>
                     <span className="vm-badge-category text-xs">{v.visitorType}</span>
                   </td>
-                  <td style={{ textAlign: "center" }}>
-                    <button
-                      onClick={() => toggleZonePermission(v.id, "Admin Building")}
-                      className={`vm-zone-matrix-btn ${
-                        v.assignedZones?.includes("Admin Building") ? "granted" : "denied"
-                      }`}
-                    >
-                      {v.assignedZones?.includes("Admin Building") ? "Granted" : "Restricted"}
-                    </button>
-                  </td>
-                  <td style={{ textAlign: "center" }}>
-                    <button
-                      onClick={() => toggleZonePermission(v.id, "Weighbridge")}
-                      className={`vm-zone-matrix-btn ${
-                        v.assignedZones?.includes("Weighbridge") ? "granted" : "denied"
-                      }`}
-                    >
-                      {v.assignedZones?.includes("Weighbridge") ? "Granted" : "Restricted"}
-                    </button>
-                  </td>
-                  <td style={{ textAlign: "center" }}>
-                    <button
-                      onClick={() => toggleZonePermission(v.id, "Anaerobic Digesters")}
-                      className={`vm-zone-matrix-btn ${
-                        v.assignedZones?.includes("Anaerobic Digesters") ? "granted" : "denied"
-                      }`}
-                    >
-                      {v.assignedZones?.includes("Anaerobic Digesters") ? "Granted" : "Restricted"}
-                    </button>
-                  </td>
-                  <td style={{ textAlign: "center" }}>
-                    <button
-                      onClick={() => toggleZonePermission(v.id, "Gas Purification Unit")}
-                      className={`vm-zone-matrix-btn ${
-                        v.assignedZones?.includes("Gas Purification Unit") ||
-                        v.assignedZones?.includes("Gas Compression")
-                          ? "granted"
-                          : "denied"
-                      }`}
-                    >
-                      {v.assignedZones?.includes("Gas Purification Unit") ||
-                      v.assignedZones?.includes("Gas Compression")
-                        ? "Granted"
-                        : "Restricted"}
-                    </button>
-                  </td>
-                  <td style={{ textAlign: "center" }}>
-                    <button
-                      onClick={() => toggleZonePermission(v.id, "Cascade Filling Bay")}
-                      className={`vm-zone-matrix-btn ${
-                        v.assignedZones?.includes("Cascade Filling Bay") ? "granted" : "denied"
-                      }`}
-                    >
-                      {v.assignedZones?.includes("Cascade Filling Bay") ? "Granted" : "Restricted"}
-                    </button>
-                  </td>
+                  {ZONE_COLUMNS.map((col) => (
+                    <td key={col.canonical} style={{ textAlign: "center" }}>
+                      <button
+                        disabled={v.status !== "Checked-In" && v.status !== "Pending Approval"}
+                        title={v.status !== "Checked-In" && v.status !== "Pending Approval" ? "Zone permissions apply to Checked-In / Pending Approval visitors" : col.canonical}
+                        onClick={() => toggleZonePermission(v, col)}
+                        className={`vm-zone-matrix-btn ${hasZone(v, col) ? "granted" : "denied"}`}
+                      >
+                        {hasZone(v, col) ? "Granted" : "Restricted"}
+                      </button>
+                    </td>
+                  ))}
                   <td>
                     <span
                       className={`vm-status-badge ${

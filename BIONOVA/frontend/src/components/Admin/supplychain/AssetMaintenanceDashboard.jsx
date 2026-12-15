@@ -1,4 +1,5 @@
 import React, { useMemo } from "react";
+import { formatDateDDMMYYYY, parseDateValue } from "../../../utils/dateFormat";
 import {
   Cpu,
   AlertTriangle,
@@ -254,11 +255,17 @@ const AssetMaintenanceDashboard = ({
               </div>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                {schedules.slice(0, 5).map((sch, idx) => (
+                {[...schedules]
+                  .sort((a, b) => {
+                    const da = parseDateValue(a.nextDueDate)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+                    const db = parseDateValue(b.nextDueDate)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+                    return da - db;
+                  })
+                  .slice(0, 5).map((sch, idx) => (
                   <div key={sch.id || idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 12px", border: "1px solid #e2e8f0", borderRadius: "8px", background: "#f8fafc" }}>
                     <div>
                       <div style={{ fontWeight: 700, fontSize: "13px", color: "#0f172a" }}>{sch.scheduleCode || `PM-${idx + 1}`} — {sch.assetName || "Machinery"}</div>
-                      <div style={{ fontSize: "12px", color: "#64748b" }}>Due: {sch.nextDueDate || "Scheduled"} • Lead: {sch.leadTechnician || "Technician"}</div>
+                      <div style={{ fontSize: "12px", color: "#64748b" }}>Due: {formatDateDDMMYYYY(sch.nextDueDate) || "Scheduled"} • Lead: {sch.leadTechnician || "Technician"}</div>
                     </div>
                     <span className="sco-badge badge-amber">{sch.status || "Upcoming"}</span>
                   </div>

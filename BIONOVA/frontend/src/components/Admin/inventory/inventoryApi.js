@@ -140,6 +140,8 @@ function mapCivilFromDb(r) {
     gradeSpec: r.grade_spec || r.gradeSpec || "",
     targetStructure: allocatedStructure,
     allocatedStructure,
+    yardLocation: r.yard_location || r.yardLocation || "",
+    notes: r.notes || "",
     plantLocation: r.plant_location || r.plantLocation || ""
   };
 }
@@ -163,6 +165,8 @@ function normalizeCivilPayload(item) {
     procuredQty: Number(item.procuredQty ?? item.plannedQty ?? item.bomRequiredQty ?? 0),
     currentStock: Number(item.currentStock ?? 0),
     allocatedStructure: item.allocatedStructure || item.targetStructure || "",
+    yardLocation: item.yardLocation || "",
+    notes: item.notes || "",
     plantLocation: item.plantLocation || ""
   };
 }
@@ -216,6 +220,9 @@ function normalizeFastenerPayload(item) {
     batch_no: item.batchNo || "",
     heat_no: item.heatNo || "",
     standard_cert: item.mtcCertNo || item.standardCert || "",
+    mtc_file_name: item.mtcFileName || "",
+    tensile_strength: item.tensileStrength || "",
+    yield_strength: item.yieldStrength || "",
     bin_location: item.location || item.binLocation || "",
     in_stock: Number(item.currentStock ?? item.inStock ?? 0),
     reorder_level: Number(item.reorderThreshold ?? item.reorderLevel ?? 0),
@@ -313,9 +320,11 @@ function mapWarrantyFromDb(r) {
     warrantyStartDate: r.warranty_start_date || r.warrantyStartDate || r.commissioning_date || r.commissioningDate || "",
     warrantyEndDate: r.warranty_expires_on || r.warrantyEndDate || r.warrantyExpiresOn || "",
     warrantyExpiresOn: r.warranty_expires_on || r.warrantyExpiresOn || "",
-    contractType: r.contract_type || r.contractType || "Comprehensive OEM AMC",
-    slaResponseHours: r.sla_response_hours || r.slaResponseHours || 24,
-    serviceContact: r.amc_vendor || r.serviceContact || r.amcVendor || "",
+    contractType: r.contract_type || r.contractType || "",
+    slaResponseHours: r.sla_response_hours ?? r.slaResponseHours ?? "",
+    serviceContact: r.service_contact || r.serviceContact || r.amc_vendor || "",
+    serviceEmail: r.service_email || r.serviceEmail || "",
+    nextServiceDate: r.next_service_date || r.nextServiceDate || "",
     amcVendor: r.amc_vendor || r.amcVendor || "",
     amcActive: Boolean(r.amc_active ?? r.amcActive),
     claimHistory: r.claim_history || r.claimHistory || "",
@@ -324,7 +333,29 @@ function mapWarrantyFromDb(r) {
   };
 }
 
-const warrantyCrud = createInventoryCrud("warranties", mapWarrantyFromDb);
+function normalizeWarrantyPayload(item) {
+  return {
+    equipmentName: item.equipmentName || item.machineName || item.name || "",
+    oemVendor: item.oemVendor || item.oem || "",
+    plantLocation: item.plantLocation || "",
+    commissioningDate: item.commissioningDate || item.commissionDate || "",
+    warrantyExpiresOn: item.warrantyExpiresOn || item.warrantyEndDate || "",
+    amcActive: Boolean(item.amcActive),
+    amcVendor: item.amcVendor || "",
+    claimHistory: item.claimHistory || "",
+    status: item.status || "",
+    serialNo: item.serialNo || "",
+    purchaseDate: item.purchaseDate || "",
+    warrantyStartDate: item.warrantyStartDate || "",
+    contractType: item.contractType || "",
+    slaResponseHours: item.slaResponseHours === "" || item.slaResponseHours == null ? null : Number(item.slaResponseHours),
+    serviceEmail: item.serviceEmail || "",
+    nextServiceDate: item.nextServiceDate || "",
+    serviceContact: item.serviceContact || ""
+  };
+}
+
+const warrantyCrud = createInventoryCrud("warranties", mapWarrantyFromDb, normalizeWarrantyPayload);
 export const getEquipmentWarranties = warrantyCrud.getAll;
 export const saveEquipmentWarranty = warrantyCrud.save;
 export const deleteEquipmentWarranty = warrantyCrud.remove;
@@ -487,11 +518,30 @@ function mapAlertFromDb(r) {
     actionRequired: r.action_taken || r.actionRequired || r.actionTaken || "",
     actionTaken: r.action_taken || r.actionTaken || "",
     status: r.status || "Active",
+    resolutionNotes: r.resolution_notes || r.resolutionNotes || "",
     timestamp: r.timestamp || new Date().toISOString().replace("T", " ").slice(0, 16)
   };
 }
 
-const alertsCrud = createInventoryCrud("alerts", mapAlertFromDb);
+function normalizeAlertPayload(item) {
+  return {
+    alertType: item.alertType || item.type || "",
+    itemRef: item.itemRef || item.materialName || "",
+    description: item.description || item.title || "",
+    plantLocation: item.plantLocation || "",
+    severity: item.severity || "",
+    expiryDaysRemaining: Number(item.expiryDaysRemaining ?? 0),
+    actionTaken: item.actionTaken || item.actionRequired || "",
+    timestamp: item.timestamp || "",
+    status: item.status || "",
+    batchNo: item.batchNo || "",
+    currentVal: String(item.currentVal ?? ""),
+    thresholdVal: String(item.thresholdVal ?? ""),
+    resolutionNotes: item.resolutionNotes || ""
+  };
+}
+
+const alertsCrud = createInventoryCrud("alerts", mapAlertFromDb, normalizeAlertPayload);
 export const getStockAlerts = alertsCrud.getAll;
 export const saveStockAlert = alertsCrud.save;
 export const deleteStockAlert = alertsCrud.remove;
@@ -531,12 +581,40 @@ function mapWeighbridgeFromDb(r) {
     status: r.status || "Gross Weighed (Pending Tare)",
     warehouseZone: r.warehouse_zone || r.warehouseZone || "",
     supplier: r.supplier || "",
+    netDryWeightKg: r.net_dry_weight ?? r.netDryWeightKg ?? null,
     plantLocation: r.plant_location || r.plantLocation || "",
     notes: r.notes || ""
   };
 }
 
-const weighbridgeCrud = createInventoryCrud("weighbridge", mapWeighbridgeFromDb);
+function normalizeWeighbridgePayload(item) {
+  const net = Number(item.netWeightKg ?? item.netWeight ?? 0) || 0;
+  const moisture = Number(item.moisturePercent ?? item.moistureContent ?? 0) || 0;
+  return {
+    vehicleNo: item.vehicleNo || "",
+    transporterName: item.transporterName || item.transporter || "",
+    driverName: item.driverName || "",
+    driverPhone: item.driverPhone || "",
+    supplier: item.supplier || "",
+    warehouseZone: item.warehouseZone || "",
+    materialType: item.materialType || item.materialName || "",
+    grossWeight: Number(item.grossWeightKg ?? item.grossWeight ?? 0) || 0,
+    tareWeight: Number(item.tareWeightKg ?? item.tareWeight ?? 0) || 0,
+    netWeight: net,
+    moisturePercent: Number(item.moisturePercent ?? item.moistureContent ?? 0) || 0,
+    netDryWeightKg: item.netDryWeightKg != null ? Number(item.netDryWeightKg) : Math.round(net * (1 - moisture / 100) * 100) / 100,
+    uom: item.uom || "Kg",
+    weighbridgeOperator: item.weighbridgeOperator || "",
+    timeIn: item.inTime || item.timeIn || "",
+    timeOut: item.outTime || item.timeOut || "",
+    date: item.date || "",
+    notes: item.notes || "",
+    status: item.status || "",
+    plantLocation: item.plantLocation || ""
+  };
+}
+
+const weighbridgeCrud = createInventoryCrud("weighbridge", mapWeighbridgeFromDb, normalizeWeighbridgePayload);
 export const getWeighbridgeSlips = weighbridgeCrud.getAll;
 export const saveWeighbridgeSlip = weighbridgeCrud.save;
 export const deleteWeighbridgeSlip = weighbridgeCrud.remove;

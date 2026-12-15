@@ -21,7 +21,8 @@ import {
   apiGetSafetyClearances,
   apiCreateSafetyClearance
 } from "./visitorData";
-import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { getUserPlantScope, filterRecordsByPlant, fetchActivePlants } from "../../../utils/plantContext";
+import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
 
 const DEFAULT_PPE_CHECKLIST = {
   hardHat: true,
@@ -63,7 +64,8 @@ const getEmptySafetyForm = () => ({
   inductedBy: "",
   hazardBriefingCompleted: true,
   ppeChecklist: { ...DEFAULT_PPE_CHECKLIST },
-  emergencyBriefed: true
+  emergencyBriefed: true,
+  plantLocation: ""
 });
 
 const readCachedSafety = () => {
@@ -114,6 +116,11 @@ const SafetyClearance = ({ onNavigate }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const [formData, setFormData] = useState(() => getEmptySafetyForm());
+  const [plants, setPlants] = useState([]);
+
+  useEffect(() => {
+    fetchActivePlants().then(setPlants).catch(() => setPlants([]));
+  }, []);
 
   const handleOpenNewSafety = () => {
     setFormData(getEmptySafetyForm());
@@ -132,15 +139,29 @@ const SafetyClearance = ({ onNavigate }) => {
   const handleCreateInduction = async (e) => {
     e.preventDefault();
     if (isSaving) return;
-    if (!formData.visitorName.trim()) return;
     setSubmitError("");
+    if (!formData.visitorName.trim()) {
+      setSubmitError("Visitor Name is required.");
+      return;
+    }
+    if (!formData.organization?.trim()) {
+      setSubmitError("Organization is required.");
+      return;
+    }
     if (!formData.inductedBy || !formData.inductedBy.trim()) {
       setSubmitError("Induction Officer (HSE) is mandatory.");
       return;
     }
+    // A clearance may only be issued when the hazard briefing and core PPE
+    // are actually verified — never hardcode "Cleared" with boxes unchecked.
+    const ppe = formData.ppeChecklist || {};
+    if (!formData.hazardBriefingCompleted || !ppe.hardHat || !ppe.hiVisVest || !ppe.safetyShoes) {
+      setSubmitError("Hazard briefing and core PPE (hard hat, hi-vis vest, safety shoes) must be verified before issuing clearance.");
+      return;
+    }
 
     const payload = {
-      clearanceCode: `SC-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`,
+      // clearanceCode is assigned by the server on POST.
       inductionDate: new Date().toISOString().slice(0, 10),
       inductionTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       visitorName: formData.visitorName.trim(),
@@ -149,7 +170,7 @@ const SafetyClearance = ({ onNavigate }) => {
       hazardBriefingCompleted: Boolean(formData.hazardBriefingCompleted),
       ppeChecklist: JSON.stringify(formData.ppeChecklist),
       emergencyBriefed: Boolean(formData.emergencyBriefed),
-      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : (formData.plantLocation || ""),
       status: "Cleared"
     };
 
@@ -385,6 +406,19 @@ const SafetyClearance = ({ onNavigate }) => {
                   />
                   <span>Personal H2S & LEL Toxic Gas Monitor Badge</span>
                 </label>
+                <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", color: "#334155", cursor: "pointer" }}>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(formData.ppeChecklist.earPlugs)}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        ppeChecklist: { ...formData.ppeChecklist, earPlugs: e.target.checked }
+                      })
+                    }
+                  />
+                  <span>Ear Plugs / Hearing Protection</span>
+                </label>
               </div>
             </div>
 
@@ -404,8 +438,34 @@ const SafetyClearance = ({ onNavigate }) => {
                     setFormData({ ...formData, hazardBriefingCompleted: e.target.checked })
                   }
                 />
-                <span>Visitor has been verbally briefed on the Plant Emergency Siren & Assembly Point A</span>
+                <span>Hazard briefing completed (plant hazards, ATEX zones & safe conduct)</span>
               </label>
+              <label style={{ display: "flex", alignItems: "center", gap: "10px", cursor: "pointer", fontSize: "13.5px", fontWeight: "600", color: "#065f46", marginTop: "10px" }}>
+                <input
+                  type="checkbox"
+                  checked={Boolean(formData.emergencyBriefed)}
+                  onChange={(e) => setFormData({ ...formData, emergencyBriefed: e.target.checked })}
+                />
+                <span>Visitor briefed on Plant Emergency Siren & Assembly Point A</span>
+              </label>
+              {!plantScope.isPlantRestricted && (
+                <div style={{ marginTop: "12px" }}>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                    Plant Location
+                  </label>
+                  <select
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    value={formData.plantLocation || ""}
+                    onChange={(e) => setFormData({ ...formData, plantLocation: e.target.value })}
+                  >
+                    <option value="">-- Select Plant --</option>
+                    {plants.map(p => {
+                      const name = p.pltNm || p.plantNm || p.name;
+                      return <option key={p.pltId || p.plantId || p.id} value={name}>{name}</option>;
+                    })}
+                  </select>
+                </div>
+              )}
             </div>
 
             {/* Bottom Form Actions */}
@@ -553,7 +613,7 @@ const SafetyClearance = ({ onNavigate }) => {
                 <tr key={log.id || log.clearanceCode}>
                   <td>
                     <span className="font-mono font-bold text-emerald-800 text-xs">{log.clearanceCode || log.id}</span>
-                    <div className="text-xs text-slate-500">{log.inductionDate} {log.inductionTime}</div>
+                    <div className="text-xs text-slate-500">{formatDateDDMMYYYY(log.inductionDate)} {log.inductionTime}</div>
                   </td>
                   <td>
                     <div className="font-bold text-slate-900 text-xs">{log.visitorName}</div>

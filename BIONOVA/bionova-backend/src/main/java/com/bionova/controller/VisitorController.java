@@ -106,6 +106,47 @@ public class VisitorController {
         }
     }
 
+    /**
+     * Canonical plant stamping for every visitor submodule POST (mirrors the
+     * records logic): plant-scoped users always get their assigned plant;
+     * company users must pick a plant in their company scope (400 otherwise,
+     * instead of silently saving a record their own list will hide).
+     */
+    private String stampPlant(String requestedPlant) {
+        String userPlant = plantScopeService.resolveUserPlantName();
+        if (userPlant != null) return userPlant;
+        if (requestedPlant == null || requestedPlant.isBlank()) return requestedPlant;
+        PlantScopeService.Scope scope = plantScopeService.resolveScope(null);
+        if (plantScopeService.requiresFiltering(scope)
+                && !plantScopeService.isPlantMatch(requestedPlant, scope)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Selected Plant is not available for your company. Please select a plant assigned to your company.");
+        }
+        return requestedPlant;
+    }
+
+    /** PUT plant guard: plant users stay in their plant; blank keeps existing. */
+    private String guardedPlant(String existingPlant, String updatedPlant) {
+        String userPlant = plantScopeService.resolveUserPlantName();
+        if (userPlant != null) return userPlant;
+        if (updatedPlant != null && !updatedPlant.isBlank()) return stampPlant(updatedPlant);
+        return existingPlant;
+    }
+
+    /** Next server code PREFIX-YYYY-#### from the actual DB maximum. */
+    private synchronized String nextVisitorCode(String prefix, List<String> existingCodes) {
+        long max = 0;
+        for (String code : existingCodes) {
+            if (code == null) continue;
+            var m = java.util.regex.Pattern.compile("(\\d+)$").matcher(code.trim());
+            if (m.find()) {
+                try { max = Math.max(max, Long.parseLong(m.group(1))); } catch (Exception ignored) {}
+            }
+        }
+        return String.format("%s-%d-%04d", prefix, java.time.LocalDate.now().getYear(), max + 1);
+    }
+
     // --- Dashboard Summary Stats ---
     @GetMapping("/dashboard-stats")
     public ResponseEntity<Map<String, Object>> getDashboardStats(@RequestParam(required = false) String plantLocation) {
@@ -307,14 +348,10 @@ public class VisitorController {
 
     @PostMapping("/requests")
     public ResponseEntity<VisitorRequest> createRequest(@RequestBody VisitorRequest req) {
+        validateVisitorContact(req.getPhone(), null, null);
         req.setId(null);
-        if (req.getPlantLocation() == null || req.getPlantLocation().isBlank()) {
-            String userPlant = plantScopeService.resolveUserPlantName();
-            if (userPlant != null) req.setPlantLocation(userPlant);
-        }
-        if (req.getReqCode() == null || req.getReqCode().isEmpty()) {
-            req.setReqCode("REQ-" + (System.currentTimeMillis() % 100000));
-        }
+        req.setPlantLocation(stampPlant(req.getPlantLocation()));
+        req.setReqCode(nextVisitorCode("REQ", requestRepository.findAll().stream().map(VisitorRequest::getReqCode).toList()));
         if (req.getStatus() == null) {
             req.setStatus("Pending");
         }
@@ -323,6 +360,7 @@ public class VisitorController {
 
     @PutMapping("/requests/{id}")
     public ResponseEntity<VisitorRequest> updateRequest(@PathVariable Long id, @RequestBody VisitorRequest updated) {
+        validateVisitorContact(updated.getPhone(), null, null);
         return requestRepository.findById(id).map(r -> {
             r.setRequesterName(updated.getRequesterName());
             r.setOrganization(updated.getOrganization());
@@ -330,7 +368,7 @@ public class VisitorController {
             r.setPhone(updated.getPhone());
             r.setVisitorCategory(updated.getVisitorCategory());
             r.setHostName(updated.getHostName());
-            r.setPlantLocation(updated.getPlantLocation());
+            r.setPlantLocation(guardedPlant(r.getPlantLocation(), updated.getPlantLocation()));
             r.setRequestedDate(updated.getRequestedDate());
             r.setRequestedTime(updated.getRequestedTime());
             r.setPurpose(updated.getPurpose());
@@ -372,26 +410,23 @@ public class VisitorController {
 
     @PostMapping("/appointments")
     public ResponseEntity<VisitorAppointment> createAppointment(@RequestBody VisitorAppointment apt) {
+        validateVisitorContact(apt.getPhone(), null, null);
         apt.setId(null);
-        if (apt.getPlantLocation() == null || apt.getPlantLocation().isBlank()) {
-            String userPlant = plantScopeService.resolveUserPlantName();
-            if (userPlant != null) apt.setPlantLocation(userPlant);
-        }
-        if (apt.getAptCode() == null || apt.getAptCode().isEmpty()) {
-            apt.setAptCode("APT-" + (System.currentTimeMillis() % 100000));
-        }
+        apt.setPlantLocation(stampPlant(apt.getPlantLocation()));
+        apt.setAptCode(nextVisitorCode("APT", appointmentRepository.findAll().stream().map(VisitorAppointment::getAptCode).toList()));
         if (apt.getStatus() == null) apt.setStatus("Scheduled");
         return ResponseEntity.ok(appointmentRepository.save(apt));
     }
 
     @PutMapping("/appointments/{id}")
     public ResponseEntity<VisitorAppointment> updateAppointment(@PathVariable Long id, @RequestBody VisitorAppointment updated) {
+        validateVisitorContact(updated.getPhone(), null, null);
         return appointmentRepository.findById(id).map(a -> {
             a.setVisitorName(updated.getVisitorName());
             a.setOrganization(updated.getOrganization());
             a.setPhone(updated.getPhone());
             a.setHostEmployee(updated.getHostEmployee());
-            a.setPlantLocation(updated.getPlantLocation());
+            a.setPlantLocation(guardedPlant(a.getPlantLocation(), updated.getPlantLocation()));
             a.setScheduledDate(updated.getScheduledDate());
             a.setScheduledTime(updated.getScheduledTime());
             a.setVenue(updated.getVenue());
@@ -466,11 +501,9 @@ public class VisitorController {
     @PostMapping("/vehicles")
     public ResponseEntity<VisitorVehicle> createVehicle(@RequestBody VisitorVehicle v) {
         validateVehicleEntry(v.getPhone(), v.getLicenseNo());
+        validateVehiclePlateValue(v.getVehicleNo(), "Vehicle Number", true);
         v.setId(null);
-        if (v.getPlantLocation() == null || v.getPlantLocation().isBlank()) {
-            String userPlant = plantScopeService.resolveUserPlantName();
-            if (userPlant != null) v.setPlantLocation(userPlant);
-        }
+        v.setPlantLocation(stampPlant(v.getPlantLocation()));
         if (v.getStatus() == null || v.getStatus().isBlank()) v.setStatus("Inside Plant");
         if (v.getGateInTime() == null || v.getGateInTime().isBlank()) {
             v.setGateInTime(LocalDateTime.now().format(DateTimeFormatter.ofPattern("hh:mm a")));
@@ -480,6 +513,7 @@ public class VisitorController {
 
     @PutMapping("/vehicles/{id}")
     public ResponseEntity<VisitorVehicle> updateVehicle(@PathVariable Long id, @RequestBody VisitorVehicle updated) {
+        validateVehiclePlateValue(updated.getVehicleNo(), "Vehicle Number", true);
         validateVehicleEntry(updated.getPhone(), updated.getLicenseNo());
         return vehicleRepository.findById(id).map(v -> {
             v.setVehicleNo(updated.getVehicleNo());
@@ -495,9 +529,7 @@ public class VisitorController {
             v.setStatus(updated.getStatus());
             v.setParkingBay(updated.getParkingBay());
             v.setWeighbridgeSlipNo(updated.getWeighbridgeSlipNo());
-            if (updated.getPlantLocation() != null && !updated.getPlantLocation().isBlank()) {
-                v.setPlantLocation(updated.getPlantLocation());
-            }
+            v.setPlantLocation(guardedPlant(v.getPlantLocation(), updated.getPlantLocation()));
             return ResponseEntity.ok(vehicleRepository.save(v));
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -526,13 +558,8 @@ public class VisitorController {
     public ResponseEntity<VisitorMaterialInward> createMaterialInward(@RequestBody VisitorMaterialInward mat) {
         validateVehiclePlateValue(mat.getDeliveryCarrier(), "Vehicle Number", true);
         mat.setId(null);
-        if (mat.getPlantLocation() == null || mat.getPlantLocation().isBlank()) {
-            String userPlant = plantScopeService.resolveUserPlantName();
-            if (userPlant != null) mat.setPlantLocation(userPlant);
-        }
-        if (mat.getInwardCode() == null || mat.getInwardCode().isEmpty()) {
-            mat.setInwardCode("MIN-" + (System.currentTimeMillis() % 100000));
-        }
+        mat.setPlantLocation(stampPlant(mat.getPlantLocation()));
+        mat.setInwardCode(nextVisitorCode("MIN", materialInwardRepository.findAll().stream().map(VisitorMaterialInward::getInwardCode).toList()));
         if (mat.getStatus() == null) mat.setStatus("Received");
         return ResponseEntity.ok(materialInwardRepository.save(mat));
     }
@@ -552,9 +579,7 @@ public class VisitorController {
             m.setType(updated.getType());
             m.setInspectorName(updated.getInspectorName());
             m.setStatus(updated.getStatus());
-            if (updated.getPlantLocation() != null && !updated.getPlantLocation().isBlank()) {
-                m.setPlantLocation(updated.getPlantLocation());
-            }
+            m.setPlantLocation(guardedPlant(m.getPlantLocation(), updated.getPlantLocation()));
             return ResponseEntity.ok(materialInwardRepository.save(m));
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -583,13 +608,8 @@ public class VisitorController {
     public ResponseEntity<VisitorMaterialOutward> createMaterialOutward(@RequestBody VisitorMaterialOutward mat) {
         validateVehiclePlateValue(mat.getVehicleNo(), "Vehicle Number", true);
         mat.setId(null);
-        if (mat.getPlantLocation() == null || mat.getPlantLocation().isBlank()) {
-            String userPlant = plantScopeService.resolveUserPlantName();
-            if (userPlant != null) mat.setPlantLocation(userPlant);
-        }
-        if (mat.getOutwardCode() == null || mat.getOutwardCode().isEmpty()) {
-            mat.setOutwardCode("MOUT-" + (System.currentTimeMillis() % 100000));
-        }
+        mat.setPlantLocation(stampPlant(mat.getPlantLocation()));
+        mat.setOutwardCode(nextVisitorCode("MOUT", materialOutwardRepository.findAll().stream().map(VisitorMaterialOutward::getOutwardCode).toList()));
         if (mat.getStatus() == null) mat.setStatus("Dispatched");
         return ResponseEntity.ok(materialOutwardRepository.save(mat));
     }
@@ -609,9 +629,7 @@ public class VisitorController {
             m.setAuthorizedBy(updated.getAuthorizedBy());
             m.setGateSignOffTime(updated.getGateSignOffTime());
             m.setStatus(updated.getStatus());
-            if (updated.getPlantLocation() != null && !updated.getPlantLocation().isBlank()) {
-                m.setPlantLocation(updated.getPlantLocation());
-            }
+            m.setPlantLocation(guardedPlant(m.getPlantLocation(), updated.getPlantLocation()));
             return ResponseEntity.ok(materialOutwardRepository.save(m));
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -640,13 +658,8 @@ public class VisitorController {
     public ResponseEntity<VisitorSafetyClearance> createSafetyClearance(@RequestBody VisitorSafetyClearance sc) {
         validateSafetyOfficer(sc.getInductedBy());
         sc.setId(null);
-        if (sc.getPlantLocation() == null || sc.getPlantLocation().isBlank()) {
-            String userPlant = plantScopeService.resolveUserPlantName();
-            if (userPlant != null) sc.setPlantLocation(userPlant);
-        }
-        if (sc.getClearanceCode() == null || sc.getClearanceCode().isEmpty()) {
-            sc.setClearanceCode("SAF-" + (System.currentTimeMillis() % 100000));
-        }
+        sc.setPlantLocation(stampPlant(sc.getPlantLocation()));
+        sc.setClearanceCode(nextVisitorCode("SAF", safetyClearanceRepository.findAll().stream().map(VisitorSafetyClearance::getClearanceCode).toList()));
         if (sc.getStatus() == null) sc.setStatus("Cleared");
         return ResponseEntity.ok(safetyClearanceRepository.save(sc));
     }
@@ -664,9 +677,7 @@ public class VisitorController {
             s.setPpeChecklist(updated.getPpeChecklist());
             s.setEmergencyBriefed(updated.getEmergencyBriefed());
             s.setStatus(updated.getStatus());
-            if (updated.getPlantLocation() != null && !updated.getPlantLocation().isBlank()) {
-                s.setPlantLocation(updated.getPlantLocation());
-            }
+            s.setPlantLocation(guardedPlant(s.getPlantLocation(), updated.getPlantLocation()));
             return ResponseEntity.ok(safetyClearanceRepository.save(s));
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -734,14 +745,14 @@ public class VisitorController {
         } else if (!plantScopeService.isCompanyScope(plantScope) && c.getPlantName() == null) {
             c.setPlantName("BioNova Biogas Complex");
         }
-        c.setMaxPassDurationHours(updated.getMaxPassDurationHours());
-        c.setGateOpeningTime(updated.getGateOpeningTime());
-        c.setGateClosingTime(updated.getGateClosingTime());
-        c.setAutoOverdueThresholdMinutes(updated.getAutoOverdueThresholdMinutes());
-        c.setRequireGovtId(updated.getRequireGovtId());
-        c.setRequireSafetyInduction(updated.getRequireSafetyInduction());
-        c.setRequireHostApprovalForVendors(updated.getRequireHostApprovalForVendors());
-        c.setBlacklistedVisitors(updated.getBlacklistedVisitors());
+        if (updated.getMaxPassDurationHours() != null) c.setMaxPassDurationHours(updated.getMaxPassDurationHours());
+        if (updated.getGateOpeningTime() != null) c.setGateOpeningTime(updated.getGateOpeningTime());
+        if (updated.getGateClosingTime() != null) c.setGateClosingTime(updated.getGateClosingTime());
+        if (updated.getAutoOverdueThresholdMinutes() != null) c.setAutoOverdueThresholdMinutes(updated.getAutoOverdueThresholdMinutes());
+        if (updated.getRequireGovtId() != null) c.setRequireGovtId(updated.getRequireGovtId());
+        if (updated.getRequireSafetyInduction() != null) c.setRequireSafetyInduction(updated.getRequireSafetyInduction());
+        if (updated.getRequireHostApprovalForVendors() != null) c.setRequireHostApprovalForVendors(updated.getRequireHostApprovalForVendors());
+        if (updated.getBlacklistedVisitors() != null) c.setBlacklistedVisitors(updated.getBlacklistedVisitors());
         return ResponseEntity.ok(configRepository.save(c));
     }
 }

@@ -32,6 +32,14 @@ export function parseDateValue(value) {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
   const str = String(value).trim();
   if (!str) return null;
+  // DD-MM-YYYY (our display/storage format in several modules): build the
+  // local date explicitly instead of relying on engine-specific parsing.
+  const dmy = str.match(/^(\d{1,2})-(\d{1,2})-(\d{4})(?:[T ](\d{2}):(\d{2}))?/);
+  if (dmy && Number(dmy[2]) <= 12) {
+    const d = new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]),
+      dmy[4] ? Number(dmy[4]) : 0, dmy[5] ? Number(dmy[5]) : 0);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
   // Treat "YYYY-MM-DD HH:mm:ss" (space separator) as local time, not UTC.
   const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}/.test(str) ? str.replace(" ", "T") : str;
   const d = new Date(normalized);

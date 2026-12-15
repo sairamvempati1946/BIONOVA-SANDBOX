@@ -29,6 +29,8 @@ import AlertModal from "../AlertModal.jsx";
 import TableActionMenu from "../TableActionMenu.jsx";
 import AccessDenied from "../Common/AccessDenied.jsx";
 import { exportToCSV } from "../../utils/exportUtils";
+import { formatDateDDMMYYYY } from "../../utils/dateFormat";
+import { extractApiErrorMessage } from "../../utils/api";
 import { getScreenPermission } from "../../utils/permissions";
 import { getUserPlantScope, filterRecordsByPlant } from "../../utils/plantContext";
 import {
@@ -87,13 +89,13 @@ const getStatusBadgeClass = (status) => {
   }
 };
 
-const createEmptyDPR = (defaultProject) => ({
+const createEmptyDPR = (defaultProject, engineer = "") => ({
   id: "",
   date: new Date().toISOString().slice(0, 10),
   shift: "",
   projectName: defaultProject || "",
   contractor: "",
-  engineer: "",
+  engineer: engineer || "",
   weather: "",
   workableDay: true,
   status: "Draft",
@@ -311,9 +313,49 @@ export default function DPRManagement({ userRole, onLogout }) {
     e.target.value = "";
   };
 
+  const [isSavingDpr, setIsSavingDpr] = useState(false);
+
   const handleSaveForm = async (mode) => {
-    if (!formData.date || !formData.projectName || !formData.engineer.trim() || !formData.shift || !formData.weather) {
+    if (isSavingDpr) return;
+    const isDraft = mode !== "Submit";
+    if (!formData.date || !formData.projectName || (!isDraft && (!formData.engineer.trim() || !formData.shift || !formData.weather))) {
       showAlert("error", "Missing Required Fields", "Please fill all General & Site Info fields (Date, Project/Plant, Shift, Weather, and Engineer).");
+      return;
+    }
+    if (formData.date && formData.date > new Date().toISOString().slice(0, 10)) {
+      showAlert("error", "Invalid Date", "DPR date cannot be in the future.");
+      return;
+    }
+    // Numeric sanity for line items (finite, non-negative; PPE 0-100).
+    const nonNegative = (rows, fields, sectionLabel) => {
+      for (const row of rows || []) {
+        for (const f of fields) {
+          const v = row[f];
+          if (v !== "" && v != null && (!Number.isFinite(Number(v)) || Number(v) < 0)) {
+            showAlert("error", "Invalid Quantity", `${sectionLabel}: "${f}" must be a number greater than or equal to 0.`);
+            return false;
+          }
+        }
+      }
+      return true;
+    };
+    if (!nonNegative(formData.activities, ["targetQty", "prevQty", "todayQty"], "Work Executed")) return;
+    if (!nonNegative(formData.manpower, ["planned", "present"], "Manpower")) return;
+    if (!nonNegative(formData.equipment, ["runHrs", "idleHrs", "fuelLiters"], "Equipment")) return;
+    if (!nonNegative(formData.materials, ["consumedToday", "closingStock"], "Materials")) return;
+    const ppe = formData.hse?.ppeCompliancePercent;
+    if (ppe !== "" && ppe != null && (!Number.isFinite(Number(ppe)) || Number(ppe) < 0 || Number(ppe) > 100)) {
+      showAlert("error", "Invalid PPE Compliance", "PPE Compliance must be between 0 and 100.");
+      return;
+    }
+    const lostHrs = formData.hse?.lostHours;
+    if (lostHrs !== "" && lostHrs != null && (!Number.isFinite(Number(lostHrs)) || Number(lostHrs) < 0)) {
+      showAlert("error", "Invalid Lost Hours", "Lost Hours cannot be negative.");
+      return;
+    }
+    if (isDraft) {
+      // Drafts may be partial: skip the section-completeness checks below.
+      await persistDpr(mode);
       return;
     }
     const validActivity = (formData.activities || []).some(a => (a.taskName || "").trim().length > 0);
@@ -341,23 +383,38 @@ export default function DPRManagement({ userRole, onLogout }) {
       return;
     }
 
-    const payloadToSave = {
-      ...formData,
-      plantLocation: formData.plantLocation || formData.projectName || (plantScope.isPlantRestricted ? plantScope.userPltNm : "")
-    };
-    const saved = await saveDPRRecord(payloadToSave, mode, actorName);
-    const refreshed = await getDPRRecords();
-    setRecords(refreshed);
-    setActiveRecord(saved);
-    setPmRemarksInput(saved.pmRemarks || "");
-    setViewMode("detail");
-    showAlert(
-      "success",
-      mode === "Submit" ? "DPR Submitted" : "Draft Saved",
-      mode === "Submit"
-        ? `${saved.id} has been submitted for Project Manager approval.`
-        : `${saved.id} saved as an editable draft.`
-    );
+    await persistDpr(mode);
+  };
+
+  // API-first persistence: stay on the form with the real error on failure.
+  const persistDpr = async (mode) => {
+    if (isSavingDpr) return null;
+    setIsSavingDpr(true);
+    try {
+      const payloadToSave = {
+        ...formData,
+        plantLocation: formData.plantLocation || (plantScope.isPlantRestricted ? plantScope.userPltNm : formData.projectName || "")
+      };
+      const saved = await saveDPRRecord(payloadToSave, mode, actorName);
+      const refreshed = await getDPRRecords();
+      setRecords(refreshed);
+      setActiveRecord(saved);
+      setPmRemarksInput(saved.pmRemarks || "");
+      setViewMode("detail");
+      showAlert(
+        "success",
+        mode === "Submit" ? "DPR Submitted" : "Draft Saved",
+        mode === "Submit"
+          ? `${saved.id} has been submitted for Project Manager approval.`
+          : `${saved.id} saved as an editable draft.`
+      );
+      return saved;
+    } catch (err) {
+      showAlert("error", "Save Failed", extractApiErrorMessage(err, "Failed to save DPR to the database. Please try again."));
+      return null;
+    } finally {
+      setIsSavingDpr(false);
+    }
   };
 
   const handleApprovalAction = async (decision) => {
@@ -370,7 +427,13 @@ export default function DPRManagement({ userRole, onLogout }) {
       );
       return;
     }
-    const updated = await updateDPRApproval(activeRecord.id, decision, pmRemarksInput.trim(), actorName);
+    let updated;
+    try {
+      updated = await updateDPRApproval(activeRecord.id, decision, pmRemarksInput.trim(), actorName);
+    } catch (err) {
+      showAlert("error", "Update Failed", extractApiErrorMessage(err, "Failed to update DPR approval. Please try again."));
+      return;
+    }
     const refreshed = await getDPRRecords();
     setRecords(refreshed);
     setActiveRecord(updated);
@@ -386,7 +449,13 @@ export default function DPRManagement({ userRole, onLogout }) {
   };
 
   const handleSendForApproval = async (rec) => {
-    const saved = await saveDPRRecord(rec, "Submit", actorName);
+    let saved;
+    try {
+      saved = await saveDPRRecord(rec, "Submit", actorName);
+    } catch (err) {
+      showAlert("error", "Submit Failed", extractApiErrorMessage(err, "Failed to submit DPR. Please try again."));
+      return;
+    }
     const refreshed = await getDPRRecords();
     setRecords(refreshed);
     showAlert(
@@ -406,7 +475,12 @@ export default function DPRManagement({ userRole, onLogout }) {
       "Delete DPR?",
       `Are you sure you want to delete ${rec.id}? This action cannot be undone.`,
       async () => {
-        await deleteDPRRecord(rec.id);
+        try {
+          await deleteDPRRecord(rec.id);
+        } catch (err) {
+          showAlert("error", "Delete Failed", extractApiErrorMessage(err, "Failed to delete DPR. Please try again."));
+          return;
+        }
         const refreshed = await getDPRRecords();
         setRecords(refreshed);
         closeAlert();
@@ -419,7 +493,7 @@ export default function DPRManagement({ userRole, onLogout }) {
   const handleExportCSV = () => {
     const flatRows = filteredRecords.map(r => ({
       id: r.id,
-      date: r.date,
+      date: formatDateDDMMYYYY(r.date),
       shift: r.shift,
       projectName: r.projectName,
       engineer: r.engineer,
@@ -695,7 +769,7 @@ export default function DPRManagement({ userRole, onLogout }) {
                                       {rec.id}
                                     </button>
                                     <div className="dpr-sub">
-                                      {rec.date} • {(rec.shift || "").split(" ")[0]}
+                                      {formatDateDDMMYYYY(rec.date)} • {(rec.shift || "").split(" ")[0]}
                                     </div>
                                   </div>
                                 </td>
@@ -811,10 +885,10 @@ export default function DPRManagement({ userRole, onLogout }) {
                     <button type="button" className="dpr-btn-save-draft" onClick={handleBackToList}>
                       Cancel
                     </button>
-                    <button type="button" className="dpr-btn-save-draft" onClick={() => handleSaveForm("Draft")}>
-                      Save Draft
+                    <button type="button" className="dpr-btn-save-draft" disabled={isSavingDpr} onClick={() => handleSaveForm("Draft")}>
+                      {isSavingDpr ? "Saving..." : "Save Draft"}
                     </button>
-                    <button type="button" className="dpr-btn-submit" onClick={() => handleSaveForm("Submit")}>
+                    <button type="button" className="dpr-btn-submit" disabled={isSavingDpr} onClick={() => handleSaveForm("Submit")}>
                       <Send size={14} />
                       <span>Submit for PM Approval</span>
                     </button>
@@ -1341,7 +1415,7 @@ export default function DPRManagement({ userRole, onLogout }) {
                             onChange={e =>
                               setFormData(prev => ({
                                 ...prev,
-                                hse: { ...prev.hse, ppeCompliancePercent: Number(e.target.value) || 0 }
+                                hse: { ...prev.hse, ppeCompliancePercent: e.target.value }
                               }))
                             }
                           />
@@ -1367,6 +1441,38 @@ export default function DPRManagement({ userRole, onLogout }) {
                           </select>
                         </div>
                         <div className="dpr-field">
+                          <label>Incidents Count</label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={formData.hse.incidentsCount ?? ""}
+                            placeholder="0"
+                            onChange={e =>
+                              setFormData(prev => ({
+                                ...prev,
+                                hse: { ...prev.hse, incidentsCount: e.target.value }
+                              }))
+                            }
+                          />
+                        </div>
+                        <div className="dpr-field">
+                          <label>Near-Miss Count</label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={formData.hse.nearMissCount ?? ""}
+                            placeholder="0"
+                            onChange={e =>
+                              setFormData(prev => ({
+                                ...prev,
+                                hse: { ...prev.hse, nearMissCount: e.target.value }
+                              }))
+                            }
+                          />
+                        </div>
+                        <div className="dpr-field">
                           <label>Lost Hours Due to Delay</label>
                           <input
                             type="number"
@@ -1377,7 +1483,7 @@ export default function DPRManagement({ userRole, onLogout }) {
                             onChange={e =>
                               setFormData(prev => ({
                                 ...prev,
-                                hse: { ...prev.hse, lostHours: Number(e.target.value) || 0 }
+                                hse: { ...prev.hse, lostHours: e.target.value }
                               }))
                             }
                           />
@@ -1473,7 +1579,7 @@ export default function DPRManagement({ userRole, onLogout }) {
                       )}
                     </div>
                     <h3 style={{ margin: "4px 0 0 0", fontSize: "16.5px", fontWeight: 800, color: "#0f172a" }}>
-                      {activeRecord.projectName} — {activeRecord.date} ({activeRecord.shift})
+                      {activeRecord.projectName} — {formatDateDDMMYYYY(activeRecord.date)} ({activeRecord.shift})
                     </h3>
                     <div className="dpr-sub">
                       Engineer: {activeRecord.engineer} • Contractor: {activeRecord.contractor || "In-House"} • Weather: {activeRecord.weather}
@@ -1501,7 +1607,7 @@ export default function DPRManagement({ userRole, onLogout }) {
                       <div className="dpr-strong" style={{ fontSize: "12px", color: "#15803d" }}>
                         1. Site Report Logged
                       </div>
-                      <div className="dpr-sub">By {activeRecord.engineer} on {activeRecord.date}</div>
+                      <div className="dpr-sub">By {activeRecord.engineer} on {formatDateDDMMYYYY(activeRecord.date)}</div>
                     </div>
                     <div
                       className={`dpr-step-box ${

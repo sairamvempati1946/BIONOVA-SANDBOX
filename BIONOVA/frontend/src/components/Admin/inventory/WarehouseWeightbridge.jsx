@@ -149,10 +149,11 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
       weighbridgeOperator: "",
       notes: ""
     });
+    setSelectedSlip(null);
     setIsInwardModalOpen(true);
   };
 
-  const handleSaveInward = (e) => {
+  const handleSaveInward = async (e) => {
     e.preventDefault();
     const vehicleRegex = /^([A-Z]{2}[-\s]?\d{2}[-\s]?[A-Z]{1,3}[-\s]?\d{4}|\d{2}[-\s]?BH[-\s]?\d{4}[-\s]?[A-Z]{1,2})$/;
     if (!vehicleRegex.test((formData.vehicleNo || "").trim().toUpperCase())) {
@@ -164,9 +165,29 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
       alert(phoneCheck.message);
       return;
     }
-    const newSlip = {
-      id: Date.now(),
-      slipNo: `WB-2026-${String(Date.now()).slice(-4)}`,
+    const gross = Number(formData.grossWeightKg);
+    const moisture = Number(formData.moisturePercent);
+    if (!Number.isFinite(gross) || gross <= 0) {
+      alert("Gross Weight must be greater than 0.");
+      return;
+    }
+    if (!Number.isFinite(moisture) || moisture < 0 || moisture > 100) {
+      alert("Moisture Percent must be between 0 and 100.");
+      return;
+    }
+    const isEdit = Boolean(selectedSlip && typeof selectedSlip.id === "number");
+    const baseSlip = isEdit ? { ...selectedSlip } : {
+      tareWeightKg: 0,
+      netWeightKg: 0,
+      netDryWeightKg: 0,
+      status: "Weighed-In (Gross Pending Tare)",
+      inTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      outTime: "In Unloading Process",
+      date: new Date().toISOString().slice(0, 10),
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : ""
+    };
+    const slipPayload = {
+      ...baseSlip,
       vehicleNo: formData.vehicleNo.trim().toUpperCase(),
       transporter: formData.transporter,
       driverName: formData.driverName,
@@ -174,23 +195,23 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
       supplier: formData.supplier,
       materialName: formData.materialName,
       warehouseZone: formData.warehouseZone,
-      grossWeightKg: Number(formData.grossWeightKg),
-      tareWeightKg: 0,
-      netWeightKg: 0,
-      moisturePercent: Number(formData.moisturePercent),
-      netDryWeightKg: 0,
-      status: "Weighed-In (Gross Pending Tare)",
-      inTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      outTime: "In Unloading Process",
-      date: new Date().toISOString().slice(0, 10),
-      weighbridgeOperator: formData.weighbridgeOperator,
-      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
-      notes: formData.notes
+      grossWeightKg: gross,
+      moisturePercent: moisture,
+      weighbridgeOperator: formData.weighbridgeOperator ?? baseSlip.weighbridgeOperator,
+      plantLocation: formData.plantLocation || baseSlip.plantLocation || (plantScope.isPlantRestricted ? plantScope.userPltNm : ""),
+      notes: formData.notes ?? baseSlip.notes
     };
-    saveWeighbridgeSlip(newSlip).then(res => {
-      if (res) setSlips(prev => [res, ...prev.filter(s => s.id !== newSlip.id)]);
-    }).catch(err => console.warn(err));
-    setSlips([newSlip, ...slips]);
+    // Edit must PUT the same slip (never mint a new slip number/record);
+    // create lets the server assign the WB number. Await either way.
+    const res = await saveWeighbridgeSlip(slipPayload, isEdit ? selectedSlip.id : undefined).catch(() => null);
+    if (!res || !res.id) {
+      alert("Failed to save weighbridge slip to the database. Please try again.");
+      return;
+    }
+    setSlips(prev => isEdit
+      ? prev.map(s => s.id === res.id ? res : s)
+      : [res, ...prev.filter(s => s.id !== res.id)]);
+    setSelectedSlip(null);
     setIsInwardModalOpen(false);
   };
 
@@ -200,33 +221,30 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
     setIsTareModalOpen(true);
   };
 
-  const handleSaveTare = (e) => {
+  const handleSaveTare = async (e) => {
     e.preventDefault();
     const tare = Number(tareInputKg);
-    if (!tare || tare >= selectedSlip.grossWeightKg) {
-      alert("Error: Empty truck Tare Weight must be less than Gross Weight!");
+    if (!Number.isFinite(tare) || tare <= 0 || tare >= selectedSlip.grossWeightKg) {
+      alert("Error: Empty truck Tare Weight must be greater than 0 and less than Gross Weight!");
       return;
     }
 
     const net = selectedSlip.grossWeightKg - tare;
     const dry = Math.round(net * (1 - (selectedSlip.moisturePercent / 100)));
-
-    const updated = slips.map(s => {
-      if (s.id === selectedSlip.id) {
-        const itemObj = {
-          ...s,
-          tareWeightKg: tare,
-          netWeightKg: net,
-          netDryWeightKg: dry,
-          status: "Completed",
-          outTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-        };
-        saveWeighbridgeSlip(itemObj, s.id).catch(err => console.warn(err));
-        return itemObj;
-      }
-      return s;
-    });
-    setSlips(updated);
+    const itemObj = {
+      ...selectedSlip,
+      tareWeightKg: tare,
+      netWeightKg: net,
+      netDryWeightKg: dry,
+      status: "Completed",
+      outTime: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+    const res = await saveWeighbridgeSlip(itemObj, selectedSlip.id).catch(() => null);
+    if (!res || !res.id) {
+      alert("Failed to save tare weight to the database. Please try again.");
+      return;
+    }
+    setSlips(prev => prev.map(s => s.id === res.id ? res : s));
     setIsTareModalOpen(false);
   };
 
@@ -246,7 +264,10 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
       warehouseZone: item.warehouseZone || "",
       grossWeightKg: item.grossWeightKg ?? "",
       tareWeightKg: item.tareWeightKg ?? "",
-      moistureContent: item.moistureContent ?? ""
+      moisturePercent: item.moisturePercent ?? item.moistureContent ?? "",
+      weighbridgeOperator: item.weighbridgeOperator || "",
+      notes: item.notes || "",
+      plantLocation: item.plantLocation || ""
     });
     setSelectedSlip(item);
     setIsInwardModalOpen(true);
@@ -256,9 +277,14 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
     setConfirmDeleteId(id);
   };
 
-  const confirmDeleteSlip = () => {
+  const confirmDeleteSlip = async () => {
     if (!confirmDeleteId) return;
-    setSlips(slips.filter(s => s.id !== confirmDeleteId));
+    const ok = await deleteWeighbridgeSlip(confirmDeleteId).catch(() => false);
+    if (ok === false) {
+      alert("Failed to delete weighbridge slip from the database.");
+      return;
+    }
+    setSlips(prev => prev.filter(s => s.id !== confirmDeleteId));
     setConfirmDeleteId(null);
   };
 

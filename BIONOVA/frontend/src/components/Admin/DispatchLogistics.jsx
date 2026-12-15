@@ -728,6 +728,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
   const handleOpenEditRoute = (route) => {
     setRouteForm({
+      plantLocation: route.plantLocation || "",
       corridorName: route.corridorName || "",
       corridorCategory: route.corridorCategory || "Agri Substrate",
       origin: route.origin || "",
@@ -749,12 +750,44 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
   const handleSaveRoute = async (e) => {
     e.preventDefault();
-    if (!routeForm.driverName.trim() || !routeForm.assignedVehicle.trim() || !routeForm.etaRemaining.trim() || !routeForm.status) {
-      alert("Assigned Driver, Assigned Vehicle, ETA Remaining, and Telemetry Status are required.");
+    const requiredText = [
+      ["corridorName", "Corridor Name"],
+      ["corridorCategory", "Corridor Category"],
+      ["origin", "Origin"],
+      ["destination", "Destination"],
+      ["driverName", "Assigned Driver"],
+      ["assignedVehicle", "Assigned Vehicle"],
+      ["etaRemaining", "ETA Remaining"],
+      ["estTransitTime", "Est. Transit Time"],
+      ["highwayRoute", "Highway Route"]
+    ];
+    for (const [field, label] of requiredText) {
+      if (!String(routeForm[field] || "").trim()) {
+        alert(`${label} is required.`);
+        return;
+      }
+    }
+    if (!routeForm.status) {
+      alert("Telemetry Status is required.");
       return;
     }
     if (!isValidIndianVehiclePlate(routeForm.assignedVehicle)) {
       alert("Please enter a valid Assigned Vehicle Registration Number (e.g. TS 08 UB 2345).");
+      return;
+    }
+    const distanceKm = Number(routeForm.distanceKm);
+    if (routeForm.distanceKm === "" || !Number.isFinite(distanceKm) || distanceKm <= 0) {
+      alert("Distance (Km) must be greater than 0.");
+      return;
+    }
+    const speedKmh = routeForm.speedKmh === "" ? 0 : Number(routeForm.speedKmh);
+    if (!Number.isFinite(speedKmh) || speedKmh < 0) {
+      alert("Speed (Kmh) cannot be negative.");
+      return;
+    }
+    const transitProgressPercent = routeForm.transitProgressPercent === "" ? 0 : Number(routeForm.transitProgressPercent);
+    if (!Number.isFinite(transitProgressPercent) || transitProgressPercent < 0 || transitProgressPercent > 100) {
+      alert("Transit Progress must be between 0 and 100.");
       return;
     }
     const badgeColor =
@@ -766,11 +799,13 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
     const payload = {
       ...routeForm,
-      distanceKm: Number(routeForm.distanceKm) || 0,
-      speedKmh: Number(routeForm.speedKmh) || 0,
-      transitProgressPercent: parseInt(routeForm.transitProgressPercent, 10) || 0,
+      distanceKm,
+      speedKmh,
+      transitProgressPercent: Math.round(transitProgressPercent),
       badgeColor,
-      plantLocation: plantScope.userPltNm || routeForm.destination || routeForm.plantLocation || "",
+      // Never stamp the destination free-text as the plant: company users
+      // keep their chosen/edited plant, plant users get their assigned plant.
+      plantLocation: routeForm.plantLocation || editingItem?.plantLocation || plantScope.userPltNm || "",
       id: editingItem ? editingItem.id : undefined
     };
 
@@ -820,11 +855,14 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
   // Export to CSV
   const exportToCSV = (data, filename) => {
     if (!data.length) return;
-    const headers = Object.keys(data[0]).filter(k => typeof data[0][k] !== "object").join(",");
+    const keys = [];
+    data.forEach(obj => Object.keys(obj).forEach(k => {
+      if (k !== "id" && typeof obj[k] !== "object" && !keys.includes(k)) keys.push(k);
+    }));
+    const headers = keys.join(",");
     const rows = data.map(obj =>
-      Object.keys(obj)
-        .filter(k => typeof obj[k] !== "object")
-        .map(k => `"${String(obj[k] || "").replace(/"/g, '""')}"`)
+      keys
+        .map(k => `"${String(obj[k] ?? "").replace(/"/g, '""')}"`)
         .join(",")
     );
     const csvContent = "data:text/csv;charset=utf-8," + [headers, ...rows].join("\n");
@@ -1316,7 +1354,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       min="0.01"
                       required
                       value={wbForm.inboundGrossMT}
-                      onChange={(e) => setWbForm({ ...wbForm, inboundGrossMT: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setWbForm({ ...wbForm, inboundGrossMT: e.target.value })}
                     />
                   </div>
 
@@ -1328,7 +1366,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       min="0.01"
                       required
                       value={wbForm.outboundTareMT}
-                      onChange={(e) => setWbForm({ ...wbForm, outboundTareMT: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setWbForm({ ...wbForm, outboundTareMT: e.target.value })}
                     />
                   </div>
 
@@ -1539,7 +1577,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       required
                       placeholder="e.g. 120"
                       value={routeForm.distanceKm}
-                      onChange={(e) => setRouteForm({ ...routeForm, distanceKm: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setRouteForm({ ...routeForm, distanceKm: e.target.value })}
                     />
                   </div>
 
@@ -1597,7 +1635,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       required
                       placeholder="e.g. 52"
                       value={routeForm.speedKmh}
-                      onChange={(e) => setRouteForm({ ...routeForm, speedKmh: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setRouteForm({ ...routeForm, speedKmh: e.target.value })}
                     />
                   </div>
 
@@ -1620,7 +1658,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       max="100"
                       required
                       value={routeForm.transitProgressPercent}
-                      onChange={(e) => setRouteForm({ ...routeForm, transitProgressPercent: parseInt(e.target.value) || 0 })}
+                      onChange={(e) => setRouteForm({ ...routeForm, transitProgressPercent: e.target.value })}
                     />
                   </div>
 

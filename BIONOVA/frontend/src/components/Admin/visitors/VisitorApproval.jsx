@@ -19,8 +19,13 @@ import {
   INITIAL_REQUESTS,
   INITIAL_APPOINTMENTS,
   getStoredData,
-  saveStoredData
+  fetchLiveVisitorData,
+  apiUpdateVisitorRecord,
+  apiUpdateAppointment,
+  apiUpdateRequestStatus
 } from "./visitorData";
+import { extractApiErrorMessage } from "../../../utils/api";
+import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 import { validateGovtId } from "../../../utils/validation";
@@ -49,6 +54,8 @@ const VisitorApproval = ({ onNavigate }) => {
   );
 
   useEffect(() => {
+    [STORAGE_KEYS.VISITORS, STORAGE_KEYS.REQUESTS, STORAGE_KEYS.APPOINTMENTS]
+      .forEach((key) => fetchLiveVisitorData(key).catch(() => {}));
     const handleUpdate = (event) => {
       const key = event?.detail?.key;
       const data = event?.detail?.data;
@@ -68,6 +75,18 @@ const VisitorApproval = ({ onNavigate }) => {
     ppeMandatory: true,
     remarks: "Approved for plant inspection under certified HSE escort."
   });
+
+  // Prefill approval conditions from the selected visitor (no cross-visitor leakage).
+  useEffect(() => {
+    if (!selectedVisitor) return;
+    setApprovalConditions(prev => ({
+      ...prev,
+      escortRequired: Boolean(selectedVisitor.escortRequired),
+      escortName: selectedVisitor.escortName || "",
+      ppeMandatory: selectedVisitor.ppeIssued !== false,
+      remarks: selectedVisitor.remarks || prev.remarks
+    }));
+  }, [selectedVisitor]);
 
   const scopedVisitors = plantScope.isPlantRestricted
     ? filterRecordsByPlant(visitors, (v) => v.plantLocation)
@@ -116,19 +135,25 @@ const VisitorApproval = ({ onNavigate }) => {
     ...scopedAppointments.filter((appointment) => appointment.status === "Rejected")
   ].length;
 
-  const handleAdvanceDecision = (item, status) => {
-    if (item.source === "request") {
-      const updated = requests.map((request) => request.id === item.id ? { ...request, status, reviewedAt: new Date().toISOString() } : request);
-      setRequests(updated);
-      saveStoredData(STORAGE_KEYS.REQUESTS, updated);
-    } else {
-      const updated = appointments.map((appointment) => appointment.id === item.id ? { ...appointment, status, reviewedAt: new Date().toISOString() } : appointment);
-      setAppointments(updated);
-      saveStoredData(STORAGE_KEYS.APPOINTMENTS, updated);
+  const handleAdvanceDecision = async (item, status) => {
+    const reason = status === "Rejected" ? window.prompt("Rejection reason (required):") : "";
+    if (status === "Rejected" && !reason?.trim()) return;
+    try {
+      if (item.source === "request") {
+        const saved = await apiUpdateRequestStatus(item.id, status, reason || "");
+        setRequests(prev => prev.map(request => request.id === item.id ? (saved || { ...request, status }) : request));
+      } else {
+        const target = appointments.find(a => a.id === item.id);
+        if (!target || typeof target.id !== "number") return;
+        const saved = await apiUpdateAppointment(target.id, { ...target, status });
+        setAppointments(prev => prev.map(a => a.id === item.id ? (saved || { ...target, status }) : a));
+      }
+    } catch (err) {
+      alert(extractApiErrorMessage(err, "Failed to update request/appointment status. Please try again."));
     }
   };
 
-  const handleApprove = (v) => {
+  const handleApprove = async (v) => {
     const storedId = String(v.govtId || "").trim();
     const separatorIndex = storedId.indexOf(":");
     const idType = v.govtIdType || (separatorIndex >= 0 ? storedId.slice(0, separatorIndex).trim() : "");
@@ -139,43 +164,43 @@ const VisitorApproval = ({ onNavigate }) => {
       return;
     }
 
-    const updated = visitors.map((item) => {
-      if (item.id === v.id) {
-        return {
-          ...item,
-          status: "Checked-In",
-          actualInTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-          reviewedAt: new Date().toISOString(),
-          escortRequired: approvalConditions.escortRequired,
-          escortName: approvalConditions.escortName,
-          ppeIssued: true,
-          remarks: approvalConditions.remarks
-        };
-      }
-      return item;
-    });
-
-    setVisitors(updated);
-    saveStoredData(STORAGE_KEYS.VISITORS, updated);
-    setSelectedVisitor(null);
+    if (approvalConditions.escortRequired && !String(approvalConditions.escortName || "").trim()) {
+      window.alert("Escort Name is required when escort is required.");
+      return;
+    }
+    const approvedRecord = {
+      ...v,
+      status: "Checked-In",
+      actualInTime: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      escortRequired: approvalConditions.escortRequired,
+      escortName: approvalConditions.escortRequired ? approvalConditions.escortName : "",
+      ppeIssued: Boolean(approvalConditions.ppeMandatory),
+      remarks: approvalConditions.remarks || v.remarks || ""
+    };
+    try {
+      const saved = await apiUpdateVisitorRecord(v.id, approvedRecord);
+      setVisitors(prev => prev.map(item => item.id === v.id ? (saved || approvedRecord) : item));
+      setSelectedVisitor(null);
+    } catch (err) {
+      window.alert(extractApiErrorMessage(err, "Failed to approve visitor. Please try again."));
+    }
   };
 
-  const handleReject = (id, reason) => {
-    const updated = visitors.map((item) => {
-      if (item.id === id) {
-        return {
-          ...item,
-          status: "Rejected",
-          remarks: reason || "Rejected by Plant Security Desk",
-          reviewedAt: new Date().toISOString()
-        };
-      }
-      return item;
-    });
-
-    setVisitors(updated);
-    saveStoredData(STORAGE_KEYS.VISITORS, updated);
-    setSelectedVisitor(null);
+  const handleReject = async (id, reason) => {
+    const target = visitors.find(item => item.id === id);
+    if (!target) return;
+    const rejectedRecord = {
+      ...target,
+      status: "Rejected",
+      remarks: reason || "Rejected by Plant Security Desk"
+    };
+    try {
+      const saved = await apiUpdateVisitorRecord(id, rejectedRecord);
+      setVisitors(prev => prev.map(item => item.id === id ? (saved || rejectedRecord) : item));
+      setSelectedVisitor(null);
+    } catch (err) {
+      window.alert(extractApiErrorMessage(err, "Failed to reject visitor. Please try again."));
+    }
   };
 
   return (
@@ -264,7 +289,7 @@ const VisitorApproval = ({ onNavigate }) => {
               </div>
               <div>
                 <span style={{ fontSize: "12px", color: "#1e40af", fontWeight: "600", display: "block" }}>Category</span>
-                <span style={{ fontWeight: "600", fontSize: "13.5px", color: "#334155" }}>{selectedVisitor.category}</span>
+                <span style={{ fontWeight: "600", fontSize: "13.5px", color: "#334155" }}>{selectedVisitor.visitorType || selectedVisitor.category}</span>
               </div>
               <div>
                 <span style={{ fontSize: "12px", color: "#1e40af", fontWeight: "600", display: "block" }}>Host Employee</span>
@@ -485,11 +510,11 @@ const VisitorApproval = ({ onNavigate }) => {
                     <td><span className="vm-badge-category">{item.recordType}</span></td>
                     <td>
                       <div className="font-bold text-slate-900">{item.visitorName}</div>
-                      <div className="font-mono text-xs text-blue-600">{item.id}</div>
+                      <div className="font-mono text-xs text-blue-600">{item.reqCode || item.aptCode || item.id}</div>
                     </td>
                     <td>{item.organization}</td>
                     <td>{item.category || "—"}</td>
-                    <td>{item.date || "—"}{item.time ? ` · ${item.time}` : ""}</td>
+                    <td>{formatDateDDMMYYYY(item.date) || "—"}{item.time ? ` · ${item.time}` : ""}</td>
                     <td>{item.host || "—"}<div className="text-xs text-slate-500">{item.plant || "—"}</div></td>
                     <td>{item.phone || "—"}</td>
                     <td style={{ textAlign: "right" }}>
@@ -527,7 +552,7 @@ const VisitorApproval = ({ onNavigate }) => {
                   <tr key={appointment.id}>
                     <td>{appointment.visitorName || "—"}</td>
                     <td>{appointment.organization || "—"}</td>
-                    <td>{appointment.scheduledDate || "—"} {appointment.scheduledTime || ""}</td>
+                    <td>{formatDateDDMMYYYY(appointment.scheduledDate) || "—"} {appointment.scheduledTime || ""}</td>
                     <td>{appointment.hostEmployee || "Host not assigned"}</td>
                     <td>{appointment.plantLocation || "—"}</td>
                     <td>{appointment.status}</td>
@@ -631,7 +656,7 @@ const VisitorApproval = ({ onNavigate }) => {
       )}
     
       {viewRecord && (
-        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(15,23,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: "20px" }} onClick={() => setViewRecord(v)}>
+        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(15,23,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: "20px" }} onClick={() => setViewRecord(null)}>
           <div style={{ backgroundColor: "#ffffff", borderRadius: "12px", maxWidth: "640px", width: "100%", maxHeight: "85vh", overflowY: "auto", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.15)" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 22px", borderBottom: "1px solid #e2e8f0", backgroundColor: "#f8fafc" }}>
               <h3 style={{ margin: 0, fontSize: "17px", fontWeight: "700", color: "#0f172a" }}>Record Details</h3>

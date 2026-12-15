@@ -454,8 +454,37 @@ public class DispatchLogisticsController {
         return list;
     }
 
+    private ResponseEntity<?> validateRoute(RouteCorridor route) {
+        if (isBlank(route.getCorridorName())) return badRequest("Corridor Name is required.");
+        if (isBlank(route.getCorridorCategory())) return badRequest("Corridor Category is required.");
+        if (isBlank(route.getOrigin())) return badRequest("Origin is required.");
+        if (isBlank(route.getDestination())) return badRequest("Destination is required.");
+        if (isBlank(route.getAssignedVehicle())) return badRequest("Assigned Vehicle is required.");
+        if (!isValidPlate(route.getAssignedVehicle())) {
+            return badRequest("Please enter a valid Indian Vehicle Registration Number (e.g., TS 08 UB 7712).");
+        }
+        if (isBlank(route.getDriverName())) return badRequest("Driver Name is required.");
+        if (route.getDistanceKm() == null || !Double.isFinite(route.getDistanceKm()) || route.getDistanceKm() <= 0) {
+            return badRequest("Distance (Km) must be greater than 0.");
+        }
+        if (route.getSpeedKmh() != null && (!Double.isFinite(route.getSpeedKmh()) || route.getSpeedKmh() < 0)) {
+            return badRequest("Speed (Kmh) cannot be negative.");
+        }
+        if (route.getTransitProgressPercent() != null
+                && (route.getTransitProgressPercent() < 0 || route.getTransitProgressPercent() > 100)) {
+            return badRequest("Transit Progress must be between 0 and 100.");
+        }
+        return null;
+    }
+
     @PostMapping("/routes")
-    public ResponseEntity<RouteCorridor> createRoute(@RequestBody RouteCorridor route) {
+    public ResponseEntity<?> createRoute(@RequestBody RouteCorridor route) {
+        ResponseEntity<?> validationError = validateRoute(route);
+        if (validationError != null) return validationError;
+        if (routeCorridorRepository.existsByCorridorNameIgnoreCase(route.getCorridorName().trim())) {
+            return ResponseEntity.status(409).body(java.util.Map.of("message",
+                    "Already Exists: a transit corridor with this name already exists."));
+        }
         route.setId(null);
         if (route.getPlantLocation() == null || route.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
@@ -465,22 +494,29 @@ public class DispatchLogisticsController {
     }
 
     @PutMapping("/routes/{id}")
-    public ResponseEntity<RouteCorridor> updateRoute(@PathVariable Long id, @RequestBody RouteCorridor updated) {
+    public ResponseEntity<?> updateRoute(@PathVariable Long id, @RequestBody RouteCorridor updated) {
+        ResponseEntity<?> validationError = validateRoute(updated);
+        if (validationError != null) return validationError;
+        if (!isBlank(updated.getCorridorName())
+                && routeCorridorRepository.existsByCorridorNameIgnoreCaseAndIdNot(updated.getCorridorName().trim(), id)) {
+            return ResponseEntity.status(409).body(java.util.Map.of("message",
+                    "Already Exists: a transit corridor with this name already exists."));
+        }
         return routeCorridorRepository.findById(id).map(existing -> {
-            existing.setCorridorName(updated.getCorridorName());
-            existing.setCorridorCategory(updated.getCorridorCategory());
-            existing.setBadgeColor(updated.getBadgeColor());
-            existing.setOrigin(updated.getOrigin());
-            existing.setDestination(updated.getDestination());
-            existing.setDistanceKm(updated.getDistanceKm());
-            existing.setEstTransitTime(updated.getEstTransitTime());
-            existing.setHighwayRoute(updated.getHighwayRoute());
-            existing.setAssignedVehicle(updated.getAssignedVehicle());
-            existing.setDriverName(updated.getDriverName());
-            existing.setSpeedKmh(updated.getSpeedKmh());
-            existing.setEtaRemaining(updated.getEtaRemaining());
-            existing.setTransitProgressPercent(updated.getTransitProgressPercent());
-            existing.setStatus(updated.getStatus());
+            if (updated.getCorridorName() != null) existing.setCorridorName(updated.getCorridorName());
+            if (updated.getCorridorCategory() != null) existing.setCorridorCategory(updated.getCorridorCategory());
+            if (updated.getBadgeColor() != null) existing.setBadgeColor(updated.getBadgeColor());
+            if (updated.getOrigin() != null) existing.setOrigin(updated.getOrigin());
+            if (updated.getDestination() != null) existing.setDestination(updated.getDestination());
+            if (updated.getDistanceKm() != null) existing.setDistanceKm(updated.getDistanceKm());
+            if (updated.getEstTransitTime() != null) existing.setEstTransitTime(updated.getEstTransitTime());
+            if (updated.getHighwayRoute() != null) existing.setHighwayRoute(updated.getHighwayRoute());
+            if (updated.getAssignedVehicle() != null) existing.setAssignedVehicle(updated.getAssignedVehicle());
+            if (updated.getDriverName() != null) existing.setDriverName(updated.getDriverName());
+            if (updated.getSpeedKmh() != null) existing.setSpeedKmh(updated.getSpeedKmh());
+            if (updated.getEtaRemaining() != null) existing.setEtaRemaining(updated.getEtaRemaining());
+            if (updated.getTransitProgressPercent() != null) existing.setTransitProgressPercent(updated.getTransitProgressPercent());
+            if (updated.getStatus() != null) existing.setStatus(updated.getStatus());
             if (updated.getPlantLocation() != null && !updated.getPlantLocation().isBlank()) {
                 existing.setPlantLocation(updated.getPlantLocation());
             }

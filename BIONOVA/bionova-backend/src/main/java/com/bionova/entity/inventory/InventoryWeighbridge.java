@@ -89,6 +89,10 @@ public class InventoryWeighbridge {
     @Column(name = "status", length = 50)
     private String status;
 
+    @JsonAlias({"netDryWeightKg", "net_dry_weight"})
+    @Column(name = "net_dry_weight")
+    private Double netDryWeightKg;
+
     @JsonAlias("plant_location")
     @Column(name = "plant_location", length = 100)
     private String plantLocation;

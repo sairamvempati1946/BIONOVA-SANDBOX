@@ -13,9 +13,10 @@ import {
   STORAGE_KEYS,
   INITIAL_VISITORS,
   getStoredData,
-  saveStoredData,
-  apiCheckOutVisitor
+  apiCheckOutVisitor,
+  fetchLiveVisitorData
 } from "./visitorData";
+import { extractApiErrorMessage } from "../../../utils/api";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const GateCheckOut = ({ onNavigate }) => {
@@ -25,6 +26,7 @@ const GateCheckOut = ({ onNavigate }) => {
   );
 
   useEffect(() => {
+    fetchLiveVisitorData(STORAGE_KEYS.VISITORS).catch(() => {});
     const handleUpdate = () => {
       setVisitors(getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS));
     };
@@ -51,28 +53,29 @@ const GateCheckOut = ({ onNavigate }) => {
     setOutwardMaterialVerified(true);
   };
 
-  const handleProcessCheckOut = (e) => {
+  const handleProcessCheckOut = async (e) => {
     e.preventDefault();
     if (!selectedVisitor) return;
-
+    if (!ppeReturned) {
+      alert("Please confirm PPE / safety kit has been returned before check-out.");
+      return;
+    }
+    if (!rfidCardReturned) {
+      alert("Please confirm the RFID badge card has been returned before check-out.");
+      return;
+    }
+    if (!outwardMaterialVerified) {
+      alert("Please confirm outward material verification before check-out.");
+      return;
+    }
     const outTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    const updated = visitors.map((v) => {
-      if (v.id === selectedVisitor.id) {
-        return {
-          ...v,
-          status: "Checked-Out",
-          actualOutTime: outTime,
-          isOverdue: false,
-          overdueMinutes: 0
-        };
-      }
-      return v;
-    });
-
-    setVisitors(updated);
-    saveStoredData(STORAGE_KEYS.VISITORS, updated);
-    if (selectedVisitor.id) {
-      apiCheckOutVisitor(selectedVisitor.id).catch(() => {});
+    try {
+      const saved = await apiCheckOutVisitor(selectedVisitor.id);
+      setVisitors(prev => prev.map(v => v.id === selectedVisitor.id
+        ? (saved || { ...v, status: "Checked-Out", actualOutTime: outTime, isOverdue: false, overdueMinutes: 0 }) : v));
+    } catch (err) {
+      alert(extractApiErrorMessage(err, "Failed to check out visitor. Please try again."));
+      return;
     }
     setSuccessBanner(`${selectedVisitor.name} (${selectedVisitor.passNo}) successfully Checked-Out at ${outTime}. Dwell time recorded.`);
     setSelectedVisitor(null);

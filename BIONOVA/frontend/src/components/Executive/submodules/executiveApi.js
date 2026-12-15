@@ -8,7 +8,9 @@ export async function getPipelineProjects() {
   return await apiGet("/api/executive/pipeline") || [];
 }
 export async function savePipelineProject(project, id = null) {
-  const payload = !id && project && typeof project.id === "string" && isNaN(Number(project.id)) ? { ...project, id: null, projectCode: project.projectCode || project.id } : project;
+  // On create the server assigns the project code authoritatively (DB max
+  // sequence); never send a client-preview code that could collide.
+  const payload = !id ? { ...project, id: null, projectCode: null } : project;
   return id ? await apiPut(`/api/executive/pipeline/${id}`, payload) : await apiPost("/api/executive/pipeline", payload);
 }
 export async function deletePipelineProject(id) {
@@ -20,7 +22,8 @@ export async function getBudgetItems() {
   return await apiGet("/api/executive/budget") || [];
 }
 export async function saveBudgetItem(item, id = null) {
-  const payload = !id && item && typeof item.id === "string" && isNaN(Number(item.id)) ? { ...item, id: null, budgetCode: item.budgetCode || item.id } : item;
+  // Server assigns costCenterCode on create (DB max sequence).
+  const payload = !id ? { ...item, id: null, costCenterCode: null } : item;
   return id ? await apiPut(`/api/executive/budget/${id}`, payload) : await apiPost("/api/executive/budget", payload);
 }
 export async function deleteBudgetItem(id) {
@@ -53,13 +56,33 @@ export async function deleteRevenueRecord(id) {
   return await apiDelete(`/api/executive/revenue/${id}`);
 }
 
+// Generic code-as-id normalization (mirrors normalizeRevenueRecord):
+// display id = business code, dbId = numeric PK for PUT/DELETE.
+function normalizeCodedRecord(res, codeField) {
+  if (!res || typeof res !== "object") return res;
+  const code = res[codeField];
+  if (code) return { ...res, dbId: res.id, id: code };
+  return res;
+}
+function saveCodedRecord(record, id, codeField, path) {
+  const dbId = id ?? record?.dbId ?? (typeof record?.id === "number" ? record.id : null);
+  const code = record?.[codeField] || (typeof record?.id === "string" ? record.id : undefined);
+  const payload = { ...record, id: dbId, ...(code ? { [codeField]: code } : {}) };
+  delete payload.dbId;
+  return dbId ? apiPut(`${path}/${dbId}`, payload) : apiPost(path, payload);
+}
+async function normalizeCodedList(promise, codeField) {
+  const data = await promise || [];
+  return Array.isArray(data) ? data.map(r => normalizeCodedRecord(r, codeField)) : data;
+}
+
 // 4. Compliance & ESG Registry
 export async function getComplianceRecords() {
-  return await apiGet("/api/executive/compliance") || [];
+  return normalizeCodedList(apiGet("/api/executive/compliance"), "complianceCode");
 }
 export async function saveComplianceRecord(record, id = null) {
-  const payload = !id && record && typeof record.id === "string" && isNaN(Number(record.id)) ? { ...record, id: null, complianceCode: record.complianceCode || record.id } : record;
-  return id ? await apiPut(`/api/executive/compliance/${id}`, payload) : await apiPost("/api/executive/compliance", payload);
+  const res = await saveCodedRecord(record, id, "complianceCode", "/api/executive/compliance");
+  return normalizeCodedRecord(res, "complianceCode");
 }
 export async function deleteComplianceRecord(id) {
   return await apiDelete(`/api/executive/compliance/${id}`);
@@ -67,11 +90,11 @@ export async function deleteComplianceRecord(id) {
 
 // 5. Treasury Sourcing / Facilities
 export async function getFundingSources() {
-  return await apiGet("/api/executive/treasury") || [];
+  return normalizeCodedList(apiGet("/api/executive/treasury"), "facilityCode");
 }
 export async function saveFundingSource(source, id = null) {
-  const payload = !id && source && typeof source.id === "string" && isNaN(Number(source.id)) ? { ...source, id: null, facilityCode: source.facilityCode || source.id } : source;
-  return id ? await apiPut(`/api/executive/treasury/${id}`, payload) : await apiPost("/api/executive/treasury", payload);
+  const res = await saveCodedRecord(source, id, "facilityCode", "/api/executive/treasury");
+  return normalizeCodedRecord(res, "facilityCode");
 }
 export async function deleteFundingSource(id) {
   return await apiDelete(`/api/executive/treasury/${id}`);
@@ -79,11 +102,11 @@ export async function deleteFundingSource(id) {
 
 // 6. Escrow Financing Accounts
 export async function getEscrowAccounts() {
-  return await apiGet("/api/executive/escrow") || [];
+  return normalizeCodedList(apiGet("/api/executive/escrow"), "escrowCode");
 }
 export async function saveEscrowAccount(account, id = null) {
-  const payload = !id && account && typeof account.id === "string" && isNaN(Number(account.id)) ? { ...account, id: null, escrowCode: account.escrowCode || account.id } : account;
-  return id ? await apiPut(`/api/executive/escrow/${id}`, payload) : await apiPost("/api/executive/escrow", payload);
+  const res = await saveCodedRecord(account, id, "escrowCode", "/api/executive/escrow");
+  return normalizeCodedRecord(res, "escrowCode");
 }
 export async function deleteEscrowAccount(id) {
   return await apiDelete(`/api/executive/escrow/${id}`);
@@ -91,11 +114,11 @@ export async function deleteEscrowAccount(id) {
 
 // 7. Executive Alerts Feed
 export async function getExecutiveAlerts() {
-  return await apiGet("/api/executive/alerts") || [];
+  return normalizeCodedList(apiGet("/api/executive/alerts"), "alertCode");
 }
 export async function saveExecutiveAlert(alert, id = null) {
-  const payload = !id && alert && typeof alert.id === "string" && isNaN(Number(alert.id)) ? { ...alert, id: null, alertCode: alert.alertCode || alert.id } : alert;
-  return id ? await apiPut(`/api/executive/alerts/${id}`, payload) : await apiPost("/api/executive/alerts", payload);
+  const res = await saveCodedRecord(alert, id, "alertCode", "/api/executive/alerts");
+  return normalizeCodedRecord(res, "alertCode");
 }
 export async function resolveExecutiveAlert(id) {
   return await apiPut(`/api/executive/alerts/${id}/resolve`, {});
@@ -105,7 +128,8 @@ export async function deleteExecutiveAlert(id) {
 }
 
 // 8. Cockpit & Capex Analytics KPIs
-export async function getCockpitKpis() {
-  return await apiGet("/api/executive/cockpit-kpis") || {};
+export async function getCockpitKpis(plantLocation = "") {
+  const query = plantLocation ? `?plantLocation=${encodeURIComponent(plantLocation)}` : "";
+  return await apiGet(`/api/executive/cockpit-kpis${query}`) || {};
 }
 

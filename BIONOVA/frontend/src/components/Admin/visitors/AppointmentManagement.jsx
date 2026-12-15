@@ -21,8 +21,12 @@ import {
   STORAGE_KEYS,
   INITIAL_APPOINTMENTS,
   getStoredData,
-  saveStoredData
+  saveStoredData,
+  fetchLiveVisitorData,
+  apiCreateAppointment,
+  apiUpdateAppointment
 } from "./visitorData";
+import { extractApiErrorMessage } from "../../../utils/api";
 import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const parseAppointmentTime = (value) => {
@@ -47,6 +51,7 @@ const AppointmentManagement = ({ onNavigate }) => {
   );
 
   useEffect(() => {
+    fetchLiveVisitorData(STORAGE_KEYS.APPOINTMENTS).catch(() => {});
     const loadPlants = () => fetchActivePlants().then(setPlants);
     loadPlants();
     window.addEventListener("plantsUpdated", loadPlants);
@@ -77,7 +82,7 @@ const AppointmentManagement = ({ onNavigate }) => {
     sendNotification: true
   });
 
-  const handleCreateAppointment = (e) => {
+  const handleCreateAppointment = async (e) => {
     e.preventDefault();
     if (!formData.visitorName.trim() || !formData.organization.trim() || !formData.hostEmployee.trim() || !formData.scheduledDate || !formData.scheduledTime.trim() || !formData.venue.trim() || !formData.type || !formData.plantLocation) {
       alert("Visitor, organization, host name, date, time slot, venue, appointment type, and plant facility are required.");
@@ -90,10 +95,16 @@ const AppointmentManagement = ({ onNavigate }) => {
       alert("Select a valid appointment time slot, for example 11:00 AM - 01:00 PM.");
       return;
     }
+    if (formData.scheduledDate < new Date().toISOString().slice(0, 10)) {
+      alert("Scheduled Date cannot be in the past.");
+      return;
+    }
     const availablePlantNames = plants.map((plant) => plant.pltNm || plant.plantNm || plant.name);
-    if (plantScope.isPlantRestricted
+    // Only enforce membership once plants have loaded (fails closed while
+    // the async fetch is pending would block every early submit).
+    if (plants.length > 0 && (plantScope.isPlantRestricted
       ? formData.plantLocation !== plantScope.userPltNm
-      : !availablePlantNames.includes(formData.plantLocation)) {
+      : !availablePlantNames.includes(formData.plantLocation))) {
       alert("Please select a valid Plant Facility.");
       return;
     }
@@ -103,15 +114,18 @@ const AppointmentManagement = ({ onNavigate }) => {
       return;
     }
 
+    // Server assigns aptCode authoritatively; await before navigating.
     const newApt = {
-      id: `APT-2026-${440 + appointments.length + 1}`,
       ...formData,
       status: "Pending Approval"
     };
-
-    const updated = [newApt, ...appointments];
-    setAppointments(updated);
-    saveStoredData(STORAGE_KEYS.APPOINTMENTS, updated);
+    try {
+      const saved = await apiCreateAppointment(newApt);
+      if (saved) setAppointments(prev => [saved, ...prev.filter(a => a.id !== saved.id)]);
+    } catch (err) {
+      alert(extractApiErrorMessage(err, "Failed to schedule appointment. Please try again."));
+      return;
+    }
     setFormData({
       visitorName: "",
       organization: "",
@@ -129,10 +143,15 @@ const AppointmentManagement = ({ onNavigate }) => {
     goToSubmodule("approvals");
   };
 
-  const handleStatusChange = (id, newStatus) => {
-    const updated = appointments.map((a) => (a.id === id ? { ...a, status: newStatus, reviewedAt: new Date().toISOString() } : a));
-    setAppointments(updated);
-    saveStoredData(STORAGE_KEYS.APPOINTMENTS, updated);
+  const handleStatusChange = async (id, newStatus) => {
+    const target = appointments.find((a) => a.id === id);
+    if (!target || typeof target.id !== "number") return;
+    try {
+      const saved = await apiUpdateAppointment(target.id, { ...target, status: newStatus });
+      setAppointments(prev => prev.map(a => (a.id === id ? (saved || { ...target, status: newStatus }) : a)));
+    } catch (err) {
+      alert(extractApiErrorMessage(err, "Failed to update appointment status. Please try again."));
+    }
   };
 
   const scopedAppointments = plantScope.isPlantRestricted
@@ -280,6 +299,7 @@ const AppointmentManagement = ({ onNavigate }) => {
                   type="date"
                   style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   value={formData.scheduledDate}
+                  min={new Date().toISOString().slice(0, 10)}
                   onChange={(e) => setFormData({ ...formData, scheduledDate: e.target.value })}
                   required
                 />
@@ -448,7 +468,7 @@ const AppointmentManagement = ({ onNavigate }) => {
                     <div>
                       <div className="d-flex justify-content-between align-items-start mb-2">
                         <span className="font-mono text-xs font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded">
-                          {apt.id}
+                          {apt.aptCode || apt.id}
                         </span>
                         <span
                           className={`vm-status-badge ${apt.status === "Confirmed" || apt.status === "Approved" ? "badge-cleared" : apt.status === "Rejected" || apt.status === "Cancelled" ? "badge-danger" : "badge-pending"

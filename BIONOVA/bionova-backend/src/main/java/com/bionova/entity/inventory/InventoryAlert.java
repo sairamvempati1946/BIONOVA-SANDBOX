@@ -2,6 +2,7 @@ package com.bionova.entity.inventory;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -45,5 +46,35 @@ public class InventoryAlert {
 
     @Column(name = "timestamp", length = 50)
     private String timestamp;
+
+    @Column(name = "status", length = 50)
+    private String status;
+
+    @JsonAlias("batch_no")
+    @Column(name = "batch_no", length = 100)
+    private String batchNo;
+
+    @JsonAlias("current_val")
+    @Column(name = "current_val", length = 100)
+    private String currentVal;
+
+    @JsonAlias("threshold_val")
+    @Column(name = "threshold_val", length = 100)
+    private String thresholdVal;
+
+    @JsonAlias("resolution_notes")
+    @Column(name = "resolution_notes", columnDefinition = "TEXT")
+    private String resolutionNotes;
+
+    // Frontend sends the alert heading as "title"; map it onto description.
+    @JsonProperty("title")
+    public void setTitle(String title) {
+        if (title != null) this.description = title;
+    }
+
+    @JsonProperty("title")
+    public String getTitle() {
+        return this.description;
+    }
 }
 

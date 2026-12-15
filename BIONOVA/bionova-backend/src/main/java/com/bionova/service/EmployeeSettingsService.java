@@ -32,33 +32,10 @@ public class EmployeeSettingsService {
                     return settingsRepository.save(newSettings);
                 });
 
-        // 2. Get login activities, pre-populate if empty
+        // 2. Real login activities only — never fabricate mock sessions
+        // (previously three fake rows were persisted on first GET and were
+        // indistinguishable from real logins thereafter).
         List<EmployeeLoginActivity> activities = loginActivityRepository.findByEmpIdOrderByLoginDtDesc(empId);
-        if (activities.isEmpty()) {
-            // Add mock login activities matching the design screenshot
-            EmployeeLoginActivity current = new EmployeeLoginActivity();
-            current.setEmpId(empId);
-            current.setDeviceInfo("Chrome - Windows");
-            current.setLoginDt(LocalDateTime.now().minusHours(6));
-            current.setStatus("Active");
-            loginActivityRepository.save(current);
-
-            EmployeeLoginActivity mobile = new EmployeeLoginActivity();
-            mobile.setEmpId(empId);
-            mobile.setDeviceInfo("Android App");
-            mobile.setLoginDt(LocalDateTime.now().minusDays(1).minusHours(2));
-            mobile.setStatus("Logged Out");
-            loginActivityRepository.save(mobile);
-
-            EmployeeLoginActivity oldDesktop = new EmployeeLoginActivity();
-            oldDesktop.setEmpId(empId);
-            oldDesktop.setDeviceInfo("Chrome - Windows");
-            oldDesktop.setLoginDt(LocalDateTime.now().minusDays(2).minusHours(1));
-            oldDesktop.setStatus("Logged Out");
-            loginActivityRepository.save(oldDesktop);
-
-            activities = loginActivityRepository.findByEmpIdOrderByLoginDtDesc(empId);
-        }
 
         // 3. Static Support Info
         Map<String, String> support = Map.of(

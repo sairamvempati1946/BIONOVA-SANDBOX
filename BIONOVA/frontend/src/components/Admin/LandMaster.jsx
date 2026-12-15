@@ -375,6 +375,7 @@ const AgriLandAllocation = ({ userRole, onLogout }) => {
           }
           return prev;
         });
+        return enriched;
       }
     } catch (err) {
       console.error("Error fetching lands:", err);
@@ -931,8 +932,14 @@ const AgriLandAllocation = ({ userRole, onLogout }) => {
       return;
     }
 
-    // 6. Land Owner Name check
-    if (!form.landOwnerName || form.landOwnerName.length === 0) {
+    // 6. Land Owner Name check (flush a pending typed owner into the list)
+    let currentOwners = [...(form.landOwnerName || [])];
+    const pendingOwner = form.ownerInput?.trim();
+    if (pendingOwner && !currentOwners.includes(pendingOwner)) {
+      currentOwners.push(pendingOwner);
+      setForm(prev => ({ ...prev, landOwnerName: currentOwners, ownerInput: '' }));
+    }
+    if (!currentOwners || currentOwners.length === 0) {
       triggerAlert("error", "Validation Error", "At least one Land Owner Name is required. Enter a name and press Enter/comma.");
       return;
     }
@@ -1055,6 +1062,7 @@ const AgriLandAllocation = ({ userRole, onLogout }) => {
     const uploadedPhotoUrls = [];
     let primaryUrl = null;
 
+    let photoUploadFailed = false;
     for (let i = 0; i < currentPhotos.length; i++) {
       const item = currentPhotos[i];
       let itemUrl = item.url;
@@ -1074,9 +1082,11 @@ const AgriLandAllocation = ({ userRole, onLogout }) => {
             itemUrl = uploadData.url;
           } else {
             console.warn("Photo upload failed for:", item.name);
+            photoUploadFailed = true;
           }
         } catch (uploadErr) {
           console.error("Photo upload error:", uploadErr);
+          photoUploadFailed = true;
         }
       }
       if (itemUrl && !itemUrl.startsWith('blob:')) {
@@ -1085,6 +1095,14 @@ const AgriLandAllocation = ({ userRole, onLogout }) => {
           primaryUrl = itemUrl;
         }
       }
+    }
+
+    // Abort instead of saving a data:/blob: URL into the 255-char logo
+    // column (which previously corrupted the whole save with a 500).
+    if (photoUploadFailed) {
+      setLoading(false);
+      triggerAlert("error", "Upload Error", "A photo upload failed. Please retry uploading the photos before saving.");
+      return;
     }
 
     if (currentPhotos.length === 0) {
@@ -1101,8 +1119,8 @@ const AgriLandAllocation = ({ userRole, onLogout }) => {
     const landPayload = {
       landCd: form.landCode.trim(),
       pltId: Number(form.plant),
-      surveyNo: form.surveyNo.join(","),
-      landOwners: form.landOwnerName.join(","),
+      surveyNo: currentSurveyNos.join(","),
+      landOwners: currentOwners.join(","),
       mobNum: form.mobileNo.trim(),
       landSize: Number(form.landArea),
       allotedFor: alcTypVal,
@@ -1146,8 +1164,8 @@ const AgriLandAllocation = ({ userRole, onLogout }) => {
             try { localStorage.setItem(`land_photos_${form.landCode.trim()}`, JSON.stringify(uploadedPhotoUrls)); } catch (_) {}
           }
         }
-        fetchLands();
-        handleResetForm();
+        const freshLands = await fetchLands();
+        handleResetForm(Array.isArray(freshLands) ? freshLands : allocations);
         setIsEditing(false);
         setEditingId(null);
         setView("list");
@@ -1289,13 +1307,21 @@ const AgriLandAllocation = ({ userRole, onLogout }) => {
       pin: land.pincode,
       lat: land.latitude,
       longt: land.longitude,
+      ownershipType: land.landType || land.ownershipType || null,
+      leaseDt: land.leaseStartDate || land.leaseDt || null,
+      leaseEndDt: land.leaseEndDate || land.leaseEndDt || null,
+      logo: (Array.isArray(land.photos) && land.photos[0]?.url) || land.logo || null,
+      photos: Array.isArray(land.photos) && land.photos.length > 0
+        ? land.photos.map(p => (typeof p === "string" ? p : p.url)).filter(Boolean).join(",")
+        : null,
       sts: false
     };
 
-    // setLoading(true);
+    // PUT (not POST): deactivation must update the existing record — a POST
+    // with the same landCd always failed the duplicate check.
     try {
-      const response = await fetch(`${apiBaseUrl}/api/lands`, {
-        method: "POST",
+      const response = await fetch(`${apiBaseUrl}/api/lands/${land.id}`, {
+        method: "PUT",
         headers: getAuthHeaders(),
         body: JSON.stringify(landPayload)
       });

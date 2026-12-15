@@ -198,6 +198,14 @@ export function saveStoredData(key, data) {
           .then(() => fetchLiveVisitorData(key).catch(() => {}))
           .catch(() => {});
       } else if (Array.isArray(data)) {
+        // Guard: if this key was never seeded by a live fetch, _lastSavedMap
+        // is empty and the length heuristic would POST every cached record
+        // as a new duplicate (deep-link/refresh landing before any fetch).
+        // Seed from the current snapshot WITHOUT syncing instead.
+        if (_lastSavedMap[key] === undefined) {
+          _lastSavedMap[key] = JSON.parse(JSON.stringify(data));
+          return;
+        }
         const prev = _lastSavedMap[key] || [];
         if (data.length > prev.length) {
           // New items added (usually at the front or appended)
@@ -225,21 +233,20 @@ export function saveStoredData(key, data) {
             }
           });
         } else if (data.length === prev.length) {
-          // An item was updated
-          const changed = data.find((item, idx) => JSON.stringify(item) !== JSON.stringify(prev[idx]));
-          if (changed) {
-            if (typeof changed.id === 'number') {
-              apiPut(`${endpoint}/${changed.id}`, changed).then(() => {
+          // Items were updated: PUT every changed persisted (numeric-id)
+          // item, matched by id (not array index, which breaks on reorder).
+          // String-id phantom items cannot be PUT — skip them rather than
+          // POSTing duplicates.
+          const prevById = new Map(prev.filter(p => p && p.id != null).map(p => [String(p.id), p]));
+          data.forEach(item => {
+            if (!item || typeof item.id !== 'number') return;
+            const before = prevById.get(String(item.id));
+            if (before && JSON.stringify(item) !== JSON.stringify(before)) {
+              apiPut(`${endpoint}/${item.id}`, item).then(() => {
                 fetchLiveVisitorData(key).catch(() => {});
               }).catch(err => console.warn(`DB update failed for ${key}:`, err));
-            } else {
-              const payload = { ...changed };
-              delete payload.id;
-              apiPost(endpoint, payload).then(() => {
-                fetchLiveVisitorData(key).catch(() => {});
-              }).catch(err => console.warn(`DB create failed for ${key}:`, err));
             }
-          }
+          });
         }
         _lastSavedMap[key] = JSON.parse(JSON.stringify(data));
       }
@@ -336,6 +343,41 @@ export function apiGetSafetyClearances(plantLocation = "") {
 
 export function apiCreateSafetyClearance(record) {
   return createVisitorEntity("/api/visitors/safety-clearances", STORAGE_KEYS.SAFETY_CLEARANCE, record);
+}
+
+export function apiCreateVisitorRequest(record) {
+  return createVisitorEntity("/api/visitors/requests", STORAGE_KEYS.REQUESTS, record);
+}
+
+export async function apiUpdateRequestStatus(id, status, reason = "") {
+  const query = `?status=${encodeURIComponent(status)}${reason ? `&reason=${encodeURIComponent(reason)}` : ""}`;
+  const res = await apiPut(`/api/visitors/requests/${id}/status${query}`, {});
+  await fetchLiveVisitorData(STORAGE_KEYS.REQUESTS);
+  return res;
+}
+
+export function apiUpdateVisitorRequest(id, record) {
+  return updateVisitorEntity("/api/visitors/requests", STORAGE_KEYS.REQUESTS, id, record);
+}
+
+export function apiCreateAppointment(record) {
+  return createVisitorEntity("/api/visitors/appointments", STORAGE_KEYS.APPOINTMENTS, record);
+}
+
+export function apiUpdateAppointment(id, record) {
+  return updateVisitorEntity("/api/visitors/appointments", STORAGE_KEYS.APPOINTMENTS, id, record);
+}
+
+export function apiUpdateMaterialInward(id, record) {
+  return updateVisitorEntity("/api/visitors/material-inward", STORAGE_KEYS.MATERIAL_INWARD, id, record);
+}
+
+export function apiUpdateMaterialOutward(id, record) {
+  return updateVisitorEntity("/api/visitors/material-outward", STORAGE_KEYS.MATERIAL_OUTWARD, id, record);
+}
+
+export function apiUpdateSafetyClearance(id, record) {
+  return updateVisitorEntity("/api/visitors/safety-clearances", STORAGE_KEYS.SAFETY_CLEARANCE, id, record);
 }
 
 export async function apiCreateVisitorRecord(record) {

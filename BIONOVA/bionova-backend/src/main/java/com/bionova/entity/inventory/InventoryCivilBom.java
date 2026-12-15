@@ -199,6 +199,13 @@ public class InventoryCivilBom {
         return this.allocatedStructure != null ? this.allocatedStructure : "";
     }
 
+    @JsonAlias("yard_location")
+    @Column(name = "yard_location", length = 150)
+    private String yardLocation;
+
+    @Column(name = "notes", columnDefinition = "TEXT")
+    private String notes;
+
     @JsonAlias("plant_location")
     @Column(name = "plant_location", length = 100)
     private String plantLocation;

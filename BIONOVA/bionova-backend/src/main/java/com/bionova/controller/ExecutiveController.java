@@ -39,27 +39,57 @@ public class ExecutiveController {
     @Autowired
     private PlantScopeService plantScopeService;
 
+    /** Trailing numeric sequence of a business code (0 when none). */
+    private static long trailingSequence(String value) {
+        if (value == null) return 0L;
+        var matcher = java.util.regex.Pattern.compile("(\\d+)$").matcher(value.trim());
+        if (!matcher.find()) return 0L;
+        try { return Long.parseLong(matcher.group(1)); } catch (Exception e) { return 0L; }
+    }
+
+    /**
+     * Next server code PREFIX-YYYY-#### from the actual DB maximum (never
+     * list-length based, never millis-based). Synchronized so concurrent
+     * creates cannot mint the same number; callers assign it on POST.
+     */
+    private synchronized String nextCode(String prefix, List<String> existingCodes) {
+        long max = existingCodes.stream().mapToLong(ExecutiveController::trailingSequence).max().orElse(0L);
+        return String.format("%s-%d-%04d", prefix, java.time.LocalDate.now().getYear(), max + 1);
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
     // --- Cockpit & High Level KPIs ---
     @GetMapping("/cockpit-kpis")
-    public ResponseEntity<Map<String, Object>> getCockpitKpis() {
+    public ResponseEntity<Map<String, Object>> getCockpitKpis(@RequestParam(required = false) String plantLocation) {
         Map<String, Object> kpis = new HashMap<>();
+        PlantScopeService.Scope scope = plantScopeService.resolveScope(plantLocation);
 
-        List<ExecutiveProjectPipeline> projects = pipelineRepository.findAll();
+        List<ExecutiveProjectPipeline> projects = pipelineRepository.findAll().stream()
+                .filter(p -> plantScopeService.isAnyPlantMatch(scope, p.getName(), p.getLocation()))
+                .toList();
         double totalCapexApproved = projects.stream().mapToDouble(p -> p.getCapexApproved() != null ? p.getCapexApproved() : 0.0).sum();
         double totalCapexSpent = projects.stream().mapToDouble(p -> p.getCapexSpent() != null ? p.getCapexSpent() : 0.0).sum();
         long activeProjectsCount = projects.size();
 
-        List<ExecutiveRevenueRecord> revenues = revenueRepository.findAll();
+        List<ExecutiveRevenueRecord> revenues = revenueRepository.findAll().stream()
+                .filter(r -> plantScopeService.isPlantMatch(r.getPlant(), scope)).toList();
         double totalRevenue = revenues.stream().mapToDouble(r -> r.getAmount() != null ? r.getAmount() : 0.0).sum();
 
-        List<ExecutiveBudgetItem> budgets = budgetRepository.findAll();
+        List<ExecutiveBudgetItem> budgets = budgetRepository.findAll().stream()
+                .filter(b -> plantScopeService.isPlantMatch(b.getPlant(), scope)).toList();
         double baselineTotal = budgets.stream().mapToDouble(b -> b.getBaselineBudget() != null ? b.getBaselineBudget() : 0.0).sum();
         double actualTotal = budgets.stream().mapToDouble(b -> b.getActualIncurred() != null ? b.getActualIncurred() : 0.0).sum();
 
-        List<ExecutiveComplianceRecord> complianceList = complianceRepository.findAll();
+        List<ExecutiveComplianceRecord> complianceList = complianceRepository.findAll().stream()
+                .filter(c -> plantScopeService.isPlantMatch(c.getPlant(), scope)).toList();
         long activeCompliances = complianceList.size();
 
-        List<ExecutiveAlert> activeAlerts = alertRepository.findAll().stream().filter(a -> "Active".equalsIgnoreCase(a.getStatus())).toList();
+        List<ExecutiveAlert> activeAlerts = alertRepository.findAll().stream()
+                .filter(a -> plantScopeService.isPlantMatch(a.getPlant(), scope))
+                .filter(a -> "Active".equalsIgnoreCase(a.getStatus())).toList();
 
         kpis.put("totalCapexApprovedCr", totalCapexApproved);
         kpis.put("totalCapexSpentCr", totalCapexSpent);
@@ -106,7 +136,7 @@ public class ExecutiveController {
     public ResponseEntity<ExecutiveProjectPipeline> createProject(@RequestBody ExecutiveProjectPipeline project) {
         project.setId(null);
         if (project.getProjectCode() == null || project.getProjectCode().isEmpty()) {
-            project.setProjectCode("EXP-" + (System.currentTimeMillis() % 10000));
+            project.setProjectCode(nextCode("EXP", pipelineRepository.findAll().stream().map(ExecutiveProjectPipeline::getProjectCode).toList()));
         }
         assertPipelineNotDuplicate(project.getName(), project.getProjectCode(), null);
         return ResponseEntity.ok(pipelineRepository.save(project));
@@ -174,7 +204,7 @@ public class ExecutiveController {
     public ResponseEntity<ExecutiveBudgetItem> createBudgetItem(@RequestBody ExecutiveBudgetItem item) {
         item.setId(null);
         if (item.getCostCenterCode() == null || item.getCostCenterCode().isEmpty()) {
-            item.setCostCenterCode("CC-" + (System.currentTimeMillis() % 10000));
+            item.setCostCenterCode(nextCode("CC", budgetRepository.findAll().stream().map(ExecutiveBudgetItem::getCostCenterCode).toList()));
         }
         assertBudgetNotDuplicate(item.getName(), item.getPlant(), item.getCostCenterCode(), null);
         return ResponseEntity.ok(budgetRepository.save(item));
@@ -236,7 +266,7 @@ public class ExecutiveController {
     public ResponseEntity<ExecutiveRevenueRecord> createRevenue(@RequestBody ExecutiveRevenueRecord rev) {
         rev.setId(null);
         if (rev.getInvoiceCode() == null || rev.getInvoiceCode().isEmpty()) {
-            rev.setInvoiceCode("REV-" + (System.currentTimeMillis() % 100000));
+            rev.setInvoiceCode(nextCode("REV", revenueRepository.findAll().stream().map(ExecutiveRevenueRecord::getInvoiceCode).toList()));
         }
         assertRevenueNotDuplicate(rev.getUtr(), rev.getInvoiceCode(), null);
         return ResponseEntity.ok(revenueRepository.save(rev));
@@ -276,27 +306,34 @@ public class ExecutiveController {
     @PostMapping("/compliance")
     public ResponseEntity<ExecutiveComplianceRecord> createCompliance(@RequestBody ExecutiveComplianceRecord comp) {
         comp.setId(null);
-        if (comp.getComplianceCode() == null || comp.getComplianceCode().isEmpty()) {
-            comp.setComplianceCode("COMP-" + (System.currentTimeMillis() % 10000));
+        if (!isBlank(comp.getLicenseNo()) && complianceRepository.existsByLicenseNoIgnoreCase(comp.getLicenseNo().trim())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Already Exists: a compliance record with this License Number already exists.");
         }
+        comp.setComplianceCode(nextCode("COMP", complianceRepository.findAll().stream().map(ExecutiveComplianceRecord::getComplianceCode).toList()));
         return ResponseEntity.ok(complianceRepository.save(comp));
     }
 
     @PutMapping("/compliance/{id}")
     public ResponseEntity<ExecutiveComplianceRecord> updateCompliance(@PathVariable Long id, @RequestBody ExecutiveComplianceRecord updated) {
+        if (!isBlank(updated.getLicenseNo())
+                && complianceRepository.existsByLicenseNoIgnoreCaseAndIdNot(updated.getLicenseNo().trim(), id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Already Exists: a compliance record with this License Number already exists.");
+        }
         return complianceRepository.findById(id).map(c -> {
-            c.setTitle(updated.getTitle());
-            c.setAuthority(updated.getAuthority());
-            c.setPlant(updated.getPlant());
-            c.setCategory(updated.getCategory());
-            c.setLicenseNo(updated.getLicenseNo());
-            c.setIssueDate(updated.getIssueDate());
-            c.setExpiryDate(updated.getExpiryDate());
-            c.setEsgPillar(updated.getEsgPillar());
-            c.setRiskLevel(updated.getRiskLevel());
-            c.setStatus(updated.getStatus());
-            c.setOfficer(updated.getOfficer());
-            c.setAuditScore(updated.getAuditScore());
+            if (updated.getTitle() != null) c.setTitle(updated.getTitle());
+            if (updated.getAuthority() != null) c.setAuthority(updated.getAuthority());
+            if (updated.getPlant() != null) c.setPlant(updated.getPlant());
+            if (updated.getCategory() != null) c.setCategory(updated.getCategory());
+            if (updated.getLicenseNo() != null) c.setLicenseNo(updated.getLicenseNo());
+            if (updated.getIssueDate() != null) c.setIssueDate(updated.getIssueDate());
+            if (updated.getExpiryDate() != null) c.setExpiryDate(updated.getExpiryDate());
+            if (updated.getEsgPillar() != null) c.setEsgPillar(updated.getEsgPillar());
+            if (updated.getRiskLevel() != null) c.setRiskLevel(updated.getRiskLevel());
+            if (updated.getStatus() != null) c.setStatus(updated.getStatus());
+            if (updated.getOfficer() != null) c.setOfficer(updated.getOfficer());
+            if (updated.getAuditScore() != null) c.setAuditScore(updated.getAuditScore());
             return ResponseEntity.ok(complianceRepository.save(c));
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -317,25 +354,23 @@ public class ExecutiveController {
     @PostMapping("/treasury")
     public ResponseEntity<ExecutiveFundingSource> createFundingSource(@RequestBody ExecutiveFundingSource src) {
         src.setId(null);
-        if (src.getFacilityCode() == null || src.getFacilityCode().isEmpty()) {
-            src.setFacilityCode("TR-" + (System.currentTimeMillis() % 10000));
-        }
+        src.setFacilityCode(nextCode("TR", fundingRepository.findAll().stream().map(ExecutiveFundingSource::getFacilityCode).toList()));
         return ResponseEntity.ok(fundingRepository.save(src));
     }
 
     @PutMapping("/treasury/{id}")
     public ResponseEntity<ExecutiveFundingSource> updateFundingSource(@PathVariable Long id, @RequestBody ExecutiveFundingSource updated) {
         return fundingRepository.findById(id).map(f -> {
-            f.setName(updated.getName());
-            f.setType(updated.getType());
-            f.setInstitution(updated.getInstitution());
-            f.setSanctioned(updated.getSanctioned());
-            f.setReceived(updated.getReceived());
-            f.setOutstanding(updated.getOutstanding());
-            f.setInterestRate(updated.getInterestRate());
-            f.setTenor(updated.getTenor());
-            f.setTarget(updated.getTarget());
-            f.setStatus(updated.getStatus());
+            if (updated.getName() != null) f.setName(updated.getName());
+            if (updated.getType() != null) f.setType(updated.getType());
+            if (updated.getInstitution() != null) f.setInstitution(updated.getInstitution());
+            if (updated.getSanctioned() != null) f.setSanctioned(updated.getSanctioned());
+            if (updated.getReceived() != null) f.setReceived(updated.getReceived());
+            if (updated.getOutstanding() != null) f.setOutstanding(updated.getOutstanding());
+            if (updated.getInterestRate() != null) f.setInterestRate(updated.getInterestRate());
+            if (updated.getTenor() != null) f.setTenor(updated.getTenor());
+            if (updated.getTarget() != null) f.setTarget(updated.getTarget());
+            if (updated.getStatus() != null) f.setStatus(updated.getStatus());
             return ResponseEntity.ok(fundingRepository.save(f));
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -356,27 +391,25 @@ public class ExecutiveController {
     @PostMapping("/escrow")
     public ResponseEntity<ExecutiveEscrowAccount> createEscrowAccount(@RequestBody ExecutiveEscrowAccount esc) {
         esc.setId(null);
-        if (esc.getEscrowCode() == null || esc.getEscrowCode().isEmpty()) {
-            esc.setEscrowCode("ESC-" + (System.currentTimeMillis() % 10000));
-        }
+        esc.setEscrowCode(nextCode("ESC", escrowRepository.findAll().stream().map(ExecutiveEscrowAccount::getEscrowCode).toList()));
         return ResponseEntity.ok(escrowRepository.save(esc));
     }
 
     @PutMapping("/escrow/{id}")
     public ResponseEntity<ExecutiveEscrowAccount> updateEscrowAccount(@PathVariable Long id, @RequestBody ExecutiveEscrowAccount updated) {
         return escrowRepository.findById(id).map(e -> {
-            e.setAccountNo(updated.getAccountNo());
-            e.setTitle(updated.getTitle());
-            e.setCustodian(updated.getCustodian());
-            e.setPlant(updated.getPlant());
-            e.setCategory(updated.getCategory());
-            e.setInflow(updated.getInflow());
-            e.setOutflow(updated.getOutflow());
-            e.setBalance(updated.getBalance());
-            e.setDsraRequirement(updated.getDsraRequirement());
-            e.setCovenantStatus(updated.getCovenantStatus());
-            e.setLastAuditDate(updated.getLastAuditDate());
-            e.setSignatory(updated.getSignatory());
+            if (updated.getAccountNo() != null) e.setAccountNo(updated.getAccountNo());
+            if (updated.getTitle() != null) e.setTitle(updated.getTitle());
+            if (updated.getCustodian() != null) e.setCustodian(updated.getCustodian());
+            if (updated.getPlant() != null) e.setPlant(updated.getPlant());
+            if (updated.getCategory() != null) e.setCategory(updated.getCategory());
+            if (updated.getInflow() != null) e.setInflow(updated.getInflow());
+            if (updated.getOutflow() != null) e.setOutflow(updated.getOutflow());
+            if (updated.getBalance() != null) e.setBalance(updated.getBalance());
+            if (updated.getDsraRequirement() != null) e.setDsraRequirement(updated.getDsraRequirement());
+            if (updated.getCovenantStatus() != null) e.setCovenantStatus(updated.getCovenantStatus());
+            if (updated.getLastAuditDate() != null) e.setLastAuditDate(updated.getLastAuditDate());
+            if (updated.getSignatory() != null) e.setSignatory(updated.getSignatory());
             return ResponseEntity.ok(escrowRepository.save(e));
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -397,9 +430,7 @@ public class ExecutiveController {
     @PostMapping("/alerts")
     public ResponseEntity<ExecutiveAlert> createAlert(@RequestBody ExecutiveAlert alert) {
         alert.setId(null);
-        if (alert.getAlertCode() == null || alert.getAlertCode().isEmpty()) {
-            alert.setAlertCode("ALT-" + (System.currentTimeMillis() % 10000));
-        }
+        alert.setAlertCode(nextCode("ALT", alertRepository.findAll().stream().map(ExecutiveAlert::getAlertCode).toList()));
         if (alert.getStatus() == null) alert.setStatus("Active");
         return ResponseEntity.ok(alertRepository.save(alert));
     }
@@ -407,15 +438,15 @@ public class ExecutiveController {
     @PutMapping("/alerts/{id}")
     public ResponseEntity<ExecutiveAlert> updateAlert(@PathVariable Long id, @RequestBody ExecutiveAlert updated) {
         return alertRepository.findById(id).map(a -> {
-            a.setTitle(updated.getTitle());
-            a.setCategory(updated.getCategory());
-            a.setSeverity(updated.getSeverity());
-            a.setPlant(updated.getPlant());
-            a.setTriggerDetail(updated.getTriggerDetail());
-            a.setMetric(updated.getMetric());
-            a.setAction(updated.getAction());
-            a.setTimestamp(updated.getTimestamp());
-            a.setStatus(updated.getStatus());
+            if (updated.getTitle() != null) a.setTitle(updated.getTitle());
+            if (updated.getCategory() != null) a.setCategory(updated.getCategory());
+            if (updated.getSeverity() != null) a.setSeverity(updated.getSeverity());
+            if (updated.getPlant() != null) a.setPlant(updated.getPlant());
+            if (updated.getTriggerDetail() != null) a.setTriggerDetail(updated.getTriggerDetail());
+            if (updated.getMetric() != null) a.setMetric(updated.getMetric());
+            if (updated.getAction() != null) a.setAction(updated.getAction());
+            if (updated.getTimestamp() != null) a.setTimestamp(updated.getTimestamp());
+            if (updated.getStatus() != null) a.setStatus(updated.getStatus());
             return ResponseEntity.ok(alertRepository.save(a));
         }).orElse(ResponseEntity.notFound().build());
     }

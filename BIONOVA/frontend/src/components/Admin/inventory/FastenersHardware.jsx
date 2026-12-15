@@ -101,10 +101,10 @@ const FastenersHardware = ({ screenPerm }) => {
       if (field === "fastenerType" && (val === "NUT" || val === "WSH")) {
         updated.length = "000";
       }
+      // In edit mode the issued SKU/item code is immutable.
+      if (modalMode !== "add") return updated;
       const skuParts = String(prev.sku || prev.itemCode || "").split("-");
-      const serialToUse = modalMode === "add"
-        ? nextSerial
-        : (skuParts.length >= 2 ? skuParts[skuParts.length - 1] : nextSerial);
+      const serialToUse = nextSerial;
       const preview = generateLiveSkuPreview("FASTENERS", {
         fastenerType: updated.fastenerType,
         material: updated.material,
@@ -256,18 +256,13 @@ const FastenersHardware = ({ screenPerm }) => {
         reorderThreshold: Number(formData.reorderThreshold) || 0,
         unitCost: Number(formData.unitCost) || 0
       };
-      const tempId = Date.now();
-      const newItem = { ...cleanItem, id: tempId };
-      setFasteners(prev => [newItem, ...prev.filter(f => f.id !== tempId)]);
-      setIsModalOpen(false);
-      try {
-        const res = await saveFastener(cleanItem);
-        if (res && res.id) {
-          setFasteners(prev => [res, ...prev.filter(f => f.id !== tempId && f.id !== res.id)]);
-        }
-      } catch (err) {
-        console.warn("Backend save warning:", err);
+      const res = await saveFastener(cleanItem).catch(() => null);
+      if (!res || !res.id) {
+        alert("Failed to save fastener to the database. Please try again.");
+        return;
       }
+      setFasteners(prev => [res, ...prev.filter(f => f.id !== res.id)]);
+      setIsModalOpen(false);
     } else {
       const cleanItem = {
         ...formData,
@@ -287,6 +282,8 @@ const FastenersHardware = ({ screenPerm }) => {
         if (res && res.id) {
           setFasteners(prev => prev.map(f => f.id === selectedFastener.id ? res : f));
           setIsModalOpen(false);
+        } else {
+          alert("Failed to update fastener in database. Please try again.");
         }
       } catch (err) {
         console.error("Failed to update fastener:", err);
@@ -1109,13 +1106,13 @@ const FastenersHardware = ({ screenPerm }) => {
                     <tr style={{ borderBottom: "1px solid #f1f5f9" }}>
                       <td style={{ padding: "6px 8px" }}>Tensile Strength (Rm)</td>
                       <td style={{ padding: "6px 8px" }}>≥ 1000 MPa</td>
-                      <td style={{ padding: "6px 8px", fontWeight: "700", color: "#059669" }}>{selectedFastener.tensileStrength || "1040 MPa"}</td>
+                      <td style={{ padding: "6px 8px", fontWeight: "700", color: "#059669" }}>{selectedFastener.tensileStrength || "—"}</td>
                       <td style={{ padding: "6px 8px", textAlign: "center", color: "#059669", fontWeight: "700" }}>PASS</td>
                     </tr>
                     <tr style={{ borderBottom: "1px solid #f1f5f9" }}>
                       <td style={{ padding: "6px 8px" }}>Yield Proof Stress (Rp0.2)</td>
                       <td style={{ padding: "6px 8px" }}>≥ 900 MPa</td>
-                      <td style={{ padding: "6px 8px", fontWeight: "700", color: "#059669" }}>{selectedFastener.yieldStrength || "940 MPa"}</td>
+                      <td style={{ padding: "6px 8px", fontWeight: "700", color: "#059669" }}>{selectedFastener.yieldStrength || "—"}</td>
                       <td style={{ padding: "6px 8px", textAlign: "center", color: "#059669", fontWeight: "700" }}>PASS</td>
                     </tr>
                     <tr>
@@ -1134,7 +1131,7 @@ const FastenersHardware = ({ screenPerm }) => {
                       Quality Assurance Verified & Digitally Signed
                     </span>
                   </div>
-                  <span style={{ fontSize: "11px", color: "#64748b" }}>File: {selectedFastener.mtcFileName || "MTC_EN10204.pdf"}</span>
+                  <span style={{ fontSize: "11px", color: "#64748b" }}>File: {selectedFastener.mtcFileName || "—"}</span>
                 </div>
               </div>
             </div>

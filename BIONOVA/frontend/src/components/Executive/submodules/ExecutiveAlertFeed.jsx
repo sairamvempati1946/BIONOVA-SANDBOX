@@ -23,6 +23,8 @@ import {
   Save
 } from "lucide-react";
 import { getExecutiveAlerts, saveExecutiveAlert, resolveExecutiveAlert, deleteExecutiveAlert } from "./executiveApi";
+import { extractApiErrorMessage } from "../../../utils/api";
+import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
 
 const INITIAL_ALERTS = [];
 
@@ -57,16 +59,17 @@ const ExecutiveAlertFeed = () => {
     triggerDetail: "",
     metric: "",
     action: "",
-    timestamp: new Date().toLocaleString(),
+    timestamp: formatDateDDMMYYYY(new Date()),
     status: "Active"
   });
 
   const filteredAlerts = alerts.filter((a) => {
+    const q = searchQuery.toLowerCase();
     const matchesSearch =
-      a.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.triggerDetail.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.plant.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      a.id.toLowerCase().includes(searchQuery.toLowerCase());
+      String(a.title || "").toLowerCase().includes(q) ||
+      String(a.triggerDetail || "").toLowerCase().includes(q) ||
+      String(a.plant || "").toLowerCase().includes(q) ||
+      String(a.id ?? "").toLowerCase().includes(q);
     const matchesCat = catFilter === "All Categories" || a.category === catFilter;
     const matchesSev = severityFilter === "All" || a.severity === severityFilter;
     const matchesStatus = statusFilter === "All" || a.status === statusFilter;
@@ -74,8 +77,8 @@ const ExecutiveAlertFeed = () => {
   });
 
   const activeCritical = alerts.filter((a) => a.severity === "Critical" && a.status === "Active").length;
-  const budgetAlerts = alerts.filter((a) => a.category.includes("Budget")).length;
-  const regulatoryAlerts = alerts.filter((a) => a.category.includes("Regulatory")).length;
+  const budgetAlerts = alerts.filter((a) => String(a.category || "").includes("Budget")).length;
+  const regulatoryAlerts = alerts.filter((a) => String(a.category || "").includes("Regulatory")).length;
   const resolvedCount = alerts.filter((a) => a.status === "Resolved").length;
 
   const handleOpenModal = () => {
@@ -89,38 +92,63 @@ const ExecutiveAlertFeed = () => {
       triggerDetail: "",
       metric: "",
       action: "",
-      timestamp: new Date().toLocaleString(),
+      timestamp: formatDateDDMMYYYY(new Date()),
       status: "Active"
     });
     setIsModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const currentTimestamp = () => {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, "0");
+    const mm = String(now.getMinutes()).padStart(2, "0");
+    return `${formatDateDDMMYYYY(now)} ${hh}:${mm}`;
+  };
+
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.title || !formData.triggerDetail) {
       alert("Please provide Title and Trigger Detail.");
       return;
     }
-    saveExecutiveAlert(formData).then(res => {
-      if (res) setAlerts(prev => [res, ...prev.filter(a => a.id !== formData.id)]);
-    }).catch(err => console.warn(err));
-    setAlerts((prev) => [formData, ...prev]);
-    setIsModalOpen(false);
-  };
-
-  const handleStatusChange = (id, newStatus) => {
-    if (newStatus === "Resolved") {
-      resolveExecutiveAlert(id).catch(err => console.warn(err));
+    try {
+      const res = await saveExecutiveAlert({ ...formData, timestamp: currentTimestamp() });
+      setAlerts(prev => [res || formData, ...prev.filter(a => a.id !== formData.id)]);
+      setIsModalOpen(false);
+    } catch (err) {
+      console.warn(err);
+      alert(extractApiErrorMessage(err, "Failed to save alert. Please try again."));
     }
-    setAlerts((prev) =>
-      prev.map((a) => (a.id === id ? { ...a, status: newStatus } : a))
-    );
   };
 
-  const handleDelete = (id) => {
+  const handleStatusChange = async (id, newStatus) => {
+    const target = alerts.find((a) => String(a.id) === String(id));
+    const dbId = target?.dbId ?? id;
+    try {
+      if (newStatus === "Resolved") {
+        const res = await resolveExecutiveAlert(dbId);
+        setAlerts((prev) => prev.map((a) => (String(a.id) === String(id) ? (res ? { ...res, id: a.id, dbId: a.dbId } : { ...a, status: newStatus }) : a)));
+      } else {
+        // Persist Acknowledged too (previously local-only, reverted on reload).
+        const res = await saveExecutiveAlert({ ...target, status: newStatus }, dbId);
+        setAlerts((prev) => prev.map((a) => (String(a.id) === String(id) ? (res || { ...a, status: newStatus }) : a)));
+      }
+    } catch (err) {
+      console.warn(err);
+      alert(extractApiErrorMessage(err, `Failed to update alert status to ${newStatus}. Please try again.`));
+    }
+  };
+
+  const handleDelete = async (id) => {
     if (window.confirm(`Delete alert notice ${id}?`)) {
-      deleteExecutiveAlert(id).catch(err => console.warn(err));
-      setAlerts((prev) => prev.filter((a) => a.id !== id));
+      const target = alerts.find((a) => String(a.id) === String(id));
+      try {
+        await deleteExecutiveAlert(target?.dbId ?? id);
+        setAlerts((prev) => prev.filter((a) => String(a.id) !== String(id)));
+      } catch (err) {
+        console.warn(err);
+        alert(`Failed to delete alert ${id}. Please try again.`);
+      }
     }
   };
 

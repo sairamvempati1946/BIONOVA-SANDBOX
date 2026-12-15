@@ -265,6 +265,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
     email: "",
     address: "",
     paymentTerms: "",
+    plantFacility: "",
     rating: 5,
     status: "Active"
   });
@@ -442,19 +443,34 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       alert("Please enter Delivery Terms & Shipping Address.");
       return;
     }
-    const subtotal = poForm.items.reduce((acc, it) => acc + (it.qty * it.unitPrice), 0);
-    const taxTotal = poForm.items.reduce((acc, it) => acc + (it.qty * it.unitPrice * (it.taxRate / 100)), 0);
-    const totalAmount = Math.round(subtotal + taxTotal);
+    const numOr0 = (v) => {
+      const n = Number(v);
+      return Number.isFinite(n) ? n : 0;
+    };
+    const normalizedItems = poForm.items.map(it => ({
+      ...it,
+      qty: numOr0(it.qty),
+      unitPrice: numOr0(it.unitPrice),
+      taxRate: numOr0(it.taxRate)
+    }));
+    const subtotal = normalizedItems.reduce((acc, it) => acc + (it.qty * it.unitPrice), 0);
+    const taxAmount = normalizedItems.reduce((acc, it) => acc + (it.qty * it.unitPrice * (it.taxRate / 100)), 0);
+    const totalAmount = Math.round(subtotal + taxAmount);
 
     const payload = {
       ...poForm,
+      items: normalizedItems,
       id: editingItem ? editingItem.id : undefined,
       subtotal,
-      taxTotal,
+      taxAmount,
       totalAmount
     };
 
-    await savePurchaseOrder(payload);
+    const savedPo = await savePurchaseOrder(payload);
+    if (!savedPo) {
+      alert("Failed to save purchase order to the database. Please try again.");
+      return;
+    }
     await loadAllData();
     setFormMode(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -477,7 +493,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       department: "",
       plantFacility: defaultPlant,
       priority: "",
-      requiredDate: new Date(Date.now() + 7 * 86400000).toISOString().split("T")[0],
+      requiredDate: formatToDDMMYYYY(new Date(Date.now() + 7 * 86400000)),
       justification: "",
       items: [{ itemName: "", qty: "", uom: "Kg", estCost: "" }],
       status: "Pending Approval"
@@ -515,10 +531,14 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
     const payload = {
       ...prForm,
       id: editingItem ? editingItem.id : undefined,
-      totalEstCost: estTotal,
-      estimatedCost: estTotal
+      // Entity field is estTotalCost (unknown keys were silently dropped).
+      estTotalCost: estTotal
     };
-    await savePurchaseRequisition(payload);
+    const savedPr = await savePurchaseRequisition(payload);
+    if (!savedPr) {
+      alert("Failed to save purchase requisition to the database. Please try again.");
+      return;
+    }
     await loadAllData();
     setFormMode(null);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -544,6 +564,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       email: "",
       address: "",
       paymentTerms: "",
+      plantFacility: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       rating: 5,
       status: "Active"
     });
@@ -650,7 +671,11 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       phone: (supplierForm.phone || "").trim(),
       email: (supplierForm.email || "").trim()
     };
-    await saveProcurementSupplier(payload);
+    const savedSupplier = await saveProcurementSupplier(payload);
+    if (!savedSupplier) {
+      alert("Failed to save supplier to the database. Please try again.");
+      return;
+    }
     await loadAllData();
     setFormMode(null);
     setEditingItem(null);
@@ -774,9 +799,18 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       id: editingItem ? editingItem.id : undefined,
       plantFacility: grnForm.plantFacility || (plantScope.isPlantRestricted ? plantScope.userPltNm : ""),
       vehicleNo: cleanVehicle,
-      eWayBill: rawEwb
+      eWayBill: rawEwb,
+      orderedQty: Number(grnForm.orderedQty) || 0,
+      dispatchedQty: Number(grnForm.dispatchedQty) || 0,
+      receivedQty: Number(grnForm.receivedQty) || 0,
+      acceptedQty: Number(grnForm.acceptedQty) || 0,
+      rejectedQty: Number(grnForm.rejectedQty) || 0
     };
-    await saveDeliveryNote(payload);
+    const savedGrn = await saveDeliveryNote(payload);
+    if (!savedGrn) {
+      alert("Failed to save GRN to the database. Please try again.");
+      return;
+    }
     await loadAllData();
     setFormMode(null);
     setEditingItem(null);
@@ -1276,6 +1310,14 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       <option value="Normal">Normal - Standard Cycle</option>
                       <option value="Urgent">Urgent - Imminent Plant Downtime</option>
                     </select>
+                  </div>
+
+                  <div className="sco-form-group">
+                    <label>Required By Date (DD-MM-YYYY)</label>
+                    <CustomDateInput
+                      value={prForm.requiredDate}
+                      onChange={(val) => setPrForm({ ...prForm, requiredDate: val })}
+                    />
                   </div>
 
                   <div className="sco-form-group col-span-full">
@@ -1864,7 +1906,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       type="number"
                       step="any"
                       value={grnForm.orderedQty}
-                      onChange={(e) => setGrnForm({ ...grnForm, orderedQty: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setGrnForm({ ...grnForm, orderedQty: e.target.value })}
                     />
                   </div>
 
@@ -1874,7 +1916,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       type="number"
                       step="any"
                       value={grnForm.dispatchedQty}
-                      onChange={(e) => setGrnForm({ ...grnForm, dispatchedQty: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setGrnForm({ ...grnForm, dispatchedQty: e.target.value })}
                     />
                   </div>
 
@@ -1886,7 +1928,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       required
                       value={grnForm.receivedQty}
                       onChange={(e) => {
-                        const val = parseFloat(e.target.value) || 0;
+                        const val = e.target.value;
                         setGrnForm({ ...grnForm, receivedQty: val, acceptedQty: val });
                         if (grnErrors.receivedQty) setGrnErrors({ ...grnErrors, receivedQty: null });
                       }}
@@ -1906,7 +1948,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       step="any"
                       min="0"
                       value={grnForm.acceptedQty}
-                      onChange={(e) => setGrnForm({ ...grnForm, acceptedQty: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setGrnForm({ ...grnForm, acceptedQty: e.target.value })}
                     />
                   </div>
 
@@ -1917,7 +1959,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                       step="any"
                       min="0"
                       value={grnForm.rejectedQty}
-                      onChange={(e) => setGrnForm({ ...grnForm, rejectedQty: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setGrnForm({ ...grnForm, rejectedQty: e.target.value })}
                     />
                   </div>
 

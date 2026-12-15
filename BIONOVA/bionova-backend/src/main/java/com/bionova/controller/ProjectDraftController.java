@@ -35,6 +35,27 @@ public class ProjectDraftController {
     @Autowired
     private com.bionova.repository.EmployeeRepository employeeRepository;
 
+    @Autowired
+    private com.bionova.repository.ProjectLiveRepository projectLiveRepository;
+
+    /** Next PRJ-### from the DB maximum across drafts AND live projects. */
+    private synchronized String nextProjectCode() {
+        long max = 0;
+        for (com.bionova.entity.ProjectDraft d : projectDraftRepository.findAll()) {
+            String code = d.getPrjCd();
+            if (code == null) continue;
+            var m = java.util.regex.Pattern.compile("(\\d+)$").matcher(code.trim());
+            if (m.find()) { try { max = Math.max(max, Long.parseLong(m.group(1))); } catch (Exception ignored) {} }
+        }
+        for (com.bionova.entity.ProjectLive p : projectLiveRepository.findAll()) {
+            String code = p.getPrjCd();
+            if (code == null) continue;
+            var m = java.util.regex.Pattern.compile("(\\d+)$").matcher(code.trim());
+            if (m.find()) { try { max = Math.max(max, Long.parseLong(m.group(1))); } catch (Exception ignored) {} }
+        }
+        return String.format("PRJ-%03d", max + 1);
+    }
+
     /** GET all drafts */
     @GetMapping
     public List<ProjectDraft> getAll() {
@@ -65,12 +86,10 @@ public class ProjectDraftController {
 
     /** POST – create new draft (auto-computes no_of_days, sets status DRAFT) */
     @PostMapping
-    public ResponseEntity<?> create(@RequestBody ProjectDraft draft) {
-        if (draft.getPrjCd() != null && !draft.getPrjCd().trim().isEmpty()) {
-            if (projectDraftRepository.existsByPrjCd(draft.getPrjCd())) {
-                return ResponseEntity.badRequest().body(java.util.Map.of("message", "Project code already exists."));
-            }
-        }
+    public synchronized ResponseEntity<?> create(@RequestBody ProjectDraft draft) {
+        // Server assigns the project code authoritatively (DB max across
+        // drafts and live projects) so stale previews cannot collide.
+        draft.setPrjCd(nextProjectCode());
 
         draft.setPrjSts("DRAFT");
 
@@ -108,25 +127,19 @@ public class ProjectDraftController {
         java.time.LocalDate oldStart = draft.getTentStDt();
         java.time.LocalDate newStart = details.getTentStDt();
 
-        if (details.getPrjCd() != null && !details.getPrjCd().trim().isEmpty()) {
-            if (projectDraftRepository.existsByPrjCdAndDrftPrjIdNot(details.getPrjCd(), id)) {
-                return ResponseEntity.badRequest().body(java.util.Map.of("message", "Project code already exists."));
-            }
-            draft.setPrjCd(details.getPrjCd());
-        }
-
-        draft.setPrjNm(details.getPrjNm());
-        draft.setPrjDesc(details.getPrjDesc());
-        draft.setDeptId(details.getDeptId());
-        draft.setPrjPrty(details.getPrjPrty());
-        draft.setTentStDt(details.getTentStDt());
-        draft.setTentEndDt(details.getTentEndDt());
-        draft.setCoyId(details.getCoyId());
-        draft.setPltId(details.getPltId());
-        draft.setPrjObjtv(details.getPrjObjtv());
-        draft.setExpDlvbls(details.getExpDlvbls());
-        draft.setLogo(details.getLogo());
-        draft.setAddlRem(details.getAddlRem());
+        // prjCd is immutable once issued; null-guard every other field.
+        if (details.getPrjNm() != null) draft.setPrjNm(details.getPrjNm());
+        if (details.getPrjDesc() != null) draft.setPrjDesc(details.getPrjDesc());
+        if (details.getDeptId() != null) draft.setDeptId(details.getDeptId());
+        if (details.getPrjPrty() != null) draft.setPrjPrty(details.getPrjPrty());
+        if (details.getTentStDt() != null) draft.setTentStDt(details.getTentStDt());
+        if (details.getTentEndDt() != null) draft.setTentEndDt(details.getTentEndDt());
+        if (details.getCoyId() != null) draft.setCoyId(details.getCoyId());
+        if (details.getPltId() != null) draft.setPltId(details.getPltId());
+        if (details.getPrjObjtv() != null) draft.setPrjObjtv(details.getPrjObjtv());
+        if (details.getExpDlvbls() != null) draft.setExpDlvbls(details.getExpDlvbls());
+        if (details.getLogo() != null) draft.setLogo(details.getLogo());
+        if (details.getAddlRem() != null) draft.setAddlRem(details.getAddlRem());
 
         // Recompute no_of_days (inclusive: start=day1, so Jul2→Jul26 = 25 days)
         if (draft.getTentStDt() != null && draft.getTentEndDt() != null) {

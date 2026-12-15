@@ -42,9 +42,40 @@ public class ProcurementController {
         return list;
     }
 
+    private synchronized String nextSequentialCode(String prefix, List<String> existingCodes) {
+        long max = 0;
+        for (String code : existingCodes) {
+            if (code == null) continue;
+            var m = java.util.regex.Pattern.compile("(\\d+)$").matcher(code.trim());
+            if (m.find()) {
+                try { max = Math.max(max, Long.parseLong(m.group(1))); } catch (Exception ignored) {}
+            }
+        }
+        return String.format("%s-%d-%04d", prefix, java.time.LocalDate.now().getYear(), max + 1);
+    }
+
+    private static boolean codeExists(List<String> existingCodes, String code) {
+        if (code == null || code.isBlank()) return false;
+        return existingCodes.stream().anyMatch(c -> c != null && c.trim().equalsIgnoreCase(code.trim()));
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private ResponseEntity<?> conflict(String message) {
+        return ResponseEntity.status(409).body(java.util.Map.of("message", message));
+    }
+
     @PostMapping("/suppliers")
-    public ResponseEntity<ProcurementSupplier> createSupplier(@RequestBody ProcurementSupplier supplier) {
+    public ResponseEntity<?> createSupplier(@RequestBody ProcurementSupplier supplier) {
         supplier.setId(null);
+        if (supplier.getSupplierCode() == null || supplier.getSupplierCode().isBlank()) {
+            supplier.setSupplierCode(nextSequentialCode("SUP",
+                    supplierRepository.findAll().stream().map(ProcurementSupplier::getSupplierCode).toList()));
+        } else if (codeExists(supplierRepository.findAll().stream().map(ProcurementSupplier::getSupplierCode).toList(), supplier.getSupplierCode())) {
+            return conflict("Already Exists: a supplier with this Supplier Code already exists.");
+        }
         if (supplier.getPlantFacility() == null || supplier.getPlantFacility().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) supplier.setPlantFacility(userPlant);
@@ -57,8 +88,9 @@ public class ProcurementController {
         return supplierRepository.findById(id).map(existing -> {
             // Only overwrite with non-null values so fields the edit form does
             // not carry (supplierCode, plant, msmeType, ...) are not wiped to
-            // null on every save (BN-QA-242).
-            if (updated.getSupplierCode() != null) existing.setSupplierCode(updated.getSupplierCode());
+            // null on every save (BN-QA-242). supplierCode itself is immutable.
+            if (updated.getSupplierCode() != null && !updated.getSupplierCode().isBlank()
+                    && existing.getSupplierCode() == null) existing.setSupplierCode(updated.getSupplierCode());
             if (updated.getName() != null) existing.setName(updated.getName());
             if (updated.getTier() != null) existing.setTier(updated.getTier());
             if (updated.getCategory() != null) existing.setCategory(updated.getCategory());
@@ -100,8 +132,14 @@ public class ProcurementController {
     }
 
     @PostMapping("/requisitions")
-    public ResponseEntity<PurchaseRequisition> createRequisition(@RequestBody PurchaseRequisition pr) {
+    public synchronized ResponseEntity<?> createRequisition(@RequestBody PurchaseRequisition pr) {
         pr.setId(null);
+        if (pr.getPrNumber() == null || pr.getPrNumber().isBlank()) {
+            pr.setPrNumber(nextSequentialCode("PR",
+                    requisitionRepository.findAll().stream().map(PurchaseRequisition::getPrNumber).toList()));
+        } else if (codeExists(requisitionRepository.findAll().stream().map(PurchaseRequisition::getPrNumber).toList(), pr.getPrNumber())) {
+            return conflict("Already Exists: a purchase requisition with this PR Number already exists.");
+        }
         if (pr.getPlantFacility() == null || pr.getPlantFacility().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) pr.setPlantFacility(userPlant);
@@ -112,16 +150,16 @@ public class ProcurementController {
     @PutMapping("/requisitions/{id}")
     public ResponseEntity<PurchaseRequisition> updateRequisition(@PathVariable Long id, @RequestBody PurchaseRequisition updated) {
         return requisitionRepository.findById(id).map(existing -> {
-            existing.setPrNumber(updated.getPrNumber());
-            existing.setDepartment(updated.getDepartment());
-            existing.setPlantFacility(updated.getPlantFacility());
-            existing.setPriority(updated.getPriority());
-            existing.setRequiredDate(updated.getRequiredDate());
-            existing.setJustification(updated.getJustification());
-            existing.setStatus(updated.getStatus());
-            existing.setEstTotalCost(updated.getEstTotalCost());
-            existing.setRequestedBy(updated.getRequestedBy());
-            existing.setApprovedBy(updated.getApprovedBy());
+            // prNumber is immutable once issued; null-guard every other field.
+            if (updated.getDepartment() != null) existing.setDepartment(updated.getDepartment());
+            if (!isBlank(updated.getPlantFacility())) existing.setPlantFacility(updated.getPlantFacility());
+            if (updated.getPriority() != null) existing.setPriority(updated.getPriority());
+            if (updated.getRequiredDate() != null) existing.setRequiredDate(updated.getRequiredDate());
+            if (updated.getJustification() != null) existing.setJustification(updated.getJustification());
+            if (updated.getStatus() != null) existing.setStatus(updated.getStatus());
+            if (updated.getEstTotalCost() != null) existing.setEstTotalCost(updated.getEstTotalCost());
+            if (updated.getRequestedBy() != null) existing.setRequestedBy(updated.getRequestedBy());
+            if (updated.getApprovedBy() != null) existing.setApprovedBy(updated.getApprovedBy());
             if (updated.getItems() != null) {
                 existing.setItems(updated.getItems());
             }
@@ -206,15 +244,19 @@ public class ProcurementController {
     }
 
     @PostMapping("/purchase-orders")
-    public ResponseEntity<PurchaseOrder> createPurchaseOrder(@RequestBody PurchaseOrder po) {
+    public synchronized ResponseEntity<?> createPurchaseOrder(@RequestBody PurchaseOrder po) {
         validatePoDates(po.getOrderDate(), po.getDeliveryDate());
         po.setId(null);
         if (po.getPlantFacility() == null || po.getPlantFacility().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) po.setPlantFacility(userPlant);
         }
+        // Atomic generate+insert (synchronized): concurrent blank/dup creates
+        // can no longer mint the same PO number.
         if (po.getPoNumber() == null || po.getPoNumber().trim().isEmpty()) {
             po.setPoNumber(generateNextPoNumber());
+        } else if (codeExists(purchaseOrderRepository.findAll().stream().map(PurchaseOrder::getPoNumber).toList(), po.getPoNumber())) {
+            return conflict("Already Exists: a purchase order with this PO Number already exists.");
         }
         return ResponseEntity.ok(purchaseOrderRepository.save(po));
     }
@@ -223,19 +265,19 @@ public class ProcurementController {
     public ResponseEntity<PurchaseOrder> updatePurchaseOrder(@PathVariable Long id, @RequestBody PurchaseOrder updated) {
         validatePoDates(updated.getOrderDate(), updated.getDeliveryDate());
         return purchaseOrderRepository.findById(id).map(existing -> {
-            existing.setPoNumber(updated.getPoNumber());
-            existing.setSupplierName(updated.getSupplierName());
-            existing.setSupplierId(updated.getSupplierId());
-            existing.setPlantFacility(updated.getPlantFacility());
-            existing.setOrderDate(updated.getOrderDate());
-            existing.setDeliveryDate(updated.getDeliveryDate());
-            existing.setPaymentTerms(updated.getPaymentTerms());
-            existing.setDeliveryTerms(updated.getDeliveryTerms());
-            existing.setShippingAddress(updated.getShippingAddress());
-            existing.setSubtotal(updated.getSubtotal());
-            existing.setTaxAmount(updated.getTaxAmount());
-            existing.setTotalAmount(updated.getTotalAmount());
-            existing.setStatus(updated.getStatus());
+            // poNumber immutable; null-guard all other fields.
+            if (updated.getSupplierName() != null) existing.setSupplierName(updated.getSupplierName());
+            if (updated.getSupplierId() != null) existing.setSupplierId(updated.getSupplierId());
+            if (!isBlank(updated.getPlantFacility())) existing.setPlantFacility(updated.getPlantFacility());
+            if (updated.getOrderDate() != null) existing.setOrderDate(updated.getOrderDate());
+            if (updated.getDeliveryDate() != null) existing.setDeliveryDate(updated.getDeliveryDate());
+            if (updated.getPaymentTerms() != null) existing.setPaymentTerms(updated.getPaymentTerms());
+            if (updated.getDeliveryTerms() != null) existing.setDeliveryTerms(updated.getDeliveryTerms());
+            if (updated.getShippingAddress() != null) existing.setShippingAddress(updated.getShippingAddress());
+            if (updated.getSubtotal() != null) existing.setSubtotal(updated.getSubtotal());
+            if (updated.getTaxAmount() != null) existing.setTaxAmount(updated.getTaxAmount());
+            if (updated.getTotalAmount() != null) existing.setTotalAmount(updated.getTotalAmount());
+            if (updated.getStatus() != null) existing.setStatus(updated.getStatus());
             if (updated.getItems() != null) {
                 existing.setItems(updated.getItems());
             }
@@ -264,8 +306,14 @@ public class ProcurementController {
     }
 
     @PostMapping("/delivery-notes")
-    public ResponseEntity<DeliveryNote> createDeliveryNote(@RequestBody DeliveryNote note) {
+    public synchronized ResponseEntity<?> createDeliveryNote(@RequestBody DeliveryNote note) {
         note.setId(null);
+        if (isBlank(note.getGrnNumber())) {
+            note.setGrnNumber(nextSequentialCode("GRN",
+                    deliveryNoteRepository.findAll().stream().map(DeliveryNote::getGrnNumber).toList()));
+        } else if (codeExists(deliveryNoteRepository.findAll().stream().map(DeliveryNote::getGrnNumber).toList(), note.getGrnNumber())) {
+            return conflict("Already Exists: a GRN with this GRN Number already exists.");
+        }
         if (note.getPlantFacility() == null || note.getPlantFacility().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) note.setPlantFacility(userPlant);
@@ -276,7 +324,7 @@ public class ProcurementController {
     @PutMapping("/delivery-notes/{id}")
     public ResponseEntity<DeliveryNote> updateDeliveryNote(@PathVariable Long id, @RequestBody DeliveryNote updated) {
         return deliveryNoteRepository.findById(id).map(existing -> {
-            existing.setGrnNumber(updated.getGrnNumber());
+            // grnNumber immutable once issued.
             existing.setPoNumber(updated.getPoNumber());
             existing.setSupplierName(updated.getSupplierName());
             existing.setTransporter(updated.getTransporter());

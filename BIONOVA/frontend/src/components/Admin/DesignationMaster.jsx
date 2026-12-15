@@ -65,6 +65,7 @@ const DesignationCreation = ({ userRole, onLogout }) => {
           }
           return prev;
         });
+        return mapped;
       }
     } catch (err) {
       console.error("Error fetching designations:", err);
@@ -211,8 +212,8 @@ const DesignationCreation = ({ userRole, onLogout }) => {
       }
 
       triggerAlert("success", "Success", isEditing ? "Designation updated successfully!" : "Designation created successfully!");
-      fetchDesignations();
-      handleReset();
+      const freshDesignations = await fetchDesignations();
+      handleReset(Array.isArray(freshDesignations) ? freshDesignations : designations);
       setIsEditing(false);
       setEditingId(null);
       setView("list");

@@ -116,10 +116,10 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
       } else if (field === "item") {
         updated.specification = "";
       }
+      // In edit mode the issued spec code is immutable.
+      if (modalMode !== "add") return updated;
       const skuParts = String(prev.code || prev.sku || "").split("-");
-      const serialToUse = modalMode === "add"
-        ? nextSerial
-        : (skuParts.length >= 5 ? skuParts[skuParts.length - 1] : nextSerial);
+      const serialToUse = nextSerial;
       const preview = generateLiveSkuPreview("CIVIL_BOM", {
         discipline: updated.discipline,
         item: updated.item,

@@ -23,6 +23,16 @@ import {
   Eye
 } from "lucide-react";
 import { getComplianceRecords, saveComplianceRecord, deleteComplianceRecord } from "./executiveApi";
+import { extractApiErrorMessage } from "../../../utils/api";
+import { formatDateDDMMYYYY, parseDateValue } from "../../../utils/dateFormat";
+
+// <input type="date"> needs ISO; stored values may be DD-MM-YYYY or ISO.
+const toIsoForInput = (v) => {
+  const s = String(v || "").trim();
+  const dmy = s.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+  return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : "";
+};
 import TableActionMenu from "../../TableActionMenu.jsx";
 
 const INITIAL_RECORDS = [];
@@ -67,8 +77,9 @@ const ComplianceEsgRegistry = () => {
   });
 
   const getDaysLeft = (expiryStr) => {
-    if (!expiryStr) return 999;
-    const diff = new Date(expiryStr) - new Date();
+    const parsed = parseDateValue(expiryStr);
+    if (!parsed) return 999;
+    const diff = parsed.getTime() - Date.now();
     return Math.ceil(diff / (1000 * 60 * 60 * 24));
   };
 
@@ -108,7 +119,7 @@ const ComplianceEsgRegistry = () => {
         expiryDate: "",
         esgPillar: "",
         riskLevel: "",
-        status: "",
+        status: "Valid",
         officer: "",
         auditScore: ""
       });
@@ -116,7 +127,7 @@ const ComplianceEsgRegistry = () => {
     setIsModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.title || !formData.licenseNo) {
       alert("Please provide Title and License Number.");
@@ -130,27 +141,54 @@ const ComplianceEsgRegistry = () => {
       alert("Already Exists: a compliance record with this license or certificate number is already registered.");
       return;
     }
-
-    if (editingItem) {
-      saveComplianceRecord(formData, editingItem.id).then(res => {
-        if (res) setRecords(prev => prev.map(r => r.id === editingItem.id ? res : r));
-      }).catch(err => console.warn(err));
-      setRecords((prev) =>
-        prev.map((r) => (r.id === editingItem.id ? { ...formData } : r))
-      );
-    } else {
-      saveComplianceRecord(formData).then(res => {
-        setRecords(prev => [res || formData, ...prev.filter(r => r.id !== formData.id)]);
-      }).catch(err => console.warn(err));
-      setRecords((prev) => [formData, ...prev]);
+    const issueDate = parseDateValue(formData.issueDate);
+    const expiryDate = parseDateValue(formData.expiryDate);
+    if (formData.issueDate && !issueDate) {
+      alert("Issue Date must be a valid date.");
+      return;
     }
-    setIsModalOpen(false);
+    if (formData.expiryDate && !expiryDate) {
+      alert("Expiry Date must be a valid date.");
+      return;
+    }
+    if (issueDate && expiryDate && expiryDate.getTime() < issueDate.getTime()) {
+      alert("Expiry Date cannot be earlier than Issue Date.");
+      return;
+    }
+    const cleanItem = {
+      ...formData,
+      status: formData.status || "Valid",
+      issueDate: issueDate ? formatDateDDMMYYYY(issueDate) : formData.issueDate,
+      expiryDate: expiryDate ? formatDateDDMMYYYY(expiryDate) : formData.expiryDate
+    };
+
+    try {
+      if (editingItem) {
+        const res = await saveComplianceRecord(cleanItem, editingItem.dbId ?? editingItem.id);
+        setRecords(prev => prev.map(r => r.id === editingItem.id ? (res || cleanItem) : r));
+      } else {
+        const res = await saveComplianceRecord(cleanItem);
+        setRecords(prev => [res || cleanItem, ...prev]);
+      }
+      setIsModalOpen(false);
+    } catch (err) {
+      console.warn(err);
+      alert(String(err?.message || "").includes("Already Exists")
+        ? "Already Exists: a compliance record with this License Number already exists."
+        : extractApiErrorMessage(err, "Failed to save compliance record. Please try again."));
+    }
   };
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     if (window.confirm(`Delete compliance record ${id}?`)) {
-      deleteComplianceRecord(id).catch(err => console.warn(err));
-      setRecords((prev) => prev.filter((r) => r.id !== id));
+      const record = records.find((r) => String(r.id) === String(id));
+      try {
+        await deleteComplianceRecord(record?.dbId ?? id);
+        setRecords((prev) => prev.filter((r) => String(r.id) !== String(id)));
+      } catch (err) {
+        console.warn(err);
+        alert(`Failed to delete compliance record ${id}. Please try again.`);
+      }
     }
   };
 
@@ -159,7 +197,7 @@ const ComplianceEsgRegistry = () => {
     const rows = filteredRecords
       .map((r) => {
         const days = getDaysLeft(r.expiryDate);
-        return `"${r.id}","${r.title}","${r.authority}","${r.plant}","${r.category}","${r.licenseNo}","${r.issueDate}","${r.expiryDate}","${days}","${r.esgPillar}","${r.riskLevel}","${r.status}","${r.officer}","${r.auditScore}"`;
+        return `"${r.id}","${r.title}","${r.authority}","${r.plant}","${r.category}","${r.licenseNo}","${formatDateDDMMYYYY(r.issueDate)}","${formatDateDDMMYYYY(r.expiryDate)}","${days}","${r.esgPillar}","${r.riskLevel}","${r.status}","${r.officer}","${r.auditScore}"`;
       })
       .join("\n");
     const blob = new Blob([headers + rows], { type: "text/csv" });
@@ -312,10 +350,11 @@ const ComplianceEsgRegistry = () => {
                   </label>
                   <input
                     type="text"
+                    readOnly
                     required
-                    value={formData.id}
-                    onChange={(e) => setFormData({ ...formData, id: e.target.value })}
-                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    value={formData.complianceCode || formData.id || ""}
+                    title="Auto-generated by the server on save"
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#f8fafc", cursor: "not-allowed", boxSizing: "border-box" }}
                   />
                 </div>
 
@@ -413,7 +452,7 @@ const ComplianceEsgRegistry = () => {
                   </label>
                   <input
                     type="date"
-                    value={formData.issueDate}
+                    value={toIsoForInput(formData.issueDate)}
                     onChange={(e) => setFormData({ ...formData, issueDate: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   />
@@ -426,7 +465,7 @@ const ComplianceEsgRegistry = () => {
                   <input
                     type="date"
                     required
-                    value={formData.expiryDate}
+                    value={toIsoForInput(formData.expiryDate)}
                     onChange={(e) => setFormData({ ...formData, expiryDate: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   />
@@ -461,6 +500,21 @@ const ComplianceEsgRegistry = () => {
                     <option value="Low">Low Risk</option>
                     <option value="Medium">Medium Watch</option>
                     <option value="High">High Urgency</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                    Status
+                  </label>
+                  <select
+                    value={formData.status || "Valid"}
+                    onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  >
+                    <option value="Valid">Valid</option>
+                    <option value="Expiring Soon">Expiring Soon</option>
+                    <option value="Expired">Expired</option>
                   </select>
                 </div>
 
@@ -713,7 +767,7 @@ const ComplianceEsgRegistry = () => {
                         <div style={{ fontSize: "10px", color: "#64748b" }}>ID: {r.id}</div>
                       </td>
                       <td>
-                        <div style={{ fontSize: "12px", color: "#0f172a" }}>Exp: {r.expiryDate}</div>
+                        <div style={{ fontSize: "12px", color: "#0f172a" }}>Exp: {formatDateDDMMYYYY(r.expiryDate)}</div>
                         <div style={{
                           fontSize: "11px",
                           fontWeight: "700",

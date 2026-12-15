@@ -75,4 +75,10 @@ public class CompanyMaster {
 
     @Column(name = "sts")
     private Boolean sts;
+
+    @Column(name = "flat_plot_door", length = 100)
+    private String flatPlotDoor;
+
+    @Column(name = "land_mark", length = 100)
+    private String landMark;
 }

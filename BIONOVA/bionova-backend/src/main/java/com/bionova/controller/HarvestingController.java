@@ -47,6 +47,23 @@ public class HarvestingController {
         return val == null || val.trim().isEmpty();
     }
 
+    /**
+     * Next server id PREFIX-YYYY-#### from the actual DB maximum across ALL
+     * rows (never the plant-filtered list, never millis-based), assigned
+     * authoritatively on POST so deleted ids are not reused.
+     */
+    private synchronized String nextHarvestId(String prefix, List<String> existingIds) {
+        long max = 0;
+        for (String code : existingIds) {
+            if (code == null) continue;
+            var m = java.util.regex.Pattern.compile("(\\d+)$").matcher(code.trim());
+            if (m.find()) {
+                try { max = Math.max(max, Long.parseLong(m.group(1))); } catch (Exception ignored) {}
+            }
+        }
+        return String.format("%s-%d-%04d", prefix, java.time.LocalDate.now().getYear(), max + 1);
+    }
+
     private String resolveTargetPlant(String requestedPlant) {
         String restrictedPlant = plantScopeService.resolveUserPlantName();
         if (!isBlank(requestedPlant)) {
@@ -240,14 +257,7 @@ public class HarvestingController {
 
     @PostMapping("/batches")
     public ResponseEntity<?> createBatch(@RequestBody HarvestBatch batch) {
-        if (isBlank(batch.getId())) {
-            batch.setId("HARV-2026-" + (System.currentTimeMillis() % 10000));
-        } else {
-            batch.setId(batch.getId().trim());
-            if (harvestBatchRepository.existsById(batch.getId())) {
-                return conflict("Harvest batch ID '" + batch.getId() + "' already exists.");
-            }
-        }
+        batch.setId(nextHarvestId("HARV", harvestBatchRepository.findAll().stream().map(HarvestBatch::getId).toList()));
         if (!isBlank(batch.getPlantLocation())) {
             String resolved = resolveTargetPlant(batch.getPlantLocation());
             if (resolved == null) {
@@ -274,21 +284,21 @@ public class HarvestingController {
             if (isOutsideScope(existing.getPlantLocation())) {
                 return forbidden("Harvest batch is outside your authorized plant scope.");
             }
-            existing.setParcelId(updated.getParcelId());
-            existing.setFarmName(updated.getFarmName());
-            existing.setCrop(updated.getCrop());
-            existing.setAcreage(updated.getAcreage());
-            existing.setCutNumber(updated.getCutNumber());
-            existing.setPlannedHarvestDate(updated.getPlannedHarvestDate());
-            existing.setEstimatedYieldMT(updated.getEstimatedYieldMT());
-            existing.setActualHarvestedMT(updated.getActualHarvestedMT());
-            existing.setMoisturePercent(updated.getMoisturePercent());
-            existing.setTargetMoisture(updated.getTargetMoisture());
-            existing.setAssignedFleet(updated.getAssignedFleet());
-            existing.setSilageBunker(updated.getSilageBunker());
+            if (updated.getParcelId() != null) existing.setParcelId(updated.getParcelId());
+            if (updated.getFarmName() != null) existing.setFarmName(updated.getFarmName());
+            if (updated.getCrop() != null) existing.setCrop(updated.getCrop());
+            if (updated.getAcreage() != null) existing.setAcreage(updated.getAcreage());
+            if (updated.getCutNumber() != null) existing.setCutNumber(updated.getCutNumber());
+            if (updated.getPlannedHarvestDate() != null) existing.setPlannedHarvestDate(updated.getPlannedHarvestDate());
+            if (updated.getEstimatedYieldMT() != null) existing.setEstimatedYieldMT(updated.getEstimatedYieldMT());
+            if (updated.getActualHarvestedMT() != null) existing.setActualHarvestedMT(updated.getActualHarvestedMT());
+            if (updated.getMoisturePercent() != null) existing.setMoisturePercent(updated.getMoisturePercent());
+            if (updated.getTargetMoisture() != null) existing.setTargetMoisture(updated.getTargetMoisture());
+            if (updated.getAssignedFleet() != null) existing.setAssignedFleet(updated.getAssignedFleet());
+            if (updated.getSilageBunker() != null) existing.setSilageBunker(updated.getSilageBunker());
             existing.setStatus(isBlank(updated.getStatus()) ? existing.getStatus() : updated.getStatus());
-            existing.setSupervisor(updated.getSupervisor());
-            existing.setNotes(updated.getNotes());
+            if (updated.getSupervisor() != null) existing.setSupervisor(updated.getSupervisor());
+            if (updated.getNotes() != null) existing.setNotes(updated.getNotes());
             if (!isBlank(updated.getPlantLocation())) {
                 String resolved = resolveTargetPlant(updated.getPlantLocation());
                 if (resolved == null) {
@@ -300,18 +310,7 @@ public class HarvestingController {
             }
             return ResponseEntity.ok(harvestBatchRepository.save(existing));
         } else {
-            updated.setId(id);
-            if (!isBlank(updated.getPlantLocation())) {
-                String resolved = resolveTargetPlant(updated.getPlantLocation());
-                if (resolved == null) {
-                    return forbidden("Selected plant location is outside your authorized scope.");
-                }
-                updated.setPlantLocation(resolved);
-            } else {
-                updated.setPlantLocation(resolveTargetPlant(null));
-            }
-            if (isBlank(updated.getStatus())) updated.setStatus("Scheduled");
-            return ResponseEntity.ok(harvestBatchRepository.save(updated));
+            return ResponseEntity.notFound().build();
         }
     }
 
@@ -351,14 +350,7 @@ public class HarvestingController {
 
     @PostMapping("/parcels")
     public ResponseEntity<?> createParcel(@RequestBody PlantationParcel parcel) {
-        if (isBlank(parcel.getId())) {
-            parcel.setId("PARCEL-" + (System.currentTimeMillis() % 10000));
-        } else {
-            parcel.setId(parcel.getId().trim());
-            if (parcelRepository.existsById(parcel.getId())) {
-                return conflict("Plantation block ID '" + parcel.getId() + "' already exists.");
-            }
-        }
+        parcel.setId(nextHarvestId("PARCEL", parcelRepository.findAll().stream().map(PlantationParcel::getId).toList()));
         if (!isBlank(parcel.getPlantLocation())) {
             String resolved = resolveTargetPlant(parcel.getPlantLocation());
             if (resolved == null) {
@@ -384,15 +376,15 @@ public class HarvestingController {
             if (isOutsideScope(existing.getPlantLocation())) {
                 return forbidden("Plantation block is outside your authorized plant scope.");
             }
-            existing.setName(updated.getName());
-            existing.setAreaAcres(updated.getAreaAcres());
-            existing.setVariety(updated.getVariety());
-            existing.setSowingDate(updated.getSowingDate());
-            existing.setCuttingIntervalDays(updated.getCuttingIntervalDays());
-            existing.setAnnualYieldMT(updated.getAnnualYieldMT());
-            existing.setFertigationSource(updated.getFertigationSource());
-            existing.setSoilHealthPH(updated.getSoilHealthPH());
-            existing.setFarmerContract(updated.getFarmerContract());
+            if (updated.getName() != null) existing.setName(updated.getName());
+            if (updated.getAreaAcres() != null) existing.setAreaAcres(updated.getAreaAcres());
+            if (updated.getVariety() != null) existing.setVariety(updated.getVariety());
+            if (updated.getSowingDate() != null) existing.setSowingDate(updated.getSowingDate());
+            if (updated.getCuttingIntervalDays() != null) existing.setCuttingIntervalDays(updated.getCuttingIntervalDays());
+            if (updated.getAnnualYieldMT() != null) existing.setAnnualYieldMT(updated.getAnnualYieldMT());
+            if (updated.getFertigationSource() != null) existing.setFertigationSource(updated.getFertigationSource());
+            if (updated.getSoilHealthPH() != null) existing.setSoilHealthPH(updated.getSoilHealthPH());
+            if (updated.getFarmerContract() != null) existing.setFarmerContract(updated.getFarmerContract());
             if (!isBlank(updated.getPlantLocation())) {
                 String resolved = resolveTargetPlant(updated.getPlantLocation());
                 if (resolved == null) {
@@ -404,17 +396,7 @@ public class HarvestingController {
             }
             return ResponseEntity.ok(parcelRepository.save(existing));
         } else {
-            updated.setId(id);
-            if (!isBlank(updated.getPlantLocation())) {
-                String resolved = resolveTargetPlant(updated.getPlantLocation());
-                if (resolved == null) {
-                    return forbidden("Selected plant location is outside your authorized scope.");
-                }
-                updated.setPlantLocation(resolved);
-            } else {
-                updated.setPlantLocation(resolveTargetPlant(null));
-            }
-            return ResponseEntity.ok(parcelRepository.save(updated));
+            return ResponseEntity.notFound().build();
         }
     }
 
@@ -454,14 +436,7 @@ public class HarvestingController {
 
     @PostMapping("/fleet")
     public ResponseEntity<?> createMachinery(@RequestBody HarvestMachinery unit) {
-        if (isBlank(unit.getId())) {
-            unit.setId("EQ-FLT-" + (System.currentTimeMillis() % 10000));
-        } else {
-            unit.setId(unit.getId().trim());
-            if (machineryRepository.existsById(unit.getId())) {
-                return conflict("Machinery unit ID '" + unit.getId() + "' already exists.");
-            }
-        }
+        unit.setId(nextHarvestId("EQ-FLT", machineryRepository.findAll().stream().map(HarvestMachinery::getId).toList()));
         if (!isBlank(unit.getPlantLocation())) {
             String resolved = resolveTargetPlant(unit.getPlantLocation());
             if (resolved == null) {
@@ -488,13 +463,13 @@ public class HarvestingController {
             if (isOutsideScope(existing.getPlantLocation())) {
                 return forbidden("Machinery unit is outside your authorized plant scope.");
             }
-            existing.setMachine(updated.getMachine());
-            existing.setType(updated.getType());
-            existing.setCapacity(updated.getCapacity());
-            existing.setCuttingLength(updated.getCuttingLength());
-            existing.setFuelConsumption(updated.getFuelConsumption());
-            existing.setActiveLocation(updated.getActiveLocation());
-            existing.setOperator(updated.getOperator());
+            if (updated.getMachine() != null) existing.setMachine(updated.getMachine());
+            if (updated.getType() != null) existing.setType(updated.getType());
+            if (updated.getCapacity() != null) existing.setCapacity(updated.getCapacity());
+            if (updated.getCuttingLength() != null) existing.setCuttingLength(updated.getCuttingLength());
+            if (updated.getFuelConsumption() != null) existing.setFuelConsumption(updated.getFuelConsumption());
+            if (updated.getActiveLocation() != null) existing.setActiveLocation(updated.getActiveLocation());
+            if (updated.getOperator() != null) existing.setOperator(updated.getOperator());
             existing.setMaintenanceStatus(
                     isBlank(updated.getMaintenanceStatus())
                             ? existing.getMaintenanceStatus()
@@ -510,18 +485,7 @@ public class HarvestingController {
             }
             return ResponseEntity.ok(machineryRepository.save(existing));
         } else {
-            updated.setId(id);
-            if (!isBlank(updated.getPlantLocation())) {
-                String resolved = resolveTargetPlant(updated.getPlantLocation());
-                if (resolved == null) {
-                    return forbidden("Selected plant location is outside your authorized scope.");
-                }
-                updated.setPlantLocation(resolved);
-            } else {
-                updated.setPlantLocation(resolveTargetPlant(null));
-            }
-            if (isBlank(updated.getMaintenanceStatus())) updated.setMaintenanceStatus("Operating Normal");
-            return ResponseEntity.ok(machineryRepository.save(updated));
+            return ResponseEntity.notFound().build();
         }
     }
 
@@ -561,14 +525,7 @@ public class HarvestingController {
 
     @PostMapping("/bunkers")
     public ResponseEntity<?> createBunker(@RequestBody SilageBunker bunker) {
-        if (isBlank(bunker.getId())) {
-            bunker.setId("BNK-" + (System.currentTimeMillis() % 10000));
-        } else {
-            bunker.setId(bunker.getId().trim());
-            if (bunkerRepository.existsById(bunker.getId())) {
-                return conflict("Silage bunker ID '" + bunker.getId() + "' already exists.");
-            }
-        }
+        bunker.setId(nextHarvestId("BNK", bunkerRepository.findAll().stream().map(SilageBunker::getId).toList()));
         if (!isBlank(bunker.getPlantLocation())) {
             String resolved = resolveTargetPlant(bunker.getPlantLocation());
             if (resolved == null) {
@@ -594,14 +551,14 @@ public class HarvestingController {
             if (isOutsideScope(existing.getPlantLocation())) {
                 return forbidden("Silage bunker is outside your authorized plant scope.");
             }
-            existing.setName(updated.getName());
-            existing.setCapacityMT(updated.getCapacityMT());
-            existing.setCurrentStockMT(updated.getCurrentStockMT());
-            existing.setFillingPercent(updated.getFillingPercent());
-            existing.setEnsilingType(updated.getEnsilingType());
-            existing.setTemperatureC(updated.getTemperatureC());
-            existing.setRetentionDays(updated.getRetentionDays());
-            existing.setFeedstockType(updated.getFeedstockType());
+            if (updated.getName() != null) existing.setName(updated.getName());
+            if (updated.getCapacityMT() != null) existing.setCapacityMT(updated.getCapacityMT());
+            if (updated.getCurrentStockMT() != null) existing.setCurrentStockMT(updated.getCurrentStockMT());
+            if (updated.getFillingPercent() != null) existing.setFillingPercent(updated.getFillingPercent());
+            if (updated.getEnsilingType() != null) existing.setEnsilingType(updated.getEnsilingType());
+            if (updated.getTemperatureC() != null) existing.setTemperatureC(updated.getTemperatureC());
+            if (updated.getRetentionDays() != null) existing.setRetentionDays(updated.getRetentionDays());
+            if (updated.getFeedstockType() != null) existing.setFeedstockType(updated.getFeedstockType());
             if (!isBlank(updated.getPlantLocation())) {
                 String resolved = resolveTargetPlant(updated.getPlantLocation());
                 if (resolved == null) {
@@ -613,17 +570,7 @@ public class HarvestingController {
             }
             return ResponseEntity.ok(bunkerRepository.save(existing));
         } else {
-            updated.setId(id);
-            if (!isBlank(updated.getPlantLocation())) {
-                String resolved = resolveTargetPlant(updated.getPlantLocation());
-                if (resolved == null) {
-                    return forbidden("Selected plant location is outside your authorized scope.");
-                }
-                updated.setPlantLocation(resolved);
-            } else {
-                updated.setPlantLocation(resolveTargetPlant(null));
-            }
-            return ResponseEntity.ok(bunkerRepository.save(updated));
+            return ResponseEntity.notFound().build();
         }
     }
 

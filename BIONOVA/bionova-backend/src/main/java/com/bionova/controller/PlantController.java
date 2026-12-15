@@ -38,15 +38,24 @@ public class PlantController {
         return plantRepository.findByCoyId(coyId);
     }
 
-    @PostMapping("/plants")
-    public ResponseEntity<?> savePlant(@RequestBody PlantMaster plant) {
-        if (plant.getPltCd() != null && !plant.getPltCd().trim().isEmpty()) {
-            if (plantRepository.existsByPltCd(plant.getPltCd())) {
-                return ResponseEntity.badRequest().body(java.util.Map.of("message", "Plant code already exists."));
+    private static synchronized String nextPlantCode(java.util.List<PlantMaster> all) {
+        long max = 0;
+        for (PlantMaster p : all) {
+            String code = p.getPltCd();
+            if (code == null) continue;
+            var m = java.util.regex.Pattern.compile("(\\d+)$").matcher(code.trim());
+            if (m.find()) {
+                try { max = Math.max(max, Long.parseLong(m.group(1))); } catch (Exception ignored) {}
             }
-        } else {
-            plant.setPltCd("PLT-" + (int)(Math.random() * 900 + 100));
         }
+        return String.format("PLT-%03d", max + 1);
+    }
+
+    @PostMapping("/plants")
+    public synchronized ResponseEntity<?> savePlant(@RequestBody PlantMaster plant) {
+        // Server assigns the plant code authoritatively (DB max sequence);
+        // replaces the broken random fallback that collided on the unique column.
+        plant.setPltCd(nextPlantCode(plantRepository.findAll()));
 
         if (plant.getStId() != null) {
             stateRepository.findById(plant.getStId()).ifPresent(state -> {
@@ -68,26 +77,20 @@ public class PlantController {
         PlantMaster plant = plantRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Plant not found"));
 
-        if (details.getPltCd() != null && !details.getPltCd().trim().isEmpty()) {
-            if (plantRepository.existsByPltCdAndPltIdNot(details.getPltCd(), id)) {
-                return ResponseEntity.badRequest().body(java.util.Map.of("message", "Plant code already exists."));
-            }
-            plant.setPltCd(details.getPltCd());
-        }
-
-        plant.setCoyId(details.getCoyId());
-        plant.setPltNm(details.getPltNm());
-        plant.setCap(details.getCap());
-        plant.setEmail(details.getEmail());
-        plant.setAddr(details.getAddr());
-        plant.setDist(details.getDist());
-        plant.setStId(details.getStId());
+        // pltCd is immutable once issued.
+        if (details.getCoyId() != null) plant.setCoyId(details.getCoyId());
+        if (details.getPltNm() != null) plant.setPltNm(details.getPltNm());
+        if (details.getCap() != null) plant.setCap(details.getCap());
+        if (details.getEmail() != null) plant.setEmail(details.getEmail());
+        if (details.getAddr() != null) plant.setAddr(details.getAddr());
+        if (details.getDist() != null) plant.setDist(details.getDist());
+        if (details.getStId() != null) plant.setStId(details.getStId());
 
         if (details.getStId() != null) {
             stateRepository.findById(details.getStId()).ifPresent(state -> {
                 plant.setZnNm(state.getZnNm());
             });
-        } else {
+        } else if (details.getZnNm() != null && !details.getZnNm().trim().isEmpty()) {
             plant.setZnNm(details.getZnNm());
         }
 
@@ -95,13 +98,13 @@ public class PlantController {
             plant.setZnNm("SOUTH");
         }
 
-        plant.setPin(details.getPin());
-        plant.setWrkDaysPerWk(details.getWrkDaysPerWk());
-        plant.setLat(details.getLat());
-        plant.setLongt(details.getLongt());
-        plant.setLogo(details.getLogo());
-        plant.setAddlRem(details.getAddlRem());
-        plant.setSts(details.getSts());
+        if (details.getPin() != null) plant.setPin(details.getPin());
+        if (details.getWrkDaysPerWk() != null) plant.setWrkDaysPerWk(details.getWrkDaysPerWk());
+        if (details.getLat() != null) plant.setLat(details.getLat());
+        if (details.getLongt() != null) plant.setLongt(details.getLongt());
+        if (details.getLogo() != null) plant.setLogo(details.getLogo());
+        if (details.getAddlRem() != null) plant.setAddlRem(details.getAddlRem());
+        if (details.getSts() != null) plant.setSts(details.getSts());
         PlantMaster saved = plantRepository.save(plant);
         masterDataService.evictPlantCache();
         return ResponseEntity.ok(saved);

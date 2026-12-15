@@ -505,6 +505,38 @@ public class ProjectLiveController {
         }
     }
 
+    // ── Update live project (edit) ─────────────────────────────────────────
+
+    /**
+     * PUT /api/project-live/{id} — edit a live project. The frontend's
+     * Edit-Live flow calls this (previously 405: no mapping existed).
+     * prjCd is immutable; every other field is null-guarded so partial
+     * payloads cannot wipe untouched columns.
+     */
+    @org.springframework.transaction.annotation.Transactional
+    @PutMapping("/{id}")
+    public ResponseEntity<?> updateProjectLive(@PathVariable Long id, @RequestBody com.bionova.entity.ProjectLive details) {
+        return projectLiveRepository.findById(id).map(project -> {
+            if (details.getPrjNm() != null) project.setPrjNm(details.getPrjNm());
+            if (details.getPrjDesc() != null) project.setPrjDesc(details.getPrjDesc());
+            if (details.getDeptId() != null) project.setDeptId(details.getDeptId());
+            if (details.getPrjPrty() != null) project.setPrjPrty(details.getPrjPrty());
+            if (details.getStDt() != null) project.setStDt(details.getStDt());
+            if (details.getEndDt() != null) project.setEndDt(details.getEndDt());
+            if (details.getCoyId() != null) project.setCoyId(details.getCoyId());
+            if (details.getPltId() != null) project.setPltId(details.getPltId());
+            if (details.getPrjObjtv() != null) project.setPrjObjtv(details.getPrjObjtv());
+            if (details.getExpDlvbls() != null) project.setExpDlvbls(details.getExpDlvbls());
+            if (details.getLogo() != null) project.setLogo(details.getLogo());
+            if (details.getAddlRem() != null) project.setAddlRem(details.getAddlRem());
+            if (project.getStDt() != null && project.getEndDt() != null) {
+                long days = java.time.temporal.ChronoUnit.DAYS.between(project.getStDt(), project.getEndDt()) + 1;
+                project.setWrkDays((int) Math.max(1, days));
+            }
+            return ResponseEntity.ok(projectLiveRepository.save(project));
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
     // ── Status update ──────────────────────────────────────────────────────
 
     /** PATCH /api/project-live/{id}/status  Body: { "prjSts": "HOLD" } */

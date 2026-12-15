@@ -143,10 +143,17 @@ public class MilestoneDraftController {
 
     @PostMapping
     public ResponseEntity<?> create(@RequestBody MilestoneDraft milestone) {
-        if (milestone.getMlstnCd() != null && !milestone.getMlstnCd().trim().isEmpty()) {
-            if (milestoneDraftRepository.existsByMlstnCdAndDrftPrjId(milestone.getMlstnCd(), milestone.getDrftPrjId())) {
-                return ResponseEntity.badRequest().body(Map.of("message", "Milestone code already exists in this project."));
+        // Server assigns the milestone code per project (DB max sequence).
+        synchronized (this) {
+            long maxSeq = 0;
+            for (MilestoneDraft m : milestoneDraftRepository.findAll()) {
+                if (!java.util.Objects.equals(m.getDrftPrjId(), milestone.getDrftPrjId())) continue;
+                String code = m.getMlstnCd();
+                if (code == null) continue;
+                var mm = java.util.regex.Pattern.compile("(\\d+)$").matcher(code.trim());
+                if (mm.find()) { try { maxSeq = Math.max(maxSeq, Long.parseLong(mm.group(1))); } catch (Exception ignored) {} }
             }
+            milestone.setMlstnCd(String.format("MLS-%03d", maxSeq + 1));
         }
 
         ProjectDraft project = projectDraftRepository.findById(milestone.getDrftPrjId())
@@ -195,44 +202,38 @@ public class MilestoneDraftController {
         MilestoneDraft milestone = milestoneDraftRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Milestone not found: " + id));
 
-        if (details.getMlstnCd() != null && !details.getMlstnCd().trim().isEmpty()) {
-            Long prjId = details.getDrftPrjId() != null ? details.getDrftPrjId() : milestone.getDrftPrjId();
-            if (milestoneDraftRepository.existsByMlstnCdAndDrftPrjIdAndDrftMIdNot(details.getMlstnCd(), prjId, id)) {
-                return ResponseEntity.badRequest().body(Map.of("message", "Milestone code already exists in this project."));
-            }
-            milestone.setMlstnCd(details.getMlstnCd());
-        }
+        // mlstnCd is immutable once issued.
 
-        milestone.setDrftPrjId(details.getDrftPrjId());
-        milestone.setMlstnTtl(details.getMlstnTtl());
-        milestone.setMlstnDesc(details.getMlstnDesc());
-        milestone.setMlstnDepFlg(details.getMlstnDepFlg());
-        milestone.setMlstnDepTyp(details.getMlstnDepTyp());
-        milestone.setMlstnDepMId(details.getMlstnDepMId());
+        if (details.getDrftPrjId() != null) milestone.setDrftPrjId(details.getDrftPrjId());
+        if (details.getMlstnTtl() != null) milestone.setMlstnTtl(details.getMlstnTtl());
+        if (details.getMlstnDesc() != null) milestone.setMlstnDesc(details.getMlstnDesc());
+        if (details.getMlstnDepFlg() != null) milestone.setMlstnDepFlg(details.getMlstnDepFlg());
+        if (details.getMlstnDepTyp() != null) milestone.setMlstnDepTyp(details.getMlstnDepTyp());
+        if (details.getMlstnDepMId() != null) milestone.setMlstnDepMId(details.getMlstnDepMId());
 
         // Auto-compute dates or days based on changes (inclusive)
         if (details.getTentEndDt() != null) {
-            milestone.setTentStDt(details.getTentStDt());
-            milestone.setMlstnDays(details.getMlstnDays());
-            milestone.setTentEndDt(details.getTentEndDt());
+            if (details.getTentStDt() != null) milestone.setTentStDt(details.getTentStDt());
+            if (details.getMlstnDays() != null) milestone.setMlstnDays(details.getMlstnDays());
+            if (details.getTentEndDt() != null) milestone.setTentEndDt(details.getTentEndDt());
         } else if (details.getTentStDt() != null && details.getMlstnDays() != null) {
-            milestone.setTentStDt(details.getTentStDt());
-            milestone.setMlstnDays(details.getMlstnDays());
+            if (details.getTentStDt() != null) milestone.setTentStDt(details.getTentStDt());
+            if (details.getMlstnDays() != null) milestone.setMlstnDays(details.getMlstnDays());
             milestone.setTentEndDt(details.getTentStDt().plusDays(details.getMlstnDays() - 1));
         } else if (details.getTentStDt() != null && details.getTentEndDt() != null) {
-            milestone.setTentStDt(details.getTentStDt());
-            milestone.setTentEndDt(details.getTentEndDt());
+            if (details.getTentStDt() != null) milestone.setTentStDt(details.getTentStDt());
+            if (details.getTentEndDt() != null) milestone.setTentEndDt(details.getTentEndDt());
             long days = java.time.temporal.ChronoUnit.DAYS.between(details.getTentStDt(), details.getTentEndDt()) + 1;
             milestone.setMlstnDays((int) days);
         } else {
-            milestone.setMlstnDays(details.getMlstnDays());
-            milestone.setTentStDt(details.getTentStDt());
-            milestone.setTentEndDt(details.getTentEndDt());
+            if (details.getMlstnDays() != null) milestone.setMlstnDays(details.getMlstnDays());
+            if (details.getTentStDt() != null) milestone.setTentStDt(details.getTentStDt());
+            if (details.getTentEndDt() != null) milestone.setTentEndDt(details.getTentEndDt());
         }
 
-        milestone.setFileUrl(details.getFileUrl());
-        milestone.setAddlRem(details.getAddlRem());
-        milestone.setSts(details.getSts());
+        if (details.getFileUrl() != null) milestone.setFileUrl(details.getFileUrl());
+        if (details.getAddlRem() != null) milestone.setAddlRem(details.getAddlRem());
+        if (details.getSts() != null) milestone.setSts(details.getSts());
 
         MilestoneDraft saved = milestoneDraftRepository.save(milestone);
 

@@ -30,15 +30,19 @@ public class LandmasterController {
     }
 
     @PostMapping("/lands")
-    public ResponseEntity<?> saveLandmaster(@RequestBody Landmaster land) {
+    public synchronized ResponseEntity<?> saveLandmaster(@RequestBody Landmaster land) {
 
-        // Duplicate Land Code
-        if (land.getLandCd() != null &&
-                landmasterRepository.existsByLandCd(land.getLandCd())) {
-
-            return ResponseEntity.badRequest()
-                    .body(Map.of("message", "Land Code already exists."));
+        // Server assigns the land code authoritatively (DB max sequence).
+        long maxSeq = 0;
+        for (Landmaster l : landmasterRepository.findAll()) {
+            String code = l.getLandCd();
+            if (code == null) continue;
+            var m = java.util.regex.Pattern.compile("(\\d+)$").matcher(code.trim());
+            if (m.find()) {
+                try { maxSeq = Math.max(maxSeq, Long.parseLong(m.group(1))); } catch (Exception ignored) {}
+            }
         }
+        land.setLandCd(String.format("LND-%03d", maxSeq + 1));
 
         // Plant Validation
         if (land.getPltId() != null &&
@@ -82,16 +86,7 @@ public class LandmasterController {
         Landmaster land = landmasterRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Land not found"));
 
-        // Duplicate Land Code
-        if (details.getLandCd() != null &&
-                landmasterRepository.existsByLandCdAndLandIdNot(
-                        details.getLandCd(),
-                        id)) {
-
-            return ResponseEntity.badRequest()
-                    .body(Map.of("message",
-                            "Land Code already exists."));
-        }
+        // landCd is immutable once issued (no duplicate check needed).
 
         // Plant Validation
         if (details.getPltId() != null &&
@@ -102,23 +97,23 @@ public class LandmasterController {
                             "Invalid Plant."));
         }
 
-        land.setLandCd(details.getLandCd());
-        land.setPltId(details.getPltId());
-        land.setSurveyNo(details.getSurveyNo());
-        land.setLandOwners(details.getLandOwners());
-        land.setMobNum(details.getMobNum());
-        land.setLandSize(details.getLandSize());
-        land.setAllotedFor(details.getAllotedFor());
-        land.setOwnershipType(details.getOwnershipType());
+        // landCd immutable.
+        if (details.getPltId() != null) land.setPltId(details.getPltId());
+        if (details.getSurveyNo() != null) land.setSurveyNo(details.getSurveyNo());
+        if (details.getLandOwners() != null) land.setLandOwners(details.getLandOwners());
+        if (details.getMobNum() != null) land.setMobNum(details.getMobNum());
+        if (details.getLandSize() != null) land.setLandSize(details.getLandSize());
+        if (details.getAllotedFor() != null) land.setAllotedFor(details.getAllotedFor());
+        if (details.getOwnershipType() != null) land.setOwnershipType(details.getOwnershipType());
 
-        land.setLeaseDt(details.getLeaseDt());
-        land.setLeaseEndDt(details.getLeaseEndDt());
+        if (details.getLeaseDt() != null) land.setLeaseDt(details.getLeaseDt());
+        if (details.getLeaseEndDt() != null) land.setLeaseEndDt(details.getLeaseEndDt());
 
-        land.setVlg(details.getVlg());
-        land.setMdl(details.getMdl());
-        land.setDist(details.getDist());
+        if (details.getVlg() != null) land.setVlg(details.getVlg());
+        if (details.getMdl() != null) land.setMdl(details.getMdl());
+        if (details.getDist() != null) land.setDist(details.getDist());
 
-        land.setStId(details.getStId());
+        if (details.getStId() != null) land.setStId(details.getStId());
 
         if (details.getStId() != null) {
 
@@ -132,14 +127,15 @@ public class LandmasterController {
             land.setZnNm("SOUTH");
         }
 
-        land.setPin(details.getPin());
-        land.setLat(details.getLat());
-        land.setLongt(details.getLongt());
+        if (details.getPin() != null) land.setPin(details.getPin());
+        if (details.getLat() != null) land.setLat(details.getLat());
+        if (details.getLongt() != null) land.setLongt(details.getLongt());
 
         // Store Supabase URL
-        land.setLogo(details.getLogo());
+        if (details.getLogo() != null) land.setLogo(details.getLogo());
 
-        land.setSts(details.getSts());
+        if (details.getSts() != null) land.setSts(details.getSts());
+        if (details.getPhotos() != null) land.setPhotos(details.getPhotos());
 
         // Lease Validation
         if (land.getLeaseDt() != null &&

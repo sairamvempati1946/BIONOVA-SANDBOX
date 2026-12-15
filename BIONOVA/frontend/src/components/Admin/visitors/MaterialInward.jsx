@@ -20,8 +20,9 @@ import {
   apiGetMaterialInward,
   apiCreateMaterialInward
 } from "./visitorData";
-import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { getUserPlantScope, filterRecordsByPlant, fetchActivePlants } from "../../../utils/plantContext";
 import { formatIndianVehiclePlate, isValidIndianVehiclePlate } from "../../../utils/validation";
+import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
 
 const getEmptyInwardForm = () => ({
   itemDescription: "",
@@ -31,7 +32,8 @@ const getEmptyInwardForm = () => ({
   deliveryCarrier: "",
   receivingDepartment: "Operations & Maintenance",
   type: "",
-  inspectorName: ""
+  inspectorName: "",
+  plantLocation: ""
 });
 
 const readCachedInward = () => {
@@ -51,6 +53,11 @@ const MaterialInward = ({ onNavigate }) => {
   const [isSaving, setIsSaving] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [formKey, setFormKey] = useState(0);
+  const [plants, setPlants] = useState([]);
+
+  useEffect(() => {
+    fetchActivePlants().then(setPlants).catch(() => setPlants([]));
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -121,7 +128,7 @@ const MaterialInward = ({ onNavigate }) => {
     }
 
     const payload = {
-      inwardCode: `MI-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`,
+      // inwardCode is assigned by the server on POST.
       date: new Date().toISOString().slice(0, 10),
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       itemDescription: formData.itemDescription.trim(),
@@ -132,7 +139,7 @@ const MaterialInward = ({ onNavigate }) => {
       receivingDepartment: (formData.receivingDepartment || "").trim(),
       type: formData.type,
       inspectorName: (formData.inspectorName || "").trim(),
-      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : (formData.plantLocation || ""),
       status: "Approved & Inwarded"
     };
 
@@ -374,6 +381,25 @@ const MaterialInward = ({ onNavigate }) => {
                   onChange={(e) => setFormData({ ...formData, inspectorName: e.target.value })}
                 />
               </div>
+
+              {!plantScope.isPlantRestricted && (
+                <div>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                    Plant Location
+                  </label>
+                  <select
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    value={formData.plantLocation || ""}
+                    onChange={(e) => setFormData({ ...formData, plantLocation: e.target.value })}
+                  >
+                    <option value="">-- Select Plant --</option>
+                    {plants.map(p => {
+                      const name = p.pltNm || p.plantNm || p.name;
+                      return <option key={p.pltId || p.plantId || p.id} value={name}>{name}</option>;
+                    })}
+                  </select>
+                </div>
+              )}
             </div>
 
             {/* Bottom Form Actions */}
@@ -507,7 +533,7 @@ const MaterialInward = ({ onNavigate }) => {
                       <tr key={item.id || item.inwardCode}>
                         <td>
                           <span className="font-mono font-bold text-blue-700 text-xs">{item.inwardCode || item.id}</span>
-                          <div className="text-xs text-slate-500">{item.date} {item.time}</div>
+                          <div className="text-xs text-slate-500">{formatDateDDMMYYYY(item.date)} {item.time}</div>
                         </td>
                         <td>
                           <div className="font-bold text-slate-900 text-xs">{item.itemDescription}</div>

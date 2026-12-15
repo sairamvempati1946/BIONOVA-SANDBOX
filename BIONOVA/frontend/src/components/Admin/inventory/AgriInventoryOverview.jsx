@@ -155,10 +155,10 @@ const AgriInventoryOverview = ({ screenPerm }) => {
           updated.uom = "";
         }
       }
+      // In edit mode the issued SKU is immutable: never regenerate it.
+      if (modalMode !== "add") return updated;
       const skuParts = String(prev.sku || "").split("-");
-      const serialToUse = modalMode === "add"
-        ? nextSerial
-        : (skuParts.length >= 5 ? skuParts[skuParts.length - 1] : nextSerial);
+      const serialToUse = nextSerial;
       const preview = generateLiveSkuPreview("AGRI", {
         itemType: updated.itemType,
         grade: updated.grade,
@@ -355,49 +355,57 @@ const AgriInventoryOverview = ({ screenPerm }) => {
       return;
     }
 
+    const numericSafe = (v, label) => {
+      if (v === "" || v == null || !Number.isFinite(Number(v)) || Number(v) < 0) {
+        alert(`${label} must be a number greater than or equal to 0.`);
+        return null;
+      }
+      return Number(v);
+    };
+    const stock = numericSafe(formData.currentStock, "Current Stock");
+    if (stock === null) return;
+    const threshold = numericSafe(formData.reorderThreshold, "Reorder Threshold");
+    if (threshold === null) return;
+    const unitCost = numericSafe(formData.unitCost, "Unit Cost");
+    if (unitCost === null) return;
+
     if (modalMode === "add") {
       const allocatedSku = await allocateBackendSku("AGRI", {
         itemType: formData.itemType,
         grade: formData.grade,
         packSize: formData.packSize
       });
-      const tempId = Date.now();
       const finalSku = allocatedSku || formData.sku;
       const newItem = {
         ...formData,
-        id: tempId,
         sku: finalSku,
-        currentStock: Number(formData.currentStock) || 0,
-        reorderThreshold: Number(formData.reorderThreshold) || 0,
-        unitCost: Number(formData.unitCost) || 0
+        currentStock: stock,
+        reorderThreshold: threshold,
+        unitCost
       };
-      setItems(prev => [newItem, ...prev.filter(i => i.id !== tempId)]);
-      setIsModalOpen(false);
-
-      try {
-        const res = await saveInventoryItem(newItem);
-        if (res && res.id) {
-          setItems(prev => [res, ...prev.filter(i => i.id !== tempId && i.id !== res.id)]);
-        }
-      } catch (err) {
-        console.warn("Backend save failed, saved to local state:", err);
+      // Await the backend first; only show the record once it is persisted.
+      const res = await saveInventoryItem(newItem).catch(() => null);
+      if (!res || !res.id) {
+        alert("Failed to save inventory item to the database. Please try again.");
+        return;
       }
+      setItems(prev => [res, ...prev.filter(i => i.id !== res.id)]);
+      setIsModalOpen(false);
     } else {
       const updatedItem = {
         ...formData,
         id: selectedItem.id,
-        currentStock: Number(formData.currentStock) || 0,
-        reorderThreshold: Number(formData.reorderThreshold) || 0,
-        unitCost: Number(formData.unitCost) || 0
+        currentStock: stock,
+        reorderThreshold: threshold,
+        unitCost
       };
-      setItems(prev => prev.map(it => it.id === selectedItem.id ? updatedItem : it));
-      setIsModalOpen(false);
-
-      try {
-        await saveInventoryItem(updatedItem, selectedItem.id);
-      } catch (err) {
-        console.warn("Backend update failed, saved to local state:", err);
+      const res = await saveInventoryItem(updatedItem, selectedItem.id).catch(() => null);
+      if (!res || !res.id) {
+        alert("Failed to update inventory item in the database. Please try again.");
+        return;
       }
+      setItems(prev => prev.map(it => it.id === selectedItem.id ? res : it));
+      setIsModalOpen(false);
     }
   };
 

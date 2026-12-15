@@ -743,6 +743,8 @@ const CompanyCreation = ({ onLogout, userRole }) => {
       znNm: formData.zone,
       pin: formData.pincode.trim(),
       addlRem: formData.remarks ? formData.remarks.trim() : null,
+      flatPlotDoor: formData.flatPlotDoor ? formData.flatPlotDoor.trim() : null,
+      landMark: formData.landMark ? formData.landMark.trim() : null,
       sts: formData.status === "Active",
       wrkDaysPerWk: formData.workingDaysPerWeek ? Number(formData.workingDaysPerWeek) : null
     };

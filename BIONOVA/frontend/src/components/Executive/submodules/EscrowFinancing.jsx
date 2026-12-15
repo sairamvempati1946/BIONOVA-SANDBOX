@@ -24,9 +24,19 @@ import {
   Eye
 } from "lucide-react";
 import { getEscrowAccounts, saveEscrowAccount, deleteEscrowAccount } from "./executiveApi";
+import { extractApiErrorMessage } from "../../../utils/api";
+import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
 import TableActionMenu from "../../TableActionMenu.jsx";
 
 const INITIAL_ESCROWS = [];
+
+// Stored audit dates may be ISO (legacy) or DD-MM-YYYY; normalize to ISO for <input type="date">.
+const toIsoForInput = (v) => {
+  const s = String(v || "").trim();
+  const dmy = s.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+  return /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0, 10) : "";
+};
 
 const CATEGORIES = [
   "All Types",
@@ -66,11 +76,13 @@ const EscrowFinancing = () => {
   });
 
   const filteredEscrows = escrows.filter((e) => {
+    const q = searchQuery.toLowerCase();
     const matchesSearch =
-      e.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      e.accountNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      e.custodian.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      e.plant.toLowerCase().includes(searchQuery.toLowerCase());
+      String(e.title || "").toLowerCase().includes(q) ||
+      String(e.accountNo || "").toLowerCase().includes(q) ||
+      String(e.custodian || "").toLowerCase().includes(q) ||
+      String(e.id || "").toLowerCase().includes(q) ||
+      String(e.plant || "").toLowerCase().includes(q);
     const matchesCat = catFilter === "All Types" || e.category === catFilter;
     return matchesSearch && matchesCat;
   });
@@ -79,7 +91,7 @@ const EscrowFinancing = () => {
   const totalInflows = escrows.reduce((sum, e) => sum + Number(e.inflow || 0), 0);
   const totalOutflows = escrows.reduce((sum, e) => sum + Number(e.outflow || 0), 0);
   const totalDsra = escrows
-    .filter((e) => e.category.includes("DSRA"))
+    .filter((e) => String(e.category || "").includes("DSRA"))
     .reduce((sum, e) => sum + Number(e.balance || 0), 0);
 
   const handleOpenModal = (item = null) => {
@@ -108,7 +120,7 @@ const EscrowFinancing = () => {
     setIsModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.title || !formData.accountNo) {
       alert("Please provide Escrow Title and Account Number.");
@@ -125,9 +137,15 @@ const EscrowFinancing = () => {
     const availableBalance = Number(formData.balance);
     const cumulativeInflow = Number(formData.inflow);
     const cumulativeOutflow = Number(formData.outflow);
-    if (cumulativeInflow + cumulativeOutflow > availableBalance) {
-      alert("Cumulative Inflow and Outflow cannot exceed the Available Balance.");
+    if (![availableBalance, cumulativeInflow, cumulativeOutflow].every(Number.isFinite)
+      || [availableBalance, cumulativeInflow, cumulativeOutflow].some((n) => n < 0)) {
+      alert("Inflow, Outflow and Balance must be numbers greater than or equal to 0.");
       return;
+    }
+    // Balance should broadly reconcile with inflow − outflow (allow tolerance
+    // for opening balances/fees); warn instead of blocking legitimate escrows.
+    if (cumulativeInflow > 0 && Math.abs(availableBalance - (cumulativeInflow - cumulativeOutflow)) > Math.max(1, cumulativeInflow * 0.5)) {
+      alert("Note: Available Balance differs significantly from Inflow − Outflow. Please confirm an opening balance/fees explain the difference; saving anyway.");
     }
     const cleanItem = {
       ...formData,
@@ -137,26 +155,31 @@ const EscrowFinancing = () => {
       dsraRequirement: Number(formData.dsraRequirement || 0)
     };
 
-    if (editingItem) {
-      saveEscrowAccount(cleanItem, editingItem.id).then(res => {
-        if (res) setEscrows(prev => prev.map(e => e.id === editingItem.id ? res : e));
-      }).catch(err => console.warn(err));
-      setEscrows((prev) =>
-        prev.map((e) => (e.id === editingItem.id ? cleanItem : e))
-      );
-    } else {
-      saveEscrowAccount(cleanItem).then(res => {
-        if (res) setEscrows(prev => [res, ...prev.filter(e => e.id !== cleanItem.id)]);
-      }).catch(err => console.warn(err));
-      setEscrows((prev) => [cleanItem, ...prev]);
+    try {
+      if (editingItem) {
+        const res = await saveEscrowAccount(cleanItem, editingItem.dbId ?? editingItem.id);
+        setEscrows(prev => prev.map(e => e.id === editingItem.id ? (res || cleanItem) : e));
+      } else {
+        const res = await saveEscrowAccount(cleanItem);
+        setEscrows(prev => [res || cleanItem, ...prev]);
+      }
+      setIsModalOpen(false);
+    } catch (err) {
+      console.warn(err);
+      alert(extractApiErrorMessage(err, "Failed to save escrow account. Please try again."));
     }
-    setIsModalOpen(false);
   };
 
-  const handleDelete = (id) => {
+  const handleDelete = async (id) => {
     if (window.confirm(`Delete escrow record ${id}?`)) {
-      deleteEscrowAccount(id).catch(err => console.warn(err));
-      setEscrows((prev) => prev.filter((e) => e.id !== id));
+      const escrow = escrows.find((e) => String(e.id) === String(id));
+      try {
+        await deleteEscrowAccount(escrow?.dbId ?? id);
+        setEscrows((prev) => prev.filter((e) => String(e.id) !== String(id)));
+      } catch (err) {
+        console.warn(err);
+        alert(`Failed to delete escrow record ${id}. Please try again.`);
+      }
     }
   };
 
@@ -165,7 +188,7 @@ const EscrowFinancing = () => {
     const rows = filteredEscrows
       .map(
         (e) =>
-          `"${e.id}","${e.accountNo}","${e.title}","${e.custodian}","${e.plant}","${e.category}","${e.inflow}","${e.outflow}","${e.balance}","${e.dsraRequirement}","${e.covenantStatus}","${e.lastAuditDate}","${e.signatory}"`
+          `"${e.id}","${e.accountNo}","${e.title}","${e.custodian}","${e.plant}","${e.category}","${e.inflow}","${e.outflow}","${e.balance}","${e.dsraRequirement}","${e.covenantStatus}","${formatDateDDMMYYYY(e.lastAuditDate)}","${e.signatory}"`
       )
       .join("\n");
     const blob = new Blob([headers + rows], { type: "text/csv" });
@@ -266,10 +289,11 @@ const EscrowFinancing = () => {
                   </label>
                   <input
                     type="text"
+                    readOnly
                     required
-                    value={formData.id}
-                    onChange={(e) => setFormData({ ...formData, id: e.target.value })}
-                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                    value={formData.escrowCode || formData.id || ""}
+                    title="Auto-generated by the server on save"
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#f8fafc", cursor: "not-allowed", boxSizing: "border-box" }}
                   />
                 </div>
 
@@ -340,6 +364,33 @@ const EscrowFinancing = () => {
                     type="text"
                     value={formData.plant}
                     onChange={(e) => setFormData({ ...formData, plant: e.target.value })}
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                    Covenant Status
+                  </label>
+                  <select
+                    value={formData.covenantStatus || "Compliant"}
+                    onChange={(e) => setFormData({ ...formData, covenantStatus: e.target.value })}
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  >
+                    <option value="Compliant">Compliant</option>
+                    <option value="Non-Compliant">Non-Compliant</option>
+                    <option value="Under Review">Under Review</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                    Last Audit Date (DD-MM-YYYY)
+                  </label>
+                  <input
+                    type="date"
+                    value={toIsoForInput(formData.lastAuditDate)}
+                    onChange={(e) => setFormData({ ...formData, lastAuditDate: e.target.value ? formatDateDDMMYYYY(e.target.value) : "" })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   />
                 </div>
@@ -647,7 +698,7 @@ const EscrowFinancing = () => {
                         {e.covenantStatus}
                       </span>
                       <div style={{ fontSize: "10px", color: "#64748b", marginTop: "2px" }}>
-                        Audited: {e.lastAuditDate}
+                        Audited: {formatDateDDMMYYYY(e.lastAuditDate)}
                       </div>
                     </td>
                     <td style={{ textAlign: "right" }}>

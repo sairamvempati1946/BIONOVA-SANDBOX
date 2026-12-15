@@ -18,8 +18,10 @@ import {
   STORAGE_KEYS,
   INITIAL_VISITORS,
   getStoredData,
-  saveStoredData
+  fetchLiveVisitorData,
+  apiCheckOutVisitor
 } from "./visitorData";
+import { extractApiErrorMessage } from "../../../utils/api";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
@@ -38,7 +40,13 @@ const LiveInsideTracking = ({ onNavigate }) => {
 
   useEffect(() => {
     refreshList();
-    const interval = setInterval(refreshList, 15000); // 15s live polling
+    fetchLiveVisitorData(STORAGE_KEYS.VISITORS).catch(() => {});
+    const interval = setInterval(() => {
+      // Actually poll the backend (records checked in by other users/tabs
+      // must appear without a manual reload).
+      fetchLiveVisitorData(STORAGE_KEYS.VISITORS).catch(() => {});
+      refreshList();
+    }, 15000); // 15s live polling
     return () => clearInterval(interval);
   }, []);
 
@@ -47,13 +55,15 @@ const LiveInsideTracking = ({ onNavigate }) => {
     : visitors;
   const insideVisitors = scopedVisitors.filter((v) => v.status === "Checked-In");
 
-  const handleQuickCheckOut = (id) => {
+  const handleQuickCheckOut = async (id) => {
     const outTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    const updated = visitors.map((v) =>
-      v.id === id ? { ...v, status: "Checked-Out", actualOutTime: outTime, isOverdue: false } : v
-    );
-    setVisitors(updated);
-    saveStoredData(STORAGE_KEYS.VISITORS, updated);
+    try {
+      const saved = await apiCheckOutVisitor(id);
+      setVisitors(prev => prev.map(v => v.id === id
+        ? (saved || { ...v, status: "Checked-Out", actualOutTime: outTime, isOverdue: false }) : v));
+    } catch (err) {
+      alert(extractApiErrorMessage(err, "Failed to check out visitor. Please try again."));
+    }
   };
 
   return (
@@ -159,7 +169,7 @@ const LiveInsideTracking = ({ onNavigate }) => {
                       <td className="font-mono text-xs">{v.phone}</td>
                       <td className="text-xs">{v.hostEmployee}</td>
                       <td className="text-xs font-semibold text-slate-700">
-                        {(v.assignedZones || ["Admin Building"]).join(", ")}
+                        {(Array.isArray(v.assignedZones) ? v.assignedZones : String(v.assignedZones || "Admin Building").split(",")).join(", ")}
                       </td>
                     </tr>
                   ))}
@@ -290,7 +300,7 @@ const LiveInsideTracking = ({ onNavigate }) => {
                     </td>
                     <td>
                       <div className="d-flex flex-wrap gap-1">
-                        {(v.assignedZones || ["Admin Building"]).map((z, i) => (
+                        {(Array.isArray(v.assignedZones) ? v.assignedZones : String(v.assignedZones || "Admin Building").split(",")).map((z, i) => (
                           <span key={i} className="vm-zone-tag">{z}</span>
                         ))}
                       </div>
@@ -311,7 +321,7 @@ const LiveInsideTracking = ({ onNavigate }) => {
                                   label: "View",
                                   icon: Eye,
                                   color: "#0ea5e9",
-                                  onClick: () => setViewRecord(z)
+                                  onClick: () => setViewRecord(v)
                                 },
                           {
                             label: "Quick Check-Out",
@@ -333,11 +343,11 @@ const LiveInsideTracking = ({ onNavigate }) => {
       )}
     
       {viewRecord && (
-        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(15,23,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: "20px" }} onClick={() => setViewRecord(z)}>
+        <div style={{ position: "fixed", inset: 0, backgroundColor: "rgba(15,23,42,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 9999, padding: "20px" }} onClick={() => setViewRecord(null)}>
           <div style={{ backgroundColor: "#ffffff", borderRadius: "12px", maxWidth: "640px", width: "100%", maxHeight: "85vh", overflowY: "auto", boxShadow: "0 20px 25px -5px rgba(0,0,0,0.15)" }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 22px", borderBottom: "1px solid #e2e8f0", backgroundColor: "#f8fafc" }}>
               <h3 style={{ margin: 0, fontSize: "17px", fontWeight: "700", color: "#0f172a" }}>Record Details</h3>
-              <button type="button" onClick={() => setViewRecord(z)} style={{ background: "none", border: "none", fontSize: "18px", cursor: "pointer", color: "#64748b" }}>✕</button>
+              <button type="button" onClick={() => setViewRecord(null)} style={{ background: "none", border: "none", fontSize: "18px", cursor: "pointer", color: "#64748b" }}>✕</button>
             </div>
             <div style={{ padding: "20px 22px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px" }}>
               {Object.entries(viewRecord)

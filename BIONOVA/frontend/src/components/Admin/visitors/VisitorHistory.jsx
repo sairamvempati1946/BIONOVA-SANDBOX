@@ -54,17 +54,18 @@ const VisitorHistory = ({ onNavigate }) => {
       "Vehicle Plate",
       "Remarks"
     ];
+    const esc = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
     const rows = completedVisits.map((v) => [
-      v.passNo,
-      `"${v.name}"`,
-      `"${v.organization}"`,
-      `"${v.visitorType}"`,
-      `"${v.hostEmployee}"`,
-      v.actualInTime || v.expectedInTime,
-      v.actualOutTime || "12:00 PM",
-      `"${v.govtId}"`,
-      v.vehicleNo || "N/A",
-      `"${v.remarks || 'Standard exit'}"`
+      esc(v.passNo),
+      esc(v.name),
+      esc(v.organization),
+      esc(v.visitorType),
+      esc(v.hostEmployee),
+      esc(v.actualInTime || v.expectedInTime || ""),
+      esc(v.actualOutTime || ""),
+      esc(v.govtId),
+      esc(v.vehicleNo || "N/A"),
+      esc(v.remarks || "")
     ]);
 
     const csvContent =
@@ -81,9 +82,9 @@ const VisitorHistory = ({ onNavigate }) => {
 
   const filtered = completedVisits.filter(
     (v) =>
-      v.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      v.passNo.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      v.organization.toLowerCase().includes(searchTerm.toLowerCase())
+      String(v.name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(v.passNo || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      String(v.organization || "").toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -117,7 +118,7 @@ const VisitorHistory = ({ onNavigate }) => {
           <div className="vm-kpi-info">
             <h3>Average Dwell Duration</h3>
             <span className="vm-kpi-value text-emerald-600">
-              {completedVisits.length > 0 ? "2h 45m" : "--"}
+              {completedVisits.length > 0 ? "—" : "--"}
             </span>
           </div>
         </div>

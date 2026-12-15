@@ -28,7 +28,7 @@ import {
 import { getCivilMaterials, saveCivilMaterial, deleteCivilMaterial } from "./inventoryApi";
 import SkuPreviewCard from "./SkuPreviewCard";
 import TableActionMenu from "../../TableActionMenu.jsx";
-import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { getUserPlantScope, filterRecordsByPlant, fetchActivePlants } from "../../../utils/plantContext";
 import {
   DEFAULT_MASTER_DATA,
   getSkuMasterDataSync,
@@ -55,10 +55,13 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
   const [materials, setMaterials] = useState([]);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
+  const [plants, setPlants] = useState([]);
+
   useEffect(() => {
     getCivilMaterials().then(res => {
       if (Array.isArray(res)) setMaterials(res);
     }).catch(err => console.warn(err));
+    fetchActivePlants().then(setPlants).catch(() => setPlants([]));
   }, []);
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -271,7 +274,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
       alert("Please select a Unit of Measure (UOM).");
       return;
     }
-    if (!formData.plantLocation) {
+    if (!formData.plantLocation && !plantScope.userPltNm) {
       alert("Please select a Plant Location.");
       return;
     }
@@ -326,6 +329,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
           unitCost: Number(formData.unitCost) || 0,
           costPerUnit: Number(formData.unitCost) || 0,
           targetStructure: formData.allocatedStructure || "",
+          plantLocation: formData.plantLocation || (plantScope.isPlantRestricted ? plantScope.userPltNm : ""),
           status: computedStatus,
           deliveryStatus: computedStatus
         };
@@ -361,6 +365,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
           costPerUnit: Number(formData.unitCost) || 0,
           targetStructure: formData.allocatedStructure || "",
           allocatedStructure: formData.allocatedStructure || "",
+          plantLocation: formData.plantLocation || (plantScope.isPlantRestricted ? plantScope.userPltNm : ""),
           status: computedStatus,
           deliveryStatus: computedStatus
         };
@@ -828,6 +833,29 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                     onChange={(e) => setFormData({ ...formData, allocatedStructure: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   />
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                    Plant Location *
+                  </label>
+                  <select
+                    required
+                    disabled={plantScope.isPlantRestricted}
+                    value={formData.plantLocation || (plantScope.isPlantRestricted ? plantScope.userPltNm : "")}
+                    onChange={(e) => setFormData({ ...formData, plantLocation: e.target.value })}
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: plantScope.isPlantRestricted ? "#f8fafc" : "#ffffff", cursor: plantScope.isPlantRestricted ? "not-allowed" : "pointer", boxSizing: "border-box" }}
+                    title={plantScope.isPlantRestricted ? "Assigned plant (auto-populated)" : "Select the plant for this BOM item"}
+                  >
+                    <option value="">-- Select Plant Location --</option>
+                    {plants.map(p => {
+                      const name = p.pltNm || p.plantNm || p.name;
+                      return <option key={p.pltId || p.plantId || p.id} value={name}>{name}</option>;
+                    })}
+                    {plantScope.isPlantRestricted && plantScope.userPltNm && !plants.some(p => (p.pltNm || p.plantNm || p.name) === plantScope.userPltNm) && (
+                      <option value={plantScope.userPltNm}>{plantScope.userPltNm}</option>
+                    )}
+                  </select>
                 </div>
 
                 <div>

@@ -99,12 +99,34 @@ public class DispatchLogisticsController {
                 || clean.matches("^\\d{2}[\\s-]?BH[\\s-]?\\d{4}[\\s-]?[A-Z]{1,2}$");
     }
 
+    /**
+     * Parses dispatch timestamps in any accepted format: ISO
+     * (yyyy-MM-ddTHH:mm[:ss]), space-separated ISO, DD-MM-YYYY with
+     * 12-hour AM/PM ("15-12-2026 02:10 PM"), DD-MM-YYYY 24-hour, and
+     * date-only forms. Returns null when unparseable.
+     */
     private static java.time.LocalDateTime tryParseDateTime(String value) {
         if (isBlank(value)) return null;
-        String clean = value.trim().replace(" ", "T");
-        try { return java.time.LocalDateTime.parse(clean); } catch (Exception ignored) {}
-        try { return java.time.LocalDate.parse(clean).atStartOfDay(); } catch (Exception ignored) {}
-        return null;
+        String clean = value.trim();
+        try { return java.time.LocalDateTime.parse(clean.replace(" ", "T")); } catch (Exception ignored) {}
+        java.time.format.DateTimeFormatter[] patterns = {
+                java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy hh:mm a", java.util.Locale.ENGLISH),
+                java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy hh:mm:ss a", java.util.Locale.ENGLISH),
+                java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm"),
+                java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm:ss")
+        };
+        for (java.time.format.DateTimeFormatter fmt : patterns) {
+            try { return java.time.LocalDateTime.parse(clean, fmt); } catch (Exception ignored) {}
+        }
+        java.time.LocalDate dateOnly = tryParseDateFlexible(clean);
+        return dateOnly != null ? dateOnly.atStartOfDay() : null;
+    }
+
+    /** Canonical stored form for dispatch timestamps: ISO yyyy-MM-ddTHH:mm. */
+    private static String normalizeTimestamp(String value) {
+        java.time.LocalDateTime parsed = tryParseDateTime(value);
+        if (parsed == null) return value;
+        return parsed.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"));
     }
 
     /** Parses ISO (YYYY-MM-DD) or DD-MM-YYYY into a LocalDate, or null. */
@@ -174,17 +196,8 @@ public class DispatchLogisticsController {
     /** Returns a 400 response when the timestamp parses and lies in the future. */
     private ResponseEntity<?> futureTimestampError(String value, String label) {
         if (value == null || value.isBlank()) return null;
-        java.time.LocalDateTime parsed = null;
-        String clean = value.trim().replace(" ", "T");
-        try {
-            parsed = java.time.LocalDateTime.parse(clean);
-        } catch (Exception ignored) {
-            try {
-                parsed = java.time.LocalDate.parse(clean).atStartOfDay();
-            } catch (Exception ignored2) {
-                return null; // unparseable legacy values are not rejected here
-            }
-        }
+        java.time.LocalDateTime parsed = tryParseDateTime(value);
+        if (parsed == null) return null; // unparseable legacy values are not rejected here
         if (parsed.isAfter(java.time.LocalDateTime.now())) {
             return ResponseEntity.badRequest().body(java.util.Map.of("message",
                     label + " cannot be a future date/time. Please select a date/time that is not after today (DD-MM-YYYY)."));
@@ -258,6 +271,7 @@ public class DispatchLogisticsController {
         // Server is authoritative for trip numbering: always assign the next
         // monotonic number so deleted numbers are never reused (BN-QA-222).
         tripSheet.setTripNumber(nextTripNumber());
+        tripSheet.setDispatchDateTime(normalizeTimestamp(tripSheet.getDispatchDateTime()));
         tripSheet.setPlantLocation(stampDispatchPlant(tripSheet.getPlantLocation(), tripSheet.getDestination()));
         return ResponseEntity.ok(tripSheetRepository.save(tripSheet));
     }
@@ -276,7 +290,7 @@ public class DispatchLogisticsController {
             existing.setAssignedDriver(updated.getAssignedDriver());
             existing.setCargoCategory(updated.getCargoCategory());
             existing.setDispatchQtyMT(updated.getDispatchQtyMT());
-            existing.setDispatchDateTime(updated.getDispatchDateTime());
+            existing.setDispatchDateTime(normalizeTimestamp(updated.getDispatchDateTime()));
             existing.setStatus(updated.getStatus());
             existing.setPlantLocation(stampDispatchPlant(updated.getPlantLocation(), updated.getDestination()));
             return ResponseEntity.ok(tripSheetRepository.save(existing));
@@ -360,6 +374,7 @@ public class DispatchLogisticsController {
         // deleted slip's number is never reused; malformed input is rejected.
         if (isBlank(slip.getSlipNumber())) {
             slip.setSlipNumber(nextSlipNumber());
+        slip.setScaleTimestamp(normalizeTimestamp(slip.getScaleTimestamp()));
         } else if (!isValidSlipNumber(slip.getSlipNumber())) {
             return badRequest("Weighbridge Slip Number must use the format WBS-2026-0001.");
         } else {
@@ -367,10 +382,12 @@ public class DispatchLogisticsController {
             slip.setSlipNumber(clean);
             if (weighbridgeSlipRepository.existsBySlipNumberIgnoreCase(clean)) {
                 slip.setSlipNumber(nextSlipNumber());
+        slip.setScaleTimestamp(normalizeTimestamp(slip.getScaleTimestamp()));
             } else {
                 bumpSlipCounterAtLeast(trailingSequence(clean));
             }
         }
+        slip.setScaleTimestamp(normalizeTimestamp(slip.getScaleTimestamp()));
         slip.setId(null);
         slip.setPlantLocation(stampDispatchPlant(slip.getPlantLocation(), null));
         return ResponseEntity.ok(weighbridgeSlipRepository.save(slip));
@@ -400,7 +417,7 @@ public class DispatchLogisticsController {
             existing.setNetWeightMT(updated.getNetWeightMT());
             existing.setExpectedQtyMT(updated.getExpectedQtyMT());
             existing.setOperatorName(updated.getOperatorName());
-            existing.setScaleTimestamp(updated.getScaleTimestamp());
+            existing.setScaleTimestamp(normalizeTimestamp(updated.getScaleTimestamp()));
             existing.setStatus(updated.getStatus());
             if (updated.getPlantLocation() != null && !updated.getPlantLocation().isBlank()) {
                 existing.setPlantLocation(updated.getPlantLocation());
@@ -435,6 +452,7 @@ public class DispatchLogisticsController {
         if (validationError != null) return validationError;
         ResponseEntity<?> dateError = futureTimestampError(log.getLogTimestamp(), "Log Timestamp");
         if (dateError != null) return dateError;
+        log.setLogTimestamp(normalizeTimestamp(log.getLogTimestamp()));
         log.setId(null);
         log.setPlantLocation(stampDispatchPlant(log.getPlantLocation(), null));
         return ResponseEntity.ok(temperatureLogRepository.save(log));
@@ -454,7 +472,7 @@ public class DispatchLogisticsController {
             existing.setMinThresholdC(updated.getMinThresholdC());
             existing.setMaxThresholdC(updated.getMaxThresholdC());
             existing.setAmbientTempC(updated.getAmbientTempC());
-            existing.setLogTimestamp(updated.getLogTimestamp());
+            existing.setLogTimestamp(normalizeTimestamp(updated.getLogTimestamp()));
             existing.setStatus(updated.getStatus());
             if (updated.getPlantLocation() != null && !updated.getPlantLocation().isBlank()) {
                 existing.setPlantLocation(updated.getPlantLocation());

@@ -68,6 +68,9 @@ const VisitorApproval = ({ onNavigate }) => {
   }, []);
 
   const [selectedVisitor, setSelectedVisitor] = useState(null);
+  // Custom in-app alert (BN-QA-309) replacing native window.alert for
+  // duplicate decisions / 409 responses.
+  const [approvalAlert, setApprovalAlert] = useState("");
   const [approvalConditions, setApprovalConditions] = useState({
     escortRequired: true,
     escortName: "Srinivas Rao (HSE Officer)",
@@ -149,23 +152,28 @@ const VisitorApproval = ({ onNavigate }) => {
         setAppointments(prev => prev.map(a => a.id === item.id ? (saved || { ...target, status }) : a));
       }
     } catch (err) {
-      alert(extractApiErrorMessage(err, "Failed to update request/appointment status. Please try again."));
+      { const msg = extractApiErrorMessage(err, "Failed to update request/appointment status. Please try again."); setApprovalAlert(/already/i.test(msg) ? "Already exists: this request/appointment has already been decided. Please refresh the list." : msg); }
     }
   };
 
   const handleApprove = async (v) => {
+    setApprovalAlert("");
+    if (v.status !== "Pending Approval") {
+      setApprovalAlert("Already exists: this visitor has already been decided. Please refresh the list.");
+      return;
+    }
     const storedId = String(v.govtId || "").trim();
     const separatorIndex = storedId.indexOf(":");
     const idType = v.govtIdType || (separatorIndex >= 0 ? storedId.slice(0, separatorIndex).trim() : "");
     const idValue = separatorIndex >= 0 ? storedId.slice(separatorIndex + 1).trim() : storedId;
     const idCheck = validateGovtId(idType, idValue, { required: true });
     if (!idCheck.valid) {
-      window.alert(`Government ID verification failed: ${idCheck.message}`);
+      setApprovalAlert(`Government ID verification failed: ${idCheck.message}`);
       return;
     }
 
     if (approvalConditions.escortRequired && !String(approvalConditions.escortName || "").trim()) {
-      window.alert("Escort Name is required when escort is required.");
+      setApprovalAlert("Escort Name is required when escort is required.");
       return;
     }
     const approvedRecord = {
@@ -182,13 +190,18 @@ const VisitorApproval = ({ onNavigate }) => {
       setVisitors(prev => prev.map(item => item.id === v.id ? (saved || approvedRecord) : item));
       setSelectedVisitor(null);
     } catch (err) {
-      window.alert(extractApiErrorMessage(err, "Failed to approve visitor. Please try again."));
+      { const msg = extractApiErrorMessage(err, "Failed to approve visitor. Please try again."); setApprovalAlert(/already/i.test(msg) ? "Already exists: this visitor has already been decided. Please refresh the list." : msg); }
     }
   };
 
   const handleReject = async (id, reason) => {
+    setApprovalAlert("");
     const target = visitors.find(item => item.id === id);
     if (!target) return;
+    if (target.status !== "Pending Approval") {
+      setApprovalAlert("Already exists: this visitor has already been decided. Please refresh the list.");
+      return;
+    }
     const rejectedRecord = {
       ...target,
       status: "Rejected",
@@ -199,7 +212,7 @@ const VisitorApproval = ({ onNavigate }) => {
       setVisitors(prev => prev.map(item => item.id === id ? (saved || rejectedRecord) : item));
       setSelectedVisitor(null);
     } catch (err) {
-      window.alert(extractApiErrorMessage(err, "Failed to reject visitor. Please try again."));
+      { const msg = extractApiErrorMessage(err, "Failed to reject visitor. Please try again."); setApprovalAlert(/already/i.test(msg) ? "Already exists: this visitor has already been decided. Please refresh the list." : msg); }
     }
   };
 
@@ -211,6 +224,13 @@ const VisitorApproval = ({ onNavigate }) => {
           Review visitor passes, advance visit requests, and scheduled appointments before granting plant access.
         </p>
       </div>
+
+      {approvalAlert && (
+        <div style={{ backgroundColor: "#fef2f2", border: "1px solid #fca5a5", color: "#991b1b", borderRadius: "10px", padding: "12px 16px", marginBottom: "16px", fontSize: "13px", fontWeight: 600, display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px" }}>
+          <span>{approvalAlert}</span>
+          <button type="button" onClick={() => setApprovalAlert("")} style={{ background: "none", border: "none", color: "#991b1b", fontWeight: 800, cursor: "pointer", fontSize: "14px" }}>✕</button>
+        </div>
+      )}
 
       {/* If selectedVisitor is truthy, render Full-Page Approval Review Form. Otherwise, render Table & KPIs */}
       {selectedVisitor ? (

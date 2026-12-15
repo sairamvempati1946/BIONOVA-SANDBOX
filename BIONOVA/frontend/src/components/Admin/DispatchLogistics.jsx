@@ -4,7 +4,7 @@ import Sidebar from "../Sidebar.jsx";
 import Header from "../Header.jsx";
 import { formatIndianVehiclePlate, isValidIndianVehiclePlate, validateNotFutureDateTime, validateWeighbridgeSlip } from "../../utils/validation";
 import { formatDateDDMMYYYY, nowLocalDateTimeInputValue } from "../../utils/dateFormat";
-import { apiGet } from "../../utils/api";
+import { apiGet, apiPost, apiPut, extractApiErrorMessage } from "../../utils/api";
 import {
   Truck,
   Plus,
@@ -110,6 +110,10 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
   // Filter / Search states
   const [searchQuery, setSearchQuery] = useState("");
+  // Custom in-app alert banner (replaces native window.alert for duplicate
+  // 409s and surfaces exact backend validation messages) — BN-QA-308.
+  const [formAlert, setFormAlert] = useState("");
+  const stripLeadingZeros = (v) => String(v ?? "").trim().replace(/^(-?)0+(?=\d)/, "$1");
   const [statusFilter, setStatusFilter] = useState("All");
 
   // Form View States (Full Page Form)
@@ -318,11 +322,20 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
         plantLocation: tripForm.plantLocation || plantScope.userPltNm || "",
         id: editingItem ? editingItem.id : undefined
       };
-      const saved = await saveVehicleTripSheet(payload);
-      if (!saved) {
-        alert("Failed to save trip sheet to the database. Please try again.");
+      let saved;
+      try {
+        saved = editingItem
+          ? await apiPut(`/api/dispatch-logistics/trip-sheets/${editingItem.id}`, payload)
+          : await apiPost("/api/dispatch-logistics/trip-sheets", payload);
+      } catch (err) {
+        setFormAlert(extractApiErrorMessage(err, "Failed to save trip sheet to the database. Please try again."));
         return;
       }
+      if (!saved) {
+        setFormAlert("Failed to save trip sheet to the database. Please try again.");
+        return;
+      }
+      setFormAlert("");
       // Show the authoritative saved trip immediately, then refetch.
       setTrips(prev => editingItem
         ? prev.map(t => t.id === saved.id ? saved : t)
@@ -525,7 +538,8 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     const duplicateSlip = weighbridgeSlips.some((s) =>
       String(s.slipNumber || "").trim().toUpperCase() === cleanSlip && String(s.id) !== String(editingItem?.id ?? ""));
     if (duplicateSlip) {
-      alert("Already Exists: a weighbridge slip with this Slip Number already exists. Please use the suggested next slip number.");
+      // Custom in-app alert (BN-QA-308) instead of native window.alert.
+      setFormAlert("Already exists: Weighbridge Slip / Trip entry already exists. Please use the suggested next slip number.");
       return;
     }
     const gross = Number(wbForm.inboundGrossMT);
@@ -565,11 +579,23 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       plantLocation: plantScope.userPltNm || wbForm.plantLocation || "",
       id: editingItem ? editingItem.id : undefined
     };
-    const saved = await saveLogisticsWeighbridgeSlip(payload);
-    if (!saved) {
-      alert("Failed to save weighbridge slip to the database. Please try again.");
+    let saved;
+    try {
+      saved = editingItem
+        ? await apiPut(`/api/dispatch-logistics/weighbridge-slips/${editingItem.id}`, payload)
+        : await apiPost("/api/dispatch-logistics/weighbridge-slips", payload);
+    } catch (err) {
+      const msg = extractApiErrorMessage(err, "Failed to save weighbridge slip to the database. Please try again.");
+      setFormAlert(msg.includes("Already") || msg.toLowerCase().includes("already exists")
+        ? "Already exists: Weighbridge Slip / Trip entry already exists."
+        : msg);
       return;
     }
+    if (!saved) {
+      setFormAlert("Failed to save weighbridge slip to the database. Please try again.");
+      return;
+    }
+    setFormAlert("");
     await loadAllData();
     setFormMode(null);
     setEditingItem(null);
@@ -678,17 +704,28 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       ...tempForm,
       sensorTag: String(tempForm.sensorTag).trim().toUpperCase(),
       currentTempC: Number(cleanNumeric(tempForm.currentTempC)),
+      // Empty string cannot bind to the BE Double field (400) — send null.
+      minThresholdC: String(tempForm.minThresholdC ?? "").trim() === "" ? null : Number(cleanNumeric(tempForm.minThresholdC)),
       maxThresholdC: Number(cleanNumeric(tempForm.maxThresholdC)),
       ambientTempC: Number(cleanNumeric(tempForm.ambientTempC)),
       status,
       plantLocation: plantScope.userPltNm || tempForm.plantLocation || "",
       id: editingItem ? editingItem.id : undefined
     };
-    const saved = await saveTransitTemperatureLog(payload);
-    if (!saved) {
-      alert("Failed to save temperature log to the database. Please try again.");
+    let saved;
+    try {
+      saved = editingItem
+        ? await apiPut(`/api/dispatch-logistics/temperature-logs/${editingItem.id}`, payload)
+        : await apiPost("/api/dispatch-logistics/temperature-logs", payload);
+    } catch (err) {
+      setFormAlert(extractApiErrorMessage(err, "Failed to save temperature log to the database. Please try again."));
       return;
     }
+    if (!saved) {
+      setFormAlert("Failed to save temperature log to the database. Please try again.");
+      return;
+    }
+    setFormAlert("");
     await loadAllData();
     setFormMode(null);
     setEditingItem(null);
@@ -1088,6 +1125,11 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
               </div>
 
               <form onSubmit={handleSaveTrip}>
+                {formAlert && (
+                  <div style={{ backgroundColor: "#fef2f2", border: "1px solid #fca5a5", color: "#991b1b", borderRadius: "8px", padding: "10px 14px", marginBottom: "14px", fontSize: "13px", fontWeight: 600 }}>
+                    {formAlert}
+                  </div>
+                )}
                 <div className="sco-form-grid">
                   <div className="sco-form-group">
                     <label>Trip Sheet # <span className="required">*</span></label>
@@ -1336,6 +1378,11 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
               </div>
 
               <form onSubmit={handleSaveWeighbridge}>
+                {formAlert && (
+                  <div style={{ backgroundColor: "#fef2f2", border: "1px solid #fca5a5", color: "#991b1b", borderRadius: "8px", padding: "10px 14px", marginBottom: "14px", fontSize: "13px", fontWeight: 600 }}>
+                    {formAlert}
+                  </div>
+                )}
                 <div className="sco-form-grid">
                   <div className="sco-form-group">
                     <label>Weighbridge Slip # <span className="required">*</span></label>
@@ -1448,6 +1495,11 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
               </div>
 
               <form onSubmit={handleSaveTemp}>
+                {formAlert && (
+                  <div style={{ backgroundColor: "#fef2f2", border: "1px solid #fca5a5", color: "#991b1b", borderRadius: "8px", padding: "10px 14px", marginBottom: "14px", fontSize: "13px", fontWeight: 600 }}>
+                    {formAlert}
+                  </div>
+                )}
                 <div className="sco-form-grid">
                   <div className="sco-form-group">
                     <label>Sensor Tag ID <span className="required">*</span></label>
@@ -1497,6 +1549,18 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       required
                       value={tempForm.currentTempC}
                       onChange={(e) => setTempForm({ ...tempForm, currentTempC: e.target.value })}
+                      onBlur={(e) => setTempForm(prev => ({ ...prev, currentTempC: stripLeadingZeros(e.target.value) }))}
+                    />
+                  </div>
+
+                  <div className="sco-form-group">
+                    <label>Minimum Allowed Safe Temp (°C)</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      value={tempForm.minThresholdC ?? ""}
+                      onChange={(e) => setTempForm({ ...tempForm, minThresholdC: e.target.value })}
+                      onBlur={(e) => setTempForm(prev => ({ ...prev, minThresholdC: stripLeadingZeros(e.target.value) }))}
                     />
                   </div>
 
@@ -1508,6 +1572,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       required
                       value={tempForm.maxThresholdC}
                       onChange={(e) => setTempForm({ ...tempForm, maxThresholdC: e.target.value })}
+                      onBlur={(e) => setTempForm(prev => ({ ...prev, maxThresholdC: stripLeadingZeros(e.target.value) }))}
                     />
                   </div>
 
@@ -1519,6 +1584,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       required
                       value={tempForm.ambientTempC}
                       onChange={(e) => setTempForm({ ...tempForm, ambientTempC: e.target.value })}
+                      onBlur={(e) => setTempForm(prev => ({ ...prev, ambientTempC: stripLeadingZeros(e.target.value) }))}
                     />
                   </div>
                 </div>

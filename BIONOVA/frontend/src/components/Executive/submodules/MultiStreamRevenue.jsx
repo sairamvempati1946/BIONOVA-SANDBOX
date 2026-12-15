@@ -26,6 +26,22 @@ import {
 import { getRevenueRecords, saveRevenueRecord, deleteRevenueRecord } from "./executiveApi";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { fetchActivePlants } from "../../../utils/plantContext";
+import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
+
+// DD-MM-YYYY typing mask + strict real-calendar conversion to ISO for storage.
+const formatDmyInput = (v) => {
+  const d = String(v || "").replace(/\D/g, "").slice(0, 8);
+  if (d.length <= 2) return d;
+  if (d.length <= 4) return `${d.slice(0, 2)}-${d.slice(2)}`;
+  return `${d.slice(0, 2)}-${d.slice(2, 4)}-${d.slice(4)}`;
+};
+const parseDmyToIso = (v) => {
+  const m = String(v || "").trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (!m) return null;
+  const date = new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+  if (date.getFullYear() !== Number(m[3]) || date.getMonth() + 1 !== Number(m[2]) || date.getDate() !== Number(m[1])) return null;
+  return `${m[3]}-${m[2]}-${m[1]}`;
+};
 
 const INITIAL_TRANSACTIONS = [];
 
@@ -102,7 +118,11 @@ const MultiStreamRevenue = () => {
   const handleOpenModal = (item = null) => {
     if (item) {
       setEditingItem(item);
-      setFormData(item);
+      setFormData({
+        ...item,
+        invoiceDate: item.invoiceDate ? formatDateDDMMYYYY(item.invoiceDate) : "",
+        dueDate: item.dueDate ? formatDateDDMMYYYY(item.dueDate) : ""
+      });
     } else {
       setEditingItem(null);
       const currentYear = new Date().getFullYear();
@@ -116,9 +136,9 @@ const MultiStreamRevenue = () => {
         stream: "",
         offtaker: "",
         volume: "",
-        unitRate: "₹76.00 / kg",
+        unitRate: "",
         amount: "",
-        invoiceDate: new Date().toISOString().split("T")[0],
+        invoiceDate: formatDateDDMMYYYY(new Date()),
         dueDate: "",
         paymentStatus: "",
         utr: "",
@@ -157,9 +177,21 @@ const MultiStreamRevenue = () => {
       alert("Already Exists: an invoice with this UTR reference / Invoice ID is already recorded.");
       return;
     }
+    const invoiceIso = formData.invoiceDate ? parseDmyToIso(formData.invoiceDate) : "";
+    if (formData.invoiceDate && !invoiceIso) {
+      alert("Invoice Date must be a valid date in DD-MM-YYYY format.");
+      return;
+    }
+    const dueIso = formData.dueDate ? parseDmyToIso(formData.dueDate) : "";
+    if (formData.dueDate && !dueIso) {
+      alert("Due Date must be a valid date in DD-MM-YYYY format.");
+      return;
+    }
     const cleanItem = {
       ...formData,
-      amount: Number(formData.amount)
+      amount: Number(formData.amount),
+      invoiceDate: invoiceIso,
+      dueDate: dueIso
     };
 
     try {
@@ -198,7 +230,7 @@ const MultiStreamRevenue = () => {
     const rows = filteredTransactions
       .map(
         (t) =>
-          `"${t.id}","${t.stream}","${t.offtaker}","${t.volume}","${t.unitRate}","${t.amount}","${t.invoiceDate}","${t.dueDate}","${t.paymentStatus}","${t.utr}","${t.plant}"`
+          `"${t.id}","${t.stream}","${t.offtaker}","${t.volume}","${t.unitRate}","${t.amount}","${formatDateDDMMYYYY(t.invoiceDate)}","${formatDateDDMMYYYY(t.dueDate)}","${t.paymentStatus}","${t.utr}","${t.plant}"`
       )
       .join("\n");
     const blob = new Blob([headers + rows], { type: "text/csv" });
@@ -426,24 +458,28 @@ const MultiStreamRevenue = () => {
 
                 <div>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                    Invoice Date
+                    Invoice Date (DD-MM-YYYY)
                   </label>
                   <input
-                    type="date"
+                    type="text"
+                    placeholder="DD-MM-YYYY"
+                    maxLength={10}
                     value={formData.invoiceDate}
-                    onChange={(e) => setFormData({ ...formData, invoiceDate: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, invoiceDate: formatDmyInput(e.target.value) })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   />
                 </div>
 
                 <div>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
-                    Due Date
+                    Due Date (DD-MM-YYYY)
                   </label>
                   <input
-                    type="date"
+                    type="text"
+                    placeholder="DD-MM-YYYY"
+                    maxLength={10}
                     value={formData.dueDate}
-                    onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
+                    onChange={(e) => setFormData({ ...formData, dueDate: formatDmyInput(e.target.value) })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   />
                 </div>
@@ -762,9 +798,9 @@ const MultiStreamRevenue = () => {
                       </div>
                     </td>
                     <td>
-                      <div style={{ fontSize: "12px", color: "#0f172a" }}>Inv: {t.invoiceDate}</div>
+                      <div style={{ fontSize: "12px", color: "#0f172a" }}>Inv: {formatDateDDMMYYYY(t.invoiceDate)}</div>
                       <div style={{ fontSize: "11px", color: t.paymentStatus === "Overdue" ? "#dc2626" : "#64748b" }}>
-                        Due: {t.dueDate}
+                        Due: {formatDateDDMMYYYY(t.dueDate)}
                       </div>
                     </td>
                     <td>
@@ -818,7 +854,7 @@ const MultiStreamRevenue = () => {
                       {k.replace(/([A-Z])/g, " $1").replace(/_/g, " ")}
                     </div>
                     <div style={{ fontSize: "13.5px", fontWeight: "600", color: "#0f172a", wordBreak: "break-word" }}>
-                      {String(v)}
+                      {k === "invoiceDate" || k === "dueDate" ? formatDateDDMMYYYY(v) : String(v)}
                     </div>
                   </div>
                 ))}

@@ -30,8 +30,10 @@ import { extractApiErrorMessage } from "../../../utils/api";
 import { validateGovtId } from "../../../utils/validation";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const VisitorList = ({ onNavigate }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const plantScope = getUserPlantScope();
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
@@ -71,7 +73,7 @@ const VisitorList = ({ onNavigate }) => {
       const idValue = sep >= 0 ? storedId.slice(sep + 1).trim() : storedId;
       const check = validateGovtId(idType, idValue, { required: true });
       if (!check.valid) {
-        alert(check.message);
+        showAlert(check.message);
         return;
       }
     }
@@ -95,7 +97,7 @@ const VisitorList = ({ onNavigate }) => {
       const saved = await apiUpdateVisitorRecord(id, target);
       setVisitors(prev => prev.map(v => v.id === id ? (saved || target) : v));
     } catch (err) {
-      alert(extractApiErrorMessage(err, "Failed to update visitor status. Please try again."));
+      showAlert(extractApiErrorMessage(err, "Failed to update visitor status. Please try again."));
     }
   };
 
@@ -160,6 +162,8 @@ const VisitorList = ({ onNavigate }) => {
 
   return (
     <div className="vm-submodule-container">
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Header */}
       <div className="vm-section-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "16px" }}>
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>

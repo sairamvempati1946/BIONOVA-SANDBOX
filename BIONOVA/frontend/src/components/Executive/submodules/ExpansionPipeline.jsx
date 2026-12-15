@@ -24,6 +24,7 @@ import {
 import { getPipelineProjects, savePipelineProject, deletePipelineProject } from "./executiveApi";
 import { extractApiErrorMessage } from "../../../utils/api";
 import TableActionMenu from "../../TableActionMenu.jsx";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const INITIAL_PROJECTS = [];
 
@@ -53,6 +54,7 @@ const parseDateDDMMYYYY = (value) => {
 };
 
 const ExpansionPipeline = () => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const [projects, setProjects] = useState(INITIAL_PROJECTS);
 
   useEffect(() => {
@@ -133,28 +135,28 @@ const ExpansionPipeline = () => {
   const handleSaveProject = async (e) => {
     e.preventDefault();
     if (!formData.name || !formData.location) {
-      alert("Please provide Project Name and Location.");
+      showAlert("Please provide Project Name and Location.");
       return;
     }
     if (!formData.targetCommissioning) {
-      alert("Please select Target Commissioning Date.");
+      showAlert("Please select Target Commissioning Date.");
       return;
     }
     const commissioningIso = parseDateDDMMYYYY(formData.targetCommissioning);
     if (!commissioningIso) {
-      alert("Target Commissioning Date must use DD-MM-YYYY format and be a valid date.");
+      showAlert("Target Commissioning Date must use DD-MM-YYYY format and be a valid date.");
       return;
     }
     if (!formData.leadPM || !formData.leadPM.trim()) {
-      alert("Please enter Lead Project Manager.");
+      showAlert("Please enter Lead Project Manager.");
       return;
     }
     if (!formData.stage) {
-      alert("Operational Stage is mandatory. Please select the Current Execution Stage.");
+      showAlert("Operational Stage is mandatory. Please select the Current Execution Stage.");
       return;
     }
     if (formData.completionPct === "" || formData.completionPct === null || formData.completionPct === undefined || isNaN(Number(formData.completionPct)) || Number(formData.completionPct) < 0 || Number(formData.completionPct) > 100) {
-      alert("Milestone Progress (Completion %) is mandatory and must be between 0 and 100.");
+      showAlert("Milestone Progress (Completion %) is mandatory and must be between 0 and 100.");
       return;
     }
 
@@ -169,7 +171,7 @@ const ExpansionPipeline = () => {
         )
       );
       if (duplicateProject) {
-        alert("Already Exists: a project with this name / Project Code is already in the Expansion Pipeline.");
+        showAlert("Already Exists: a project with this name / Project Code is already in the Expansion Pipeline.");
         return;
       }
       const payload = { ...formData, targetCommissioning: commissioningIso, completionPct: Number(formData.completionPct) };
@@ -186,24 +188,24 @@ const ExpansionPipeline = () => {
       setIsModalOpen(false);
     } catch (err) {
       console.error("Failed to save pipeline project:", err);
-      alert(String(err?.message || "").includes("Already Exists")
+      showAlert(String(err?.message || "").includes("Already Exists")
         ? "Already Exists: a project with this name / Project Code is already in the Expansion Pipeline."
         : extractApiErrorMessage(err, "Failed to save project to database. Please try again."));
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = (id) => {
     const project = projects.find((p) => String(p.id) === String(id));
     const label = project?.name || project?.projectCode || id;
-    if (window.confirm(`Are you sure you want to remove project "${label}" from pipeline?`)) {
+    askConfirm(`Are you sure you want to remove project "${label}" from pipeline?`, async () => {
       try {
         await deletePipelineProject(id);
         setProjects((prev) => prev.filter((p) => String(p.id) !== String(id)));
       } catch (err) {
         console.warn(err);
-        alert(`Failed to delete project "${label}". Please try again.`);
+        showAlert(`Failed to delete project "${label}". Please try again.`);
       }
-    }
+    }, { title: "Remove Pipeline Project", confirmText: "Delete" });
   };
 
   const handleExportCSV = () => {
@@ -224,6 +226,8 @@ const ExpansionPipeline = () => {
 
   return (
     <div style={{ paddingBottom: "30px" }}>
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Title & Banner */}
       <div className="exec-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "16px" }}>
         <p className="exec-subtitle" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>

@@ -243,7 +243,21 @@ public class ExecutiveController {
         return revenueRepository.findAll();
     }
 
-    private void assertRevenueNotDuplicate(String utr, String invoiceCode, Long excludeId) {
+    private static String normRevText(String v) {
+        return v == null ? "" : v.trim().toLowerCase();
+    }
+
+    private static String normRevDate(String v) {
+        if (v == null) return "";
+        String s = v.trim();
+        if (s.matches("\\d{2}-\\d{2}-\\d{4}")) {
+            return s.substring(6) + "-" + s.substring(3, 5) + "-" + s.substring(0, 2);
+        }
+        return s.length() > 10 ? s.substring(0, 10) : s;
+    }
+
+    private void assertRevenueNotDuplicate(String utr, String invoiceCode, String offtaker,
+                                           String stream, String plant, String invoiceDate, Long excludeId) {
         String cleanUtr = utr == null ? "" : utr.trim();
         String cleanCode = invoiceCode == null ? "" : invoiceCode.trim();
         boolean dupUtr = !cleanUtr.isEmpty() && (excludeId == null
@@ -260,6 +274,26 @@ public class ExecutiveController {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Already Exists: an invoice with this Invoice ID already exists.");
         }
+        // Duplicate combination: Offtaker + Revenue Stream + Plant Facility + Invoice Date.
+        // Compared normalized (trim/case, DD-MM-YYYY vs ISO dates) so legacy rows
+        // stored in either date format still match; only counts when all four
+        // fields are present.
+        String nOfftaker = normRevText(offtaker);
+        String nStream = normRevText(stream);
+        String nPlant = normRevText(plant);
+        String nDate = normRevDate(invoiceDate);
+        if (!nOfftaker.isEmpty() && !nStream.isEmpty() && !nPlant.isEmpty() && !nDate.isEmpty()) {
+            boolean dupCombo = revenueRepository.findAll().stream()
+                    .filter(r -> excludeId == null || !excludeId.equals(r.getId()))
+                    .anyMatch(r -> normRevText(r.getOfftaker()).equals(nOfftaker)
+                            && normRevText(r.getStream()).equals(nStream)
+                            && normRevText(r.getPlant()).equals(nPlant)
+                            && normRevDate(r.getInvoiceDate()).equals(nDate));
+            if (dupCombo) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Already Exists: Duplicate entry warning: a revenue record with the same Offtaker, Revenue Stream, Plant Facility and Invoice Date already exists.");
+            }
+        }
     }
 
     @PostMapping("/revenue")
@@ -268,13 +302,13 @@ public class ExecutiveController {
         if (rev.getInvoiceCode() == null || rev.getInvoiceCode().isEmpty()) {
             rev.setInvoiceCode(nextCode("REV", revenueRepository.findAll().stream().map(ExecutiveRevenueRecord::getInvoiceCode).toList()));
         }
-        assertRevenueNotDuplicate(rev.getUtr(), rev.getInvoiceCode(), null);
+        assertRevenueNotDuplicate(rev.getUtr(), rev.getInvoiceCode(), rev.getOfftaker(), rev.getStream(), rev.getPlant(), rev.getInvoiceDate(), null);
         return ResponseEntity.ok(revenueRepository.save(rev));
     }
 
     @PutMapping("/revenue/{id}")
     public ResponseEntity<ExecutiveRevenueRecord> updateRevenue(@PathVariable Long id, @RequestBody ExecutiveRevenueRecord updated) {
-        assertRevenueNotDuplicate(updated.getUtr(), null, id);
+        assertRevenueNotDuplicate(updated.getUtr(), null, updated.getOfftaker(), updated.getStream(), updated.getPlant(), updated.getInvoiceDate(), id);
         return revenueRepository.findById(id).map(r -> {
             r.setStream(updated.getStream());
             r.setOfftaker(updated.getOfftaker());

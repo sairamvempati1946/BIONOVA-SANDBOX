@@ -27,6 +27,7 @@ import { getEscrowAccounts, saveEscrowAccount, deleteEscrowAccount } from "./exe
 import { extractApiErrorMessage } from "../../../utils/api";
 import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
 import TableActionMenu from "../../TableActionMenu.jsx";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const INITIAL_ESCROWS = [];
 
@@ -46,6 +47,7 @@ const CATEGORIES = [
 ];
 
 const EscrowFinancing = () => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const [viewRecord, setViewRecord] = useState(null);
   const [escrows, setEscrows] = useState(INITIAL_ESCROWS);
 
@@ -123,15 +125,15 @@ const EscrowFinancing = () => {
   const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.title || !formData.accountNo) {
-      alert("Please provide Escrow Title and Account Number.");
+      showAlert("Please provide Escrow Title and Account Number.");
       return;
     }
     if (!/^\d{9,18}$/.test(formData.accountNo.trim())) {
-      alert("Bank Account Number must be 9 to 18 digits (numbers only).");
+      showAlert("Bank Account Number must be 9 to 18 digits (numbers only).");
       return;
     }
     if (!formData.signatory || !formData.signatory.trim()) {
-      alert("Please enter Signatory Authority.");
+      showAlert("Please enter Signatory Authority.");
       return;
     }
     const availableBalance = Number(formData.balance);
@@ -139,13 +141,13 @@ const EscrowFinancing = () => {
     const cumulativeOutflow = Number(formData.outflow);
     if (![availableBalance, cumulativeInflow, cumulativeOutflow].every(Number.isFinite)
       || [availableBalance, cumulativeInflow, cumulativeOutflow].some((n) => n < 0)) {
-      alert("Inflow, Outflow and Balance must be numbers greater than or equal to 0.");
+      showAlert("Inflow, Outflow and Balance must be numbers greater than or equal to 0.");
       return;
     }
     // Balance should broadly reconcile with inflow − outflow (allow tolerance
     // for opening balances/fees); warn instead of blocking legitimate escrows.
     if (cumulativeInflow > 0 && Math.abs(availableBalance - (cumulativeInflow - cumulativeOutflow)) > Math.max(1, cumulativeInflow * 0.5)) {
-      alert("Note: Available Balance differs significantly from Inflow − Outflow. Please confirm an opening balance/fees explain the difference; saving anyway.");
+      showAlert("Note: Available Balance differs significantly from Inflow − Outflow. Please confirm an opening balance/fees explain the difference; saving anyway.");
     }
     const cleanItem = {
       ...formData,
@@ -166,21 +168,21 @@ const EscrowFinancing = () => {
       setIsModalOpen(false);
     } catch (err) {
       console.warn(err);
-      alert(extractApiErrorMessage(err, "Failed to save escrow account. Please try again."));
+      showAlert(extractApiErrorMessage(err, "Failed to save escrow account. Please try again."));
     }
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm(`Delete escrow record ${id}?`)) {
+  const handleDelete = (id) => {
+    askConfirm(`Delete escrow record ${id}?`, async () => {
       const escrow = escrows.find((e) => String(e.id) === String(id));
       try {
         await deleteEscrowAccount(escrow?.dbId ?? id);
         setEscrows((prev) => prev.filter((e) => String(e.id) !== String(id)));
       } catch (err) {
         console.warn(err);
-        alert(`Failed to delete escrow record ${id}. Please try again.`);
+        showAlert(`Failed to delete escrow record ${id}. Please try again.`);
       }
-    }
+    }, { title: "Delete Escrow Record", confirmText: "Delete" });
   };
 
   const handleExportCSV = () => {
@@ -201,6 +203,8 @@ const EscrowFinancing = () => {
 
   return (
     <div style={{ paddingBottom: "30px" }}>
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Title & Banner */}
       <div className="exec-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "16px" }}>
         <p className="exec-subtitle" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>

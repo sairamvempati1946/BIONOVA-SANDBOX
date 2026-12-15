@@ -43,6 +43,7 @@ import {
   validateUdyam,
   validateEmail
 } from "../../../utils/validation";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const INITIAL_VENDORS = [];
 
@@ -78,6 +79,7 @@ const GRADES = [
 ];
 
 const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const perm = propPerm || getScreenPermission("VENDOR_MANAGEMENT");
   const plantScope = getUserPlantScope();
   const [plants, setPlants] = useState([]);
@@ -273,38 +275,38 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.vendorCode?.trim()) {
-      alert("Please enter a Vendor Code.");
+      showAlert("Please enter a Vendor Code.");
       return;
     }
     if (!formData.name?.trim()) {
-      alert("Please enter Company Legal Name.");
+      showAlert("Please enter Company Legal Name.");
       return;
     }
     if (!/^[A-Za-z\s]+$/.test(formData.name.trim())) {
-      alert("Company Legal Name may contain letters and spaces only.");
+      showAlert("Company Legal Name may contain letters and spaces only.");
       return;
     }
 
     const gstinCheck = validateGstin(formData.gstin, { required: true });
     if (!gstinCheck.valid) {
-      alert(gstinCheck.message);
+      showAlert(gstinCheck.message);
       return;
     }
 
     const panCheck = validatePan(formData.panNo, { required: true });
     if (!panCheck.valid) {
-      alert(panCheck.message);
+      showAlert(panCheck.message);
       return;
     }
 
     const udyamCheck = validateUdyam(formData.udyamRegNo, { required: false });
     if (!udyamCheck.valid) {
-      alert(udyamCheck.message);
+      showAlert(udyamCheck.message);
       return;
     }
 
     if (!formData.slaStatus) {
-      alert("Please select SLA Health Status.");
+      showAlert("Please select SLA Health Status.");
       return;
     }
 
@@ -339,26 +341,26 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
 
     const phoneCheck = validateIndianMobile(formData.phone, { required: false });
     if (!phoneCheck.valid) {
-      alert(phoneCheck.message);
+      showAlert(phoneCheck.message);
       return;
     }
 
     const emailCheck = validateEmail(formData.email, { required: false });
     if (!emailCheck.valid) {
-      alert(emailCheck.message);
+      showAlert(emailCheck.message);
       return;
     }
 
     if (formData.creditLimit !== "" && Number(formData.creditLimit) < 0) {
-      alert("Approved Credit Limit cannot be negative.");
+      showAlert("Approved Credit Limit cannot be negative.");
       return;
     }
     if (formData.ratingStars !== "" && (Number(formData.ratingStars) < 1 || Number(formData.ratingStars) > 5)) {
-      alert("Star Quality Rating must be between 1.0 and 5.0.");
+      showAlert("Star Quality Rating must be between 1.0 and 5.0.");
       return;
     }
     if (formData.onTimeDeliveryRate !== "" && (Number(formData.onTimeDeliveryRate) < 0 || Number(formData.onTimeDeliveryRate) > 100)) {
-      alert("On-Time Delivery Rate must be between 0% and 100%.");
+      showAlert("On-Time Delivery Rate must be between 0% and 100%.");
       return;
     }
 
@@ -1337,6 +1339,8 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
 
                       return (
                         <tr key={vendor.id} className="vnd-vendor-row">
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
                           {/* Name & Contact */}
                           <td>
                             <div style={{ fontWeight: "700", color: "#0f172a", fontSize: "13.5px" }}>

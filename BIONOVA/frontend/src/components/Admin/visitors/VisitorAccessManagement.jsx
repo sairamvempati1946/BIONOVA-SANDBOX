@@ -21,6 +21,7 @@ import {
   apiUpdateVisitorRecord
 } from "./visitorData";
 import { extractApiErrorMessage } from "../../../utils/api";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 // Canonical zone names (from INITIAL_ZONES) plus legacy short-name aliases
 // written by older screens, so grants/revokes operate on one consistent set.
@@ -47,6 +48,7 @@ const hasZone = (v, col) => {
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
 const VisitorAccessManagement = ({ onNavigate }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const plantScope = getUserPlantScope();
   const [zones] = useState(INITIAL_ZONES);
   const [visitors, setVisitors] = useState(() =>
@@ -68,7 +70,7 @@ const VisitorAccessManagement = ({ onNavigate }) => {
   const toggleZonePermission = async (visitor, col) => {
     if (!visitor || typeof visitor.id !== "number") return;
     if (visitor.status !== "Checked-In" && visitor.status !== "Pending Approval") {
-      alert("Zone permissions can only be changed for visitors with status Checked-In or Pending Approval.");
+      showAlert("Zone permissions can only be changed for visitors with status Checked-In or Pending Approval.");
       return;
     }
     const currentZones = zoneSet(visitor);
@@ -81,7 +83,7 @@ const VisitorAccessManagement = ({ onNavigate }) => {
       const saved = await apiUpdateVisitorRecord(visitor.id, updatedRecord);
       setVisitors(prev => prev.map(v => v.id === visitor.id ? (saved || updatedRecord) : v));
     } catch (err) {
-      alert(extractApiErrorMessage(err, "Failed to update zone permission. Please try again."));
+      showAlert(extractApiErrorMessage(err, "Failed to update zone permission. Please try again."));
     }
   };
 
@@ -116,6 +118,8 @@ const VisitorAccessManagement = ({ onNavigate }) => {
           ).length;
           return (
             <div key={z.id} className="col-12 col-md-6 col-lg-4">
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
               <div
                 className="vm-card p-3 h-100"
                 style={{ borderLeft: `4px solid ${z.color}` }}

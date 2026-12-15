@@ -35,10 +35,12 @@ import {
   generateLiveSkuPreview,
   allocateBackendSku
 } from "./skuService";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const STORAGE_KEY = "bionova_fasteners_hardware_v1";
 
 const FastenersHardware = ({ screenPerm }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const [fasteners, setFasteners] = useState([]);
 
   useEffect(() => {
@@ -226,16 +228,16 @@ const FastenersHardware = ({ screenPerm }) => {
   };
 
   const handleDelete = (id) => {
-    if (window.confirm("Are you sure you want to delete this structural fastener record?")) {
+    askConfirm("Are you sure you want to delete this structural fastener record?", async () => {
       deleteFastener(id).catch(err => console.warn(err));
       setFasteners(fasteners.filter(f => f.id !== id));
-    }
+    }, { title: "Delete Fastener Record", confirmText: "Delete" });
   };
 
   const handleSaveForm = async (e) => {
     e.preventDefault();
     if (!formData.name?.trim()) {
-      alert("Please enter a fastener name.");
+      showAlert("Please enter a fastener name.");
       return;
     }
 
@@ -258,7 +260,7 @@ const FastenersHardware = ({ screenPerm }) => {
       };
       const res = await saveFastener(cleanItem).catch(() => null);
       if (!res || !res.id) {
-        alert("Failed to save fastener to the database. Please try again.");
+        showAlert("Failed to save fastener to the database. Please try again.");
         return;
       }
       setFasteners(prev => [res, ...prev.filter(f => f.id !== res.id)]);
@@ -283,11 +285,11 @@ const FastenersHardware = ({ screenPerm }) => {
           setFasteners(prev => prev.map(f => f.id === selectedFastener.id ? res : f));
           setIsModalOpen(false);
         } else {
-          alert("Failed to update fastener in database. Please try again.");
+          showAlert("Failed to update fastener in database. Please try again.");
         }
       } catch (err) {
         console.error("Failed to update fastener:", err);
-        alert("Failed to update fastener in database. Please try again.");
+        showAlert("Failed to update fastener in database. Please try again.");
       }
     }
   };
@@ -958,6 +960,8 @@ const FastenersHardware = ({ screenPerm }) => {
                       const isLow = item.currentStock <= item.reorderThreshold;
                       return (
                         <tr key={item.id}>
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
                           <td>
                             <div style={{ fontWeight: "700", color: "#0f172a" }}>{item.name}</div>
                             <div style={{ fontSize: "12px", color: "#64748b", fontFamily: "monospace" }}>{item.sku}</div>
@@ -1139,7 +1143,7 @@ const FastenersHardware = ({ screenPerm }) => {
               <button
                 type="button"
                 className="inv-btn-primary"
-                onClick={() => alert(`Downloading verified MTC certificate: ${selectedFastener.mtcFileName || 'MTC_Cert.pdf'}`)}
+                onClick={() => showAlert(`Downloading verified MTC certificate: ${selectedFastener.mtcFileName || 'MTC_Cert.pdf'}`)}
               >
                 <Download size={15} />
                 Download Certified MTC PDF

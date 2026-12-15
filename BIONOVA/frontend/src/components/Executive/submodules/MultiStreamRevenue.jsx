@@ -27,6 +27,7 @@ import { getRevenueRecords, saveRevenueRecord, deleteRevenueRecord } from "./exe
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { fetchActivePlants } from "../../../utils/plantContext";
 import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 // DD-MM-YYYY typing mask + strict real-calendar conversion to ISO for storage.
 const formatDmyInput = (v) => {
@@ -54,6 +55,7 @@ const STREAMS = [
 ];
 
 const MultiStreamRevenue = () => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const [viewRecord, setViewRecord] = useState(null);
   const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS);
   const [plants, setPlants] = useState([]);
@@ -73,6 +75,7 @@ const MultiStreamRevenue = () => {
   const [statusFilter, setStatusFilter] = useState("All");
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
+  const [formWarning, setFormWarning] = useState("");
 
   const [formData, setFormData] = useState({
     id: "",
@@ -116,6 +119,7 @@ const MultiStreamRevenue = () => {
   const tipTotal = transactions.filter((t) => String(t.stream || "").includes("Tipping")).reduce((s, t) => s + Number(t.amount || 0), 0);
 
   const handleOpenModal = (item = null) => {
+    setFormWarning("");
     if (item) {
       setEditingItem(item);
       setFormData({
@@ -150,41 +154,59 @@ const MultiStreamRevenue = () => {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    setFormWarning("");
     if (!formData.offtaker || !formData.amount) {
-      alert("Please provide Offtaker and Amount.");
+      showAlert("Please provide Offtaker and Amount.");
       return;
     }
     if (!formData.paymentStatus) {
-      alert("Payment Status is mandatory. Please select a Payment Status.");
+      showAlert("Payment Status is mandatory. Please select a Payment Status.");
       return;
     }
     if (!formData.utr || !formData.utr.trim()) {
-      alert("Please enter Bank UTR Reference.");
+      showAlert("Please enter Bank UTR Reference.");
       return;
     }
     const cleanUtr = String(formData.utr).trim().toLowerCase();
     const cleanInvoiceId = String(formData.id || "").trim().toLowerCase();
+    const normText = (v) => String(v || "").trim().toLowerCase();
+    const normDateKey = (v) => {
+      const s = String(v || "").trim();
+      return parseDmyToIso(s) || s.slice(0, 10);
+    };
+    const isSelfRecord = (t) => editingItem
+      ? String(t.dbId ?? t.id) === String(editingItem.dbId ?? editingItem.id)
+      : false;
     const duplicate = transactions.some((t) => {
-      const isSelf = editingItem
-        ? String(t.dbId ?? t.id) === String(editingItem.dbId ?? editingItem.id)
-        : false;
-      if (isSelf) return false;
+      if (isSelfRecord(t)) return false;
       const dupUtr = cleanUtr && String(t.utr || "").trim().toLowerCase() === cleanUtr;
       const dupInvoice = cleanInvoiceId && String(t.id || "").trim().toLowerCase() === cleanInvoiceId;
       return dupUtr || dupInvoice;
     });
-    if (duplicate) {
-      alert("Already Exists: an invoice with this UTR reference / Invoice ID is already recorded.");
+    const comboComplete = normText(formData.offtaker) && normText(formData.stream)
+      && normText(formData.plant) && normDateKey(formData.invoiceDate);
+    const dupCombo = comboComplete && transactions.some((t) =>
+      !isSelfRecord(t)
+      && normText(t.offtaker) === normText(formData.offtaker)
+      && normText(t.stream) === normText(formData.stream)
+      && normText(t.plant) === normText(formData.plant)
+      && normDateKey(t.invoiceDate) === normDateKey(formData.invoiceDate));
+    if (duplicate || dupCombo) {
+      const msg = dupCombo && !duplicate
+        ? "Duplicate entry warning: A revenue record with the same Offtaker, Revenue Stream, Plant Facility and Invoice Date already exists."
+        : "Already Exists: an invoice with this UTR reference / Invoice ID is already recorded. Duplicate entry warning: A revenue record with these details already exists.";
+      setFormWarning(msg);
+      showAlert(msg);
       return;
     }
     const invoiceIso = formData.invoiceDate ? parseDmyToIso(formData.invoiceDate) : "";
     if (formData.invoiceDate && !invoiceIso) {
-      alert("Invoice Date must be a valid date in DD-MM-YYYY format.");
+      showAlert("Invoice Date must be a valid date in DD-MM-YYYY format.");
       return;
     }
     const dueIso = formData.dueDate ? parseDmyToIso(formData.dueDate) : "";
     if (formData.dueDate && !dueIso) {
-      alert("Due Date must be a valid date in DD-MM-YYYY format.");
+      showAlert("Due Date must be a valid date in DD-MM-YYYY format.");
       return;
     }
     const cleanItem = {
@@ -205,14 +227,21 @@ const MultiStreamRevenue = () => {
       setIsModalOpen(false);
     } catch (err) {
       console.warn(err);
-      alert(String(err?.message || "").includes("Already Exists")
-        ? "Already Exists: an invoice with this UTR reference / Invoice ID is already recorded."
-        : "Failed to save revenue record to database. Please try again.");
+      const backendMsg = String(err?.message || "");
+      if (backendMsg.includes("Already Exists") || backendMsg.includes("Duplicate")) {
+        const msg = backendMsg.includes("Duplicate entry warning")
+          ? "Duplicate entry warning: A revenue record with these details already exists."
+          : "Already Exists: an invoice with this UTR reference / Invoice ID is already recorded. Duplicate entry warning: A revenue record with these details already exists.";
+        setFormWarning(msg);
+        showAlert(msg);
+      } else {
+        showAlert("Failed to save revenue record to database. Please try again.");
+      }
     }
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm(`Are you sure you want to delete revenue invoice ${id}?`)) {
+  const handleDelete = (id) => {
+    askConfirm(`Are you sure you want to delete revenue invoice ${id}?`, async () => {
       const trans = transactions.find((t) => String(t.id) === String(id));
       const dbId = trans?.dbId ?? trans?.id ?? id;
       try {
@@ -220,9 +249,9 @@ const MultiStreamRevenue = () => {
         setTransactions((prev) => prev.filter((t) => String(t.id) !== String(id)));
       } catch (err) {
         console.warn(err);
-        alert(`Failed to delete revenue invoice ${id}. Please try again.`);
+        showAlert(`Failed to delete revenue invoice ${id}. Please try again.`);
       }
-    }
+    }, { title: "Delete Revenue Record", confirmText: "Delete" });
   };
 
   const handleExportCSV = () => {
@@ -253,6 +282,8 @@ const MultiStreamRevenue = () => {
 
   return (
     <div style={{ paddingBottom: "30px" }}>
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Title & Banner */}
       <div className="exec-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "16px" }}>
         <p className="exec-subtitle" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
@@ -322,6 +353,30 @@ const MultiStreamRevenue = () => {
           </div>
 
           <form onSubmit={handleSave} className="exec-form-body" style={{ padding: "28px" }}>
+            {formWarning && (
+              <div
+                role="alert"
+                style={{
+                  display: "flex", alignItems: "flex-start", gap: "12px",
+                  backgroundColor: "#fef2f2", border: "1px solid #fca5a5",
+                  borderLeft: "6px solid #dc2626", borderRadius: "10px",
+                  padding: "14px 16px", marginBottom: "20px"
+                }}
+              >
+                <div style={{ fontSize: "22px", lineHeight: 1, color: "#dc2626", fontWeight: 800 }}>!</div>
+                <div style={{ flex: 1, fontSize: "13.5px", fontWeight: 600, color: "#7f1d1d", lineHeight: 1.5 }}>
+                  {formWarning}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFormWarning("")}
+                  style={{ background: "none", border: "none", color: "#991b1b", fontWeight: 800, cursor: "pointer", fontSize: "15px", padding: "2px 4px" }}
+                  aria-label="Dismiss warning"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
             {/* Section 1: Invoice & Offtaker Details */}
             <div className="exec-form-section" style={{
               marginBottom: "28px",

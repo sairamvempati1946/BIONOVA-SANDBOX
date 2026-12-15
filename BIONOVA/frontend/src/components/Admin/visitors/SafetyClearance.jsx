@@ -23,6 +23,7 @@ import {
 } from "./visitorData";
 import { getUserPlantScope, filterRecordsByPlant, fetchActivePlants } from "../../../utils/plantContext";
 import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const DEFAULT_PPE_CHECKLIST = {
   hardHat: true,
@@ -82,6 +83,7 @@ const readCachedSafety = () => {
 };
 
 const SafetyClearance = ({ onNavigate }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const plantScope = getUserPlantScope();
   const [safetyLogs, setSafetyLogs] = useState(() => readCachedSafety());
   const [isSaving, setIsSaving] = useState(false);
@@ -197,7 +199,7 @@ const SafetyClearance = ({ onNavigate }) => {
     } catch (err) {
       const msg = err?.message || "Failed to issue safety clearance. Please try again.";
       setSubmitError(msg);
-      alert(msg);
+      showAlert(msg);
     } finally {
       setIsSaving(false);
     }
@@ -218,6 +220,8 @@ const SafetyClearance = ({ onNavigate }) => {
 
   return (
     <div className="vm-submodule-container">
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Header */}
       <div className="vm-section-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "16px" }}>
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>

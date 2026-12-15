@@ -18,8 +18,10 @@ import {
 } from "./visitorData";
 import { extractApiErrorMessage } from "../../../utils/api";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const GateCheckOut = ({ onNavigate }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const plantScope = getUserPlantScope();
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
@@ -57,15 +59,15 @@ const GateCheckOut = ({ onNavigate }) => {
     e.preventDefault();
     if (!selectedVisitor) return;
     if (!ppeReturned) {
-      alert("Please confirm PPE / safety kit has been returned before check-out.");
+      showAlert("Please confirm PPE / safety kit has been returned before check-out.");
       return;
     }
     if (!rfidCardReturned) {
-      alert("Please confirm the RFID badge card has been returned before check-out.");
+      showAlert("Please confirm the RFID badge card has been returned before check-out.");
       return;
     }
     if (!outwardMaterialVerified) {
-      alert("Please confirm outward material verification before check-out.");
+      showAlert("Please confirm outward material verification before check-out.");
       return;
     }
     const outTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -74,7 +76,7 @@ const GateCheckOut = ({ onNavigate }) => {
       setVisitors(prev => prev.map(v => v.id === selectedVisitor.id
         ? (saved || { ...v, status: "Checked-Out", actualOutTime: outTime, isOverdue: false, overdueMinutes: 0 }) : v));
     } catch (err) {
-      alert(extractApiErrorMessage(err, "Failed to check out visitor. Please try again."));
+      showAlert(extractApiErrorMessage(err, "Failed to check out visitor. Please try again."));
       return;
     }
     setSuccessBanner(`${selectedVisitor.name} (${selectedVisitor.passNo}) successfully Checked-Out at ${outTime}. Dwell time recorded.`);
@@ -92,6 +94,8 @@ const GateCheckOut = ({ onNavigate }) => {
 
   return (
     <div className="vm-submodule-container">
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Header */}
       <div className="vm-section-header" style={{ marginBottom: "20px" }}>
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px" }}>

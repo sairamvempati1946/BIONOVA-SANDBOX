@@ -22,8 +22,10 @@ import { extractApiErrorMessage } from "../../../utils/api";
 import { parseDateValue } from "../../../utils/dateFormat";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const OverdueTracking = ({ onNavigate }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const [viewRecord, setViewRecord] = useState(null);
   const plantScope = getUserPlantScope();
   const [visitors, setVisitors] = useState(() =>
@@ -82,12 +84,14 @@ const OverdueTracking = ({ onNavigate }) => {
       setVisitors(prev => prev.map(v => v.id === id
         ? (saved || { ...v, status: "Checked-Out", isOverdue: false, overdueMinutes: 0, remarks: "Checked out after security overdue notification" }) : v));
     } catch (err) {
-      alert(extractApiErrorMessage(err, "Failed to check out visitor. Please try again."));
+      showAlert(extractApiErrorMessage(err, "Failed to check out visitor. Please try again."));
     }
   };
 
   return (
     <div className="vm-submodule-container">
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Header */}
       <div className="vm-section-header" style={{ marginBottom: "20px" }}>
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px" }}>

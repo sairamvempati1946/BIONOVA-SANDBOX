@@ -24,10 +24,12 @@ import {
 import { getBudgetItems, saveBudgetItem, deleteBudgetItem } from "./executiveApi";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { fetchActivePlants } from "../../../utils/plantContext";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const INITIAL_COST_CENTERS = [];
 
 const BudgetVarianceTracker = () => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const [viewRecord, setViewRecord] = useState(null);
   const [costCenters, setCostCenters] = useState(INITIAL_COST_CENTERS);
 
@@ -139,7 +141,7 @@ const BudgetVarianceTracker = () => {
   const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.name) {
-      alert("Please provide Cost Center Name.");
+      showAlert("Please provide Cost Center Name.");
       return;
     }
     const duplicate = costCenters.some(center =>
@@ -148,7 +150,7 @@ const BudgetVarianceTracker = () => {
       String(center.id) !== String(editingItem?.id ?? "")
     );
     if (duplicate) {
-      alert("Already Exists: this cost center is already registered for the selected plant.");
+      showAlert("Already Exists: this cost center is already registered for the selected plant.");
       return;
     }
     const cleanItem = {
@@ -172,24 +174,24 @@ const BudgetVarianceTracker = () => {
       setIsModalOpen(false);
     } catch (err) {
       console.error("Failed to save budget item:", err);
-      alert(String(err?.message || "").includes("Already Exists")
+      showAlert(String(err?.message || "").includes("Already Exists")
         ? "Already Exists: this cost center is already registered for the selected plant."
         : "Failed to save budget item to database. Please try again.");
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleDelete = (id) => {
     const record = costCenters.find((c) => String(c.id) === String(id));
     const label = record?.name ? `${record.name}${record.plant ? ` (${record.plant})` : ""}` : id;
-    if (window.confirm(`Are you sure you want to delete cost center record "${label}"?`)) {
+    askConfirm(`Are you sure you want to delete cost center record "${label}"?`, async () => {
       try {
         await deleteBudgetItem(id);
         setCostCenters((prev) => prev.filter((c) => String(c.id) !== String(id)));
       } catch (err) {
         console.warn(err);
-        alert(`Failed to delete cost center "${label}". Please try again.`);
+        showAlert(`Failed to delete cost center "${label}". Please try again.`);
       }
-    }
+    }, { title: "Delete Cost Center Record", confirmText: "Delete" });
   };
 
   const handleExportCSV = () => {
@@ -703,6 +705,8 @@ const BudgetVarianceTracker = () => {
                   const { diff, pct, isOverrun, isUnder, status } = getVarianceDetails(c.baselineBudget, c.actualIncurred);
                   return (
                     <tr key={c.id}>
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
                       <td>
                         <div style={{ fontWeight: "700", color: "#0f172a", fontSize: "13px" }}>{c.name}</div>
                         <div style={{ fontSize: "11px", color: "#64748b", fontFamily: "monospace" }}>{c.id} • {c.leadDept}</div>

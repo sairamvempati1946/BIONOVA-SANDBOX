@@ -27,6 +27,7 @@ import {
 import { getPipelineProjects, savePipelineProject, deletePipelineProject } from "./executiveApi";
 import { extractApiErrorMessage } from "../../../utils/api";
 import { formatDateDDMMYYYY, parseDateValue } from "../../../utils/dateFormat";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 // <input type="date"> needs ISO; stored values may be DD-MM-YYYY or ISO.
 const toIsoForInput = (v) => {
@@ -56,6 +57,7 @@ const calculatePlannedProgress = (project) => {
 };
 
 const CapexAnalyticsDashboard = () => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const [viewRecord, setViewRecord] = useState(null);
   const [data, setData] = useState([]);
   const [plants, setPlants] = useState([]);
@@ -156,13 +158,13 @@ const CapexAnalyticsDashboard = () => {
   const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.engineeringPackage || !formData.project) {
-      alert("Please provide Engineering Package and Project.");
+      showAlert("Please provide Engineering Package and Project.");
       return;
     }
     const approvedCapex = Number(formData.approvedCapex);
     const actualSpent = Number(formData.actualSpent);
     if (!Number.isFinite(approvedCapex) || approvedCapex < 0 || !Number.isFinite(actualSpent) || actualSpent < 0) {
-      alert("Approved Capex and Actual Spent must be numbers greater than or equal to 0.");
+      showAlert("Approved Capex and Actual Spent must be numbers greater than or equal to 0.");
       return;
     }
     // Blank Actual Progress on edit preserves the stored value instead of
@@ -171,7 +173,7 @@ const CapexAnalyticsDashboard = () => {
       ? (editingItem?.actualProgress ?? 0)
       : Number(formData.actualProgress);
     if (!Number.isFinite(actualProgress) || actualProgress < 0 || actualProgress > 100) {
-      alert("Actual Progress must be between 0 and 100.");
+      showAlert("Actual Progress must be between 0 and 100.");
       return;
     }
     const cleanItem = {
@@ -215,21 +217,21 @@ const CapexAnalyticsDashboard = () => {
       setIsModalOpen(false);
     } catch (err) {
       console.warn(err);
-      alert(extractApiErrorMessage(err, "Failed to save capex record. Please try again."));
+      showAlert(extractApiErrorMessage(err, "Failed to save capex record. Please try again."));
     }
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm(`Delete engineering analytics record ${id}?`)) {
+  const handleDelete = (id) => {
+    askConfirm(`Delete engineering analytics record ${id}?`, async () => {
       const target = data.find((i) => String(i.id) === String(id));
       try {
         await deletePipelineProject(target?.dbId ?? id);
         setData((prev) => prev.filter((i) => String(i.id) !== String(id)));
       } catch (err) {
         console.warn(err);
-        alert(`Failed to delete engineering analytics record ${id}. Please try again.`);
+        showAlert(`Failed to delete engineering analytics record ${id}. Please try again.`);
       }
-    }
+    }, { title: "Delete Analytics Record", confirmText: "Delete" });
   };
 
   const handleExportCSV = () => {
@@ -250,6 +252,8 @@ const CapexAnalyticsDashboard = () => {
 
   return (
     <div style={{ paddingBottom: "30px" }}>
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Title & Banner */}
       <div className="exec-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "16px" }}>
         <p className="exec-subtitle" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>

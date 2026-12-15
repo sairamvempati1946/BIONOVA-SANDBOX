@@ -29,6 +29,7 @@ import { getWeighbridgeSlips, saveWeighbridgeSlip, deleteWeighbridgeSlip } from 
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 import { validateIndianMobile } from "../../../utils/validation";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const STORAGE_KEY = "bionova_weightbridge_portal_v1";
 
@@ -44,6 +45,7 @@ const WAREHOUSE_ZONES = [
 const SAMPLE_SCAN_TAGS = [];
 
 const WarehouseWeightbridge = ({ screenPerm }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const plantScope = getUserPlantScope();
   const [slips, setSlips] = useState([]);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
@@ -157,22 +159,22 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
     e.preventDefault();
     const vehicleRegex = /^([A-Z]{2}[-\s]?\d{2}[-\s]?[A-Z]{1,3}[-\s]?\d{4}|\d{2}[-\s]?BH[-\s]?\d{4}[-\s]?[A-Z]{1,2})$/;
     if (!vehicleRegex.test((formData.vehicleNo || "").trim().toUpperCase())) {
-      alert("Please enter a valid Vehicle Registration No (e.g. TS 08 UB 7712 or 22 BH 1234 AA).");
+      showAlert("Please enter a valid Vehicle Registration No (e.g. TS 08 UB 7712 or 22 BH 1234 AA).");
       return;
     }
     const phoneCheck = validateIndianMobile(formData.driverPhone, { required: true });
     if (!phoneCheck.valid) {
-      alert(phoneCheck.message);
+      showAlert(phoneCheck.message);
       return;
     }
     const gross = Number(formData.grossWeightKg);
     const moisture = Number(formData.moisturePercent);
     if (!Number.isFinite(gross) || gross <= 0) {
-      alert("Gross Weight must be greater than 0.");
+      showAlert("Gross Weight must be greater than 0.");
       return;
     }
     if (!Number.isFinite(moisture) || moisture < 0 || moisture > 100) {
-      alert("Moisture Percent must be between 0 and 100.");
+      showAlert("Moisture Percent must be between 0 and 100.");
       return;
     }
     const isEdit = Boolean(selectedSlip && typeof selectedSlip.id === "number");
@@ -205,7 +207,7 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
     // create lets the server assign the WB number. Await either way.
     const res = await saveWeighbridgeSlip(slipPayload, isEdit ? selectedSlip.id : undefined).catch(() => null);
     if (!res || !res.id) {
-      alert("Failed to save weighbridge slip to the database. Please try again.");
+      showAlert("Failed to save weighbridge slip to the database. Please try again.");
       return;
     }
     setSlips(prev => isEdit
@@ -225,7 +227,7 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
     e.preventDefault();
     const tare = Number(tareInputKg);
     if (!Number.isFinite(tare) || tare <= 0 || tare >= selectedSlip.grossWeightKg) {
-      alert("Error: Empty truck Tare Weight must be greater than 0 and less than Gross Weight!");
+      showAlert("Error: Empty truck Tare Weight must be greater than 0 and less than Gross Weight!");
       return;
     }
 
@@ -241,7 +243,7 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
     };
     const res = await saveWeighbridgeSlip(itemObj, selectedSlip.id).catch(() => null);
     if (!res || !res.id) {
-      alert("Failed to save tare weight to the database. Please try again.");
+      showAlert("Failed to save tare weight to the database. Please try again.");
       return;
     }
     setSlips(prev => prev.map(s => s.id === res.id ? res : s));
@@ -281,7 +283,7 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
     if (!confirmDeleteId) return;
     const ok = await deleteWeighbridgeSlip(confirmDeleteId).catch(() => false);
     if (ok === false) {
-      alert("Failed to delete weighbridge slip from the database.");
+      showAlert("Failed to delete weighbridge slip from the database.");
       return;
     }
     setSlips(prev => prev.filter(s => s.id !== confirmDeleteId));
@@ -321,6 +323,8 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
 
   return (
     <div className="submod-wrapper">
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Header */}
       <div className="inv-header-section" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "16px" }}>
         <p className="inv-subtitle" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
@@ -749,7 +753,7 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
                       type="button"
                       className="inv-btn-primary"
                       style={{ padding: "4px 10px", fontSize: "11px", backgroundColor: "#059669" }}
-                      onClick={() => alert(`Material ${scanResult.name} checked in successfully!`)}
+                      onClick={() => showAlert(`Material ${scanResult.name} checked in successfully!`)}
                     >
                       Quick Check-In (+)
                     </button>
@@ -757,7 +761,7 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
                       type="button"
                       className="inv-btn-secondary"
                       style={{ padding: "4px 10px", fontSize: "11px" }}
-                      onClick={() => alert(`Material ${scanResult.name} checked out for production!`)}
+                      onClick={() => showAlert(`Material ${scanResult.name} checked out for production!`)}
                     >
                       Quick Check-Out (-)
                     </button>

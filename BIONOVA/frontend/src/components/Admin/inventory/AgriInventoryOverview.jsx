@@ -48,6 +48,7 @@ import {
 } from "./inventoryApi";
 import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant, isPlantMatch } from "../../../utils/plantContext";
 import { getTodayIso } from "../../../utils/validation";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const STORAGE_KEY = "bionova_inventory_items_v1";
 
@@ -81,6 +82,7 @@ const getUomOptions = (category, currentUom, itemType) => {
 };
 
 const AgriInventoryOverview = ({ screenPerm }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   // Inventory state (Live DB Only)
   const [items, setItems] = useState([]);
   const [supplierOptions, setSupplierOptions] = useState([]);
@@ -327,37 +329,37 @@ const AgriInventoryOverview = ({ screenPerm }) => {
   const handleSaveItem = async (e) => {
     e.preventDefault();
     if (!formData.name?.trim()) {
-      alert("Please enter an item name.");
+      showAlert("Please enter an item name.");
       return;
     }
     if (!formData.batchNo?.trim()) {
-      alert("Please enter a batch / lot number.");
+      showAlert("Please enter a batch / lot number.");
       return;
     }
     if (formData.currentStock === "" || formData.currentStock === null || formData.currentStock === undefined) {
-      alert("Please enter current stock quantity.");
+      showAlert("Please enter current stock quantity.");
       return;
     }
     if (formData.reorderThreshold === "" || formData.reorderThreshold === null || formData.reorderThreshold === undefined) {
-      alert("Please enter reorder minimum threshold.");
+      showAlert("Please enter reorder minimum threshold.");
       return;
     }
     if (!formData.uom) {
-      alert("Please select a unit of measure (UOM).");
+      showAlert("Please select a unit of measure (UOM).");
       return;
     }
     if (!formData.expiryDate) {
-      alert("Please select an expiry date.");
+      showAlert("Please select an expiry date.");
       return;
     }
     if (formData.expiryDate < getTodayIso()) {
-      alert("Expiry date cannot be in the past. Please select today or a future date.");
+      showAlert("Expiry date cannot be in the past. Please select today or a future date.");
       return;
     }
 
     const numericSafe = (v, label) => {
       if (v === "" || v == null || !Number.isFinite(Number(v)) || Number(v) < 0) {
-        alert(`${label} must be a number greater than or equal to 0.`);
+        showAlert(`${label} must be a number greater than or equal to 0.`);
         return null;
       }
       return Number(v);
@@ -386,7 +388,7 @@ const AgriInventoryOverview = ({ screenPerm }) => {
       // Await the backend first; only show the record once it is persisted.
       const res = await saveInventoryItem(newItem).catch(() => null);
       if (!res || !res.id) {
-        alert("Failed to save inventory item to the database. Please try again.");
+        showAlert("Failed to save inventory item to the database. Please try again.");
         return;
       }
       setItems(prev => [res, ...prev.filter(i => i.id !== res.id)]);
@@ -401,7 +403,7 @@ const AgriInventoryOverview = ({ screenPerm }) => {
       };
       const res = await saveInventoryItem(updatedItem, selectedItem.id).catch(() => null);
       if (!res || !res.id) {
-        alert("Failed to update inventory item in the database. Please try again.");
+        showAlert("Failed to update inventory item in the database. Please try again.");
         return;
       }
       setItems(prev => prev.map(it => it.id === selectedItem.id ? res : it));
@@ -414,7 +416,7 @@ const AgriInventoryOverview = ({ screenPerm }) => {
     e.preventDefault();
     const qty = Number(adjustmentQty);
     if (isNaN(qty) || qty <= 0) {
-      alert("Please enter a valid positive quantity.");
+      showAlert("Please enter a valid positive quantity.");
       return;
     }
 
@@ -442,10 +444,10 @@ const AgriInventoryOverview = ({ screenPerm }) => {
 
   // Delete Item
   const handleDeleteItem = (id) => {
-    if (window.confirm("Are you sure you want to delete this inventory item?")) {
+    askConfirm("Are you sure you want to delete this inventory item?", async () => {
       deleteInventoryItem(id).catch(err => console.warn(err));
       setItems(items.filter(it => it.id !== id));
-    }
+    }, { title: "Delete Inventory Item", confirmText: "Delete" });
   };
 
   // Export CSV
@@ -1206,6 +1208,8 @@ const AgriInventoryOverview = ({ screenPerm }) => {
                               const exp = getExpiryTierDetails(item.expiryDate);
                               return (
                                 <div style={{ display: "flex", flexDirection: "column", gap: "3px" }}>
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
                                   <span className="inv-date-text" style={{ fontWeight: "600", color: "#1e293b" }}>
                                     {item.expiryDate || "N/A"}
                                   </span>

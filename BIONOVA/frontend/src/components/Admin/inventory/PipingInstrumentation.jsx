@@ -35,10 +35,12 @@ import {
   generateLiveSkuPreview,
   allocateBackendSku
 } from "./skuService";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const STORAGE_KEY = "bionova_piping_instrumentation_v1";
 
 const PipingInstrumentation = ({ screenPerm }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const [spares, setSpares] = useState([]);
   const [supplierOptions, setSupplierOptions] = useState([]);
 
@@ -314,7 +316,7 @@ const PipingInstrumentation = ({ screenPerm }) => {
   const handleSaveForm = async (e) => {
     e.preventDefault();
     if (!formData.name?.trim()) {
-      alert("Please enter a component name.");
+      showAlert("Please enter a component name.");
       return;
     }
 
@@ -345,7 +347,7 @@ const PipingInstrumentation = ({ screenPerm }) => {
         }
       } catch (err) {
         console.error("Failed to save piping/instrumentation item:", err);
-        alert("Failed to save item to database. Please try again.");
+        showAlert("Failed to save item to database. Please try again.");
       }
     } else {
       try {
@@ -369,7 +371,7 @@ const PipingInstrumentation = ({ screenPerm }) => {
         }
       } catch (err) {
         console.error("Failed to update piping/instrumentation item:", err);
-        alert("Failed to update item in database. Please try again.");
+        showAlert("Failed to update item in database. Please try again.");
       }
     }
   };
@@ -1151,6 +1153,8 @@ const PipingInstrumentation = ({ screenPerm }) => {
                       const isLow = item.currentStock <= item.reorderThreshold;
                       return (
                         <tr key={item.id}>
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
                           <td>
                             <div style={{ fontWeight: "700", color: "#0f172a" }}>{item.name}</div>
                             <div style={{ fontSize: "12px", color: "#1d4ed8", fontWeight: "700", fontFamily: "monospace" }}>{item.tagNo}</div>

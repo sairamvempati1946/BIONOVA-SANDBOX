@@ -37,6 +37,7 @@ import {
   generateLiveSkuPreview,
   allocateBackendSku
 } from "./skuService";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 // UOM options allowed per material category. The UOM dropdown only offers
 // these for the selected category (previously every UOM was always shown).
@@ -52,6 +53,7 @@ const CATEGORY_UOM_MAP = {
 const getUomOptionsForCategory = (category) => CATEGORY_UOM_MAP[category] || ALL_UOMS;
 
 const CivilMaterialsBOM = ({ screenPerm }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const [materials, setMaterials] = useState([]);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
@@ -255,27 +257,27 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
   const handleSaveForm = async (e) => {
     e.preventDefault();
     if (!formData.discipline || !formData.item || !formData.specification) {
-      alert("Please select Discipline, Item, and Specification.");
+      showAlert("Please select Discipline, Item, and Specification.");
       return;
     }
     if (!formData.name?.trim()) {
-      alert("Please enter a valid Material Name.");
+      showAlert("Please enter a valid Material Name.");
       return;
     }
     if (!formData.category) {
-      alert("Please select a Category.");
+      showAlert("Please select a Category.");
       return;
     }
     if (!formData.gradeSpec?.trim()) {
-      alert("Please enter Engineering Grade / Standard.");
+      showAlert("Please enter Engineering Grade / Standard.");
       return;
     }
     if (!formData.uom) {
-      alert("Please select a Unit of Measure (UOM).");
+      showAlert("Please select a Unit of Measure (UOM).");
       return;
     }
     if (!formData.plantLocation && !plantScope.userPltNm) {
-      alert("Please select a Plant Location.");
+      showAlert("Please select a Plant Location.");
       return;
     }
 
@@ -290,7 +292,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
       if (nf.val !== "" && nf.val !== null && nf.val !== undefined) {
         const num = Number(nf.val);
         if (isNaN(num) || num < 0) {
-          alert(`${nf.label} must be a valid non-negative number.`);
+          showAlert(`${nf.label} must be a valid non-negative number.`);
           return;
         }
       }
@@ -338,11 +340,11 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
           setMaterials(prev => [res, ...prev.filter(m => m.id !== res.id)]);
           setIsModalOpen(false);
         } else {
-          alert("Failed to save BOM item to database. Please try again.");
+          showAlert("Failed to save BOM item to database. Please try again.");
         }
       } catch (err) {
         console.error("Failed to save civil material:", err);
-        alert("Failed to save BOM item to database. Please try again.");
+        showAlert("Failed to save BOM item to database. Please try again.");
       }
     } else {
       try {
@@ -371,7 +373,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
         };
         const res = await saveCivilMaterial(cleanItem, selectedMaterial.id);
         if (!res) {
-          alert("Failed to update BOM item in database. Please try again.");
+          showAlert("Failed to update BOM item in database. Please try again.");
           getCivilMaterials().then((data) => { if (Array.isArray(data)) setMaterials(data); }).catch(() => {});
           return;
         }
@@ -381,7 +383,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
         setIsModalOpen(false);
       } catch (err) {
         console.error("Failed to update civil material:", err);
-        alert("Failed to update BOM item in database. Please try again.");
+        showAlert("Failed to update BOM item in database. Please try again.");
       }
     }
   };
@@ -392,7 +394,7 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
     if (!qty || qty <= 0) return;
 
     if (qty > selectedMaterial.currentStock) {
-      alert(`Error: Allocation quantity (${qty} ${selectedMaterial.uom}) exceeds current yard stock (${selectedMaterial.currentStock} ${selectedMaterial.uom}).`);
+      showAlert(`Error: Allocation quantity (${qty} ${selectedMaterial.uom}) exceeds current yard stock (${selectedMaterial.currentStock} ${selectedMaterial.uom}).`);
       return;
     }
 
@@ -1066,6 +1068,8 @@ const CivilMaterialsBOM = ({ screenPerm }) => {
                     filteredMaterials.map((mat) => {
                       return (
                         <tr key={mat.id}>
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
                           <td>
                             <div style={{ fontWeight: "700", color: "#0f172a" }}>{mat.name}</div>
                             <div style={{ fontSize: "12px", color: "#64748b", fontFamily: "monospace" }}>{mat.code}</div>

@@ -25,12 +25,14 @@ import { getEquipmentWarranties, saveEquipmentWarranty, deleteEquipmentWarranty 
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 import { getTodayIso, validateIndianMobile } from "../../../utils/validation";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const STORAGE_KEY = "bionova_equipment_warranty_v1";
 
 const INITIAL_EQUIPMENT_WARRANTIES = [];
 
 const EquipmentWarranty = ({ screenPerm }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const plantScope = getUserPlantScope();
   const [plants, setPlants] = useState([]);
   const [warranties, setWarranties] = useState([]);
@@ -165,42 +167,42 @@ const EquipmentWarranty = ({ screenPerm }) => {
   };
 
   const handleDelete = (id) => {
-    if (window.confirm("Are you sure you want to remove this equipment warranty registry entry?")) {
+    askConfirm("Are you sure you want to remove this equipment warranty registry entry?", async () => {
       deleteEquipmentWarranty(id).catch(err => console.warn(err));
       setWarranties(warranties.filter(w => w.id !== id));
-    }
+    }, { title: "Remove Warranty Entry", confirmText: "Delete" });
   };
 
   const handleSaveForm = async (e) => {
     e.preventDefault();
     if (!String(formData.machineName || formData.equipmentName || "").trim()) {
-      alert("Machine / Equipment Name is required.");
+      showAlert("Machine / Equipment Name is required.");
       return;
     }
     if (!String(formData.oem || formData.oemVendor || "").trim()) {
-      alert("OEM Manufacturer is required.");
+      showAlert("OEM Manufacturer is required.");
       return;
     }
     if (!String(formData.warrantyEndDate || "").trim()) {
-      alert("Warranty End Date is required.");
+      showAlert("Warranty End Date is required.");
       return;
     }
     if (formData.serviceEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(formData.serviceEmail).trim())) {
-      alert("Service Email must be a valid email address.");
+      showAlert("Service Email must be a valid email address.");
       return;
     }
     if (formData.slaResponseHours !== "" && formData.slaResponseHours != null
       && (!Number.isFinite(Number(formData.slaResponseHours)) || Number(formData.slaResponseHours) < 0)) {
-      alert("SLA Response Hours cannot be negative.");
+      showAlert("SLA Response Hours cannot be negative.");
       return;
     }
     const todayIso = getTodayIso();
     if (!formData.commissionDate) {
-      alert("Please select a Commissioning Date.");
+      showAlert("Please select a Commissioning Date.");
       return;
     }
     if (formData.commissionDate > todayIso) {
-      alert("Commissioning Date cannot be a future date. Please select today or a past date.");
+      showAlert("Commissioning Date cannot be a future date. Please select today or a past date.");
       return;
     }
     const phoneCheck = validateIndianMobile(formData.serviceContact, {
@@ -208,7 +210,7 @@ const EquipmentWarranty = ({ screenPerm }) => {
       required: true
     });
     if (!phoneCheck.valid) {
-      alert(phoneCheck.message);
+      showAlert(phoneCheck.message);
       return;
     }
 
@@ -237,7 +239,7 @@ const EquipmentWarranty = ({ screenPerm }) => {
           setWarranties(prev => [res, ...prev.filter(w => w.id !== res.id)]);
           setIsModalOpen(false);
         } else {
-          alert("Failed to save equipment warranty to database. Please try again.");
+          showAlert("Failed to save equipment warranty to database. Please try again.");
         }
       } else {
         const res = await saveEquipmentWarranty(cleanItem, selectedMachine.id);
@@ -245,12 +247,12 @@ const EquipmentWarranty = ({ screenPerm }) => {
           setWarranties(prev => prev.map(w => w.id === selectedMachine.id ? res : w));
           setIsModalOpen(false);
         } else {
-          alert("Failed to update equipment warranty in database. Please try again.");
+          showAlert("Failed to update equipment warranty in database. Please try again.");
         }
       }
     } catch (err) {
       console.error("Failed to save equipment warranty:", err);
-      alert("Failed to save equipment warranty to database. Please try again.");
+      showAlert("Failed to save equipment warranty to database. Please try again.");
     }
   };
 
@@ -271,7 +273,7 @@ const EquipmentWarranty = ({ screenPerm }) => {
       return w;
     });
     setWarranties(updated);
-    alert(`Warranty Claim officially lodged with OEM (${selectedMachine.oem})! Ticket #CLM-${Date.now().toString().slice(-6)} created.`);
+    showAlert(`Warranty Claim officially lodged with OEM (${selectedMachine.oem})! Ticket #CLM-${Date.now().toString().slice(-6)} created.`);
     setIsClaimModalOpen(false);
   };
 
@@ -836,6 +838,8 @@ const EquipmentWarranty = ({ screenPerm }) => {
                       const days = getDaysRemaining(item.warrantyEndDate);
                       return (
                         <tr key={item.id}>
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
                           <td>
                             <div style={{ fontWeight: "700", color: "#0f172a" }}>{item.machineName}</div>
                             <div style={{ fontSize: "12px", color: "#2563eb", fontWeight: "700", fontFamily: "monospace" }}>{item.assetTag}</div>

@@ -60,10 +60,12 @@ import {
   getUserPlantScope,
   isPlantMatch
 } from "../../utils/plantContext";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../Common/BionovaDialogs.jsx";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
 
 const DispatchLogistics = ({ onLogout, userRole }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const formatDispatchTimestamp = (value) => {
     if (!value) return "";
     const date = formatDateDDMMYYYY(value);
@@ -276,37 +278,37 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     e.preventDefault();
     if (tripSubmissionLock.current || isSaving) return;
     if (!String(tripForm.origin || "").trim()) {
-      alert("Origin (Farm Lot) is required.");
+      showAlert("Origin (Farm Lot) is required.");
       return;
     }
     if (!String(tripForm.destination || "").trim()) {
-      alert("Destination Plant is required.");
+      showAlert("Destination Plant is required.");
       return;
     }
     if (!isValidIndianVehiclePlate(tripForm.assignedVehicle)) {
-      alert("Please enter a valid Indian Vehicle Registration Number (e.g., TS 08 UB 7712, AP 09 AB 1234, 22 BH 1234 AA).");
+      showAlert("Please enter a valid Indian Vehicle Registration Number (e.g., TS 08 UB 7712, AP 09 AB 1234, 22 BH 1234 AA).");
       return;
     }
     if (!tripForm.assignedDriver) {
-      alert("Please select Commercial Driver Allocated.");
+      showAlert("Please select Commercial Driver Allocated.");
       return;
     }
     if (!String(tripForm.cargoCategory || "").trim()) {
-      alert("Cargo Classification is mandatory. Please select a cargo classification.");
+      showAlert("Cargo Classification is mandatory. Please select a cargo classification.");
       return;
     }
     if (tripForm.dispatchQtyMT === "" || tripForm.dispatchQtyMT === null || tripForm.dispatchQtyMT === undefined
       || !Number.isFinite(Number(tripForm.dispatchQtyMT)) || Number(tripForm.dispatchQtyMT) <= 0) {
-      alert("Dispatched Quantity (MT) is mandatory and must be greater than 0.");
+      showAlert("Dispatched Quantity (MT) is mandatory and must be greater than 0.");
       return;
     }
     if (!tripForm.dispatchDateTime) {
-      alert("Dispatch Departure Timestamp is mandatory.");
+      showAlert("Dispatch Departure Timestamp is mandatory.");
       return;
     }
     const dispatchDateCheck = validateNotFutureDateTime(tripForm.dispatchDateTime, "Dispatch Departure Timestamp");
     if (!dispatchDateCheck.valid) {
-      alert(dispatchDateCheck.message);
+      showAlert(dispatchDateCheck.message);
       return;
     }
     tripSubmissionLock.current = true;
@@ -429,12 +431,12 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
   const handleSaveDriver = async (e) => {
     e.preventDefault();
     if (!/^[6-9]\d{9}$/.test((driverForm.phone || "").trim())) {
-      alert("Please enter a valid 10-digit Indian mobile number starting with 6-9.");
+      showAlert("Please enter a valid 10-digit Indian mobile number starting with 6-9.");
       return;
     }
     const licenseCompact = String(driverForm.licenseNumber || "").replace(/\W/g, "");
     if (!/^[A-Z]{2}\d{2}[-\s]?(19|20)\d{2}[-\s]?\d{6,7}$/.test(String(driverForm.licenseNumber || "").trim().toUpperCase()) || licenseCompact.length < 14 || licenseCompact.length > 15) {
-      alert("Please enter a valid Indian HCV Driving License # (e.g. TS09-2015-0048123).");
+      showAlert("Please enter a valid Indian HCV Driving License # (e.g. TS09-2015-0048123).");
       return;
     }
     // License expiry is entered as DD-MM-YYYY; validate it is a real,
@@ -445,7 +447,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     if (!expiryDate || Number.isNaN(expiryDate.getTime())
       || expiryDate.getFullYear() !== Number(expiryDmy[3]) || expiryDate.getMonth() + 1 !== Number(expiryDmy[2]) || expiryDate.getDate() !== Number(expiryDmy[1])
       || expiryDate < new Date(new Date().toDateString())) {
-      alert("License Expiry must be a valid, unexpired date in DD-MM-YYYY format (e.g. 31-12-2027).");
+      showAlert("License Expiry must be a valid, unexpired date in DD-MM-YYYY format (e.g. 31-12-2027).");
       return;
     }
     const payload = {
@@ -456,7 +458,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     };
     const saved = await saveDriver(payload);
     if (!saved) {
-      alert("Failed to save driver record to the database. Please try again.");
+      showAlert("Failed to save driver record to the database. Please try again.");
       return;
     }
     await loadAllData();
@@ -531,7 +533,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     e.preventDefault();
     const slipCheck = validateWeighbridgeSlip(wbForm.slipNumber, { required: true });
     if (!slipCheck.valid) {
-      alert(slipCheck.message);
+      showAlert(slipCheck.message);
       return;
     }
     const cleanSlip = String(wbForm.slipNumber).trim().toUpperCase();
@@ -545,30 +547,30 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     const gross = Number(wbForm.inboundGrossMT);
     const tare = Number(wbForm.outboundTareMT);
     if (!Number.isFinite(gross) || gross <= 0) {
-      alert("Inbound Gross Weight (MT) must be greater than 0.");
+      showAlert("Inbound Gross Weight (MT) must be greater than 0.");
       return;
     }
     if (!Number.isFinite(tare) || tare <= 0) {
-      alert("Outbound Empty Tare Weight (MT) must be greater than 0.");
+      showAlert("Outbound Empty Tare Weight (MT) must be greater than 0.");
       return;
     }
     if (gross <= tare) {
-      alert("Inbound Gross Weight must be greater than Outbound Empty Tare Weight (Net Weight = Gross - Tare).");
+      showAlert("Inbound Gross Weight must be greater than Outbound Empty Tare Weight (Net Weight = Gross - Tare).");
       return;
     }
     if (!isValidIndianVehiclePlate(wbForm.vehicleNo) || String(wbForm.vehicleNo).replace(/[^a-z\d]/gi, "").length > 10) {
-      alert("Enter a valid vehicle registration (e.g. TS 08 UB 2345), up to 10 letters/digits.");
+      showAlert("Enter a valid vehicle registration (e.g. TS 08 UB 2345), up to 10 letters/digits.");
       return;
     }
     const linkedTrip = trips.find((trip) => trip.tripNumber === wbForm.tripNumber);
     const linkedDriver = linkedTrip && drivers.find((driver) => driver.name === linkedTrip.assignedDriver);
     if (linkedDriver && !/^[6-9]\d{9}$/.test(String(linkedDriver.phone || "").trim())) {
-      alert("The linked driver's phone number must be a valid 10-digit number starting with 6-9.");
+      showAlert("The linked driver's phone number must be a valid 10-digit number starting with 6-9.");
       return;
     }
     const scaleDateCheck = validateNotFutureDateTime(wbForm.scaleTimestamp, "Scale Timestamp");
     if (!scaleDateCheck.valid) {
-      alert(scaleDateCheck.message);
+      showAlert(scaleDateCheck.message);
       return;
     }
     const net = gross - tare;
@@ -669,31 +671,31 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
   const handleSaveTemp = async (e) => {
     e.preventDefault();
     if (!/^SNS-[A-Z]{2,4}-\d{3,}$/.test(String(tempForm.sensorTag || "").trim().toUpperCase())) {
-      alert("Sensor Tag ID must use the format SNS-TMP-003 (e.g., SNS-TMP-003).");
+      showAlert("Sensor Tag ID must use the format SNS-TMP-003 (e.g., SNS-TMP-003).");
       return;
     }
     if (!String(tempForm.cargoType || "").trim()) {
-      alert("Cargo Type is required.");
+      showAlert("Cargo Type is required.");
       return;
     }
     // All temperatures are kept as raw strings while editing (no leading-zero
     // artifacts); validate the clean numeric format here and convert once.
     const cleanNumeric = (v) => String(v ?? "").trim().replace(/^-?0+(?=\d)/, "");
     if (!/^-?\d+(\.\d+)?$/.test(cleanNumeric(tempForm.currentTempC))) {
-      alert("Current Sensor Reading is required and must be numeric.");
+      showAlert("Current Sensor Reading is required and must be numeric.");
       return;
     }
     if (!/^-?\d+(\.\d+)?$/.test(cleanNumeric(tempForm.maxThresholdC))) {
-      alert("Maximum Allowed Safe Temp is required and must be numeric.");
+      showAlert("Maximum Allowed Safe Temp is required and must be numeric.");
       return;
     }
     if (!/^-?\d+(\.\d+)?$/.test(cleanNumeric(tempForm.ambientTempC))) {
-      alert("External Ambient Temperature is required and must be numeric.");
+      showAlert("External Ambient Temperature is required and must be numeric.");
       return;
     }
     const logDateCheck = validateNotFutureDateTime(tempForm.logTimestamp, "Log Timestamp");
     if (!logDateCheck.valid) {
-      alert(logDateCheck.message);
+      showAlert(logDateCheck.message);
       return;
     }
     const cur = Number(tempForm.currentTempC);
@@ -826,31 +828,31 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     ];
     for (const [field, label] of requiredText) {
       if (!String(routeForm[field] || "").trim()) {
-        alert(`${label} is required.`);
+        showAlert(`${label} is required.`);
         return;
       }
     }
     if (!routeForm.status) {
-      alert("Telemetry Status is required.");
+      showAlert("Telemetry Status is required.");
       return;
     }
     if (!isValidIndianVehiclePlate(routeForm.assignedVehicle)) {
-      alert("Please enter a valid Assigned Vehicle Registration Number (e.g. TS 08 UB 2345).");
+      showAlert("Please enter a valid Assigned Vehicle Registration Number (e.g. TS 08 UB 2345).");
       return;
     }
     const distanceKm = Number(routeForm.distanceKm);
     if (routeForm.distanceKm === "" || !Number.isFinite(distanceKm) || distanceKm <= 0) {
-      alert("Distance (Km) must be greater than 0.");
+      showAlert("Distance (Km) must be greater than 0.");
       return;
     }
     const speedKmh = routeForm.speedKmh === "" ? 0 : Number(routeForm.speedKmh);
     if (!Number.isFinite(speedKmh) || speedKmh < 0) {
-      alert("Speed (Kmh) cannot be negative.");
+      showAlert("Speed (Kmh) cannot be negative.");
       return;
     }
     const transitProgressPercent = routeForm.transitProgressPercent === "" ? 0 : Number(routeForm.transitProgressPercent);
     if (!Number.isFinite(transitProgressPercent) || transitProgressPercent < 0 || transitProgressPercent > 100) {
-      alert("Transit Progress must be between 0 and 100.");
+      showAlert("Transit Progress must be between 0 and 100.");
       return;
     }
     const badgeColor =
@@ -874,7 +876,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
     const saved = await saveDispatchRoute(payload);
     if (!saved) {
-      alert("Failed to save route corridor to the database. Please try again.");
+      showAlert("Failed to save route corridor to the database. Please try again.");
       return;
     }
     await loadAllData();
@@ -1181,6 +1183,8 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                         const id = p.pltId || p.plantId || p.id;
                         return (
                           <option key={id} value={name}>
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
                             {name} ({p.dist || p.location || "CBG Plant"})
                           </option>
                         );

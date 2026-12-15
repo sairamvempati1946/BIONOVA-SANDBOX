@@ -23,6 +23,7 @@ import {
 import { getUserPlantScope, filterRecordsByPlant, fetchActivePlants } from "../../../utils/plantContext";
 import { formatIndianVehiclePlate, isValidIndianVehiclePlate } from "../../../utils/validation";
 import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const getEmptyInwardForm = () => ({
   itemDescription: "",
@@ -48,6 +49,7 @@ const readCachedInward = () => {
 };
 
 const MaterialInward = ({ onNavigate }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const plantScope = getUserPlantScope();
   const [inwardLogs, setInwardLogs] = useState(() => readCachedInward());
   const [isSaving, setIsSaving] = useState(false);
@@ -165,7 +167,7 @@ const MaterialInward = ({ onNavigate }) => {
     } catch (err) {
       const msg = err?.message || "Failed to save inward material entry. Please try again.";
       setSubmitError(msg);
-      alert(msg);
+      showAlert(msg);
     } finally {
       setIsSaving(false);
     }
@@ -187,6 +189,8 @@ const MaterialInward = ({ onNavigate }) => {
 
   return (
     <div className="vm-submodule-container">
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Header */}
       <div className="vm-section-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "16px" }}>
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>

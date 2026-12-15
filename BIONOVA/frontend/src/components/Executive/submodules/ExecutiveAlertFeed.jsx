@@ -25,6 +25,7 @@ import {
 import { getExecutiveAlerts, saveExecutiveAlert, resolveExecutiveAlert, deleteExecutiveAlert } from "./executiveApi";
 import { extractApiErrorMessage } from "../../../utils/api";
 import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const INITIAL_ALERTS = [];
 
@@ -37,6 +38,7 @@ const CATEGORIES = [
 ];
 
 const ExecutiveAlertFeed = () => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const [alerts, setAlerts] = useState(INITIAL_ALERTS);
 
   useEffect(() => {
@@ -108,7 +110,7 @@ const ExecutiveAlertFeed = () => {
   const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.title || !formData.triggerDetail) {
-      alert("Please provide Title and Trigger Detail.");
+      showAlert("Please provide Title and Trigger Detail.");
       return;
     }
     try {
@@ -117,7 +119,7 @@ const ExecutiveAlertFeed = () => {
       setIsModalOpen(false);
     } catch (err) {
       console.warn(err);
-      alert(extractApiErrorMessage(err, "Failed to save alert. Please try again."));
+      showAlert(extractApiErrorMessage(err, "Failed to save alert. Please try again."));
     }
   };
 
@@ -135,21 +137,21 @@ const ExecutiveAlertFeed = () => {
       }
     } catch (err) {
       console.warn(err);
-      alert(extractApiErrorMessage(err, `Failed to update alert status to ${newStatus}. Please try again.`));
+      showAlert(extractApiErrorMessage(err, `Failed to update alert status to ${newStatus}. Please try again.`));
     }
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm(`Delete alert notice ${id}?`)) {
+  const handleDelete = (id) => {
+    askConfirm(`Delete alert notice ${id}?`, async () => {
       const target = alerts.find((a) => String(a.id) === String(id));
       try {
         await deleteExecutiveAlert(target?.dbId ?? id);
         setAlerts((prev) => prev.filter((a) => String(a.id) !== String(id)));
       } catch (err) {
         console.warn(err);
-        alert(`Failed to delete alert ${id}. Please try again.`);
+        showAlert(`Failed to delete alert ${id}. Please try again.`);
       }
-    }
+    }, { title: "Delete Alert Notice", confirmText: "Delete" });
   };
 
   const handleExportCSV = () => {
@@ -566,6 +568,8 @@ const ExecutiveAlertFeed = () => {
                   transition: "all 0.2s ease"
                 }}
               >
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px", marginBottom: "10px" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                     <span style={{

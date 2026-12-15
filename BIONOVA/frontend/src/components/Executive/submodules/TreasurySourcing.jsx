@@ -25,6 +25,7 @@ import {
 import { getFundingSources, saveFundingSource, deleteFundingSource } from "./executiveApi";
 import { extractApiErrorMessage } from "../../../utils/api";
 import TableActionMenu from "../../TableActionMenu.jsx";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const INITIAL_FACILITIES = [];
 
@@ -39,6 +40,7 @@ const CAPITAL_TYPES = [
 ];
 
 const TreasurySourcing = () => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const [viewRecord, setViewRecord] = useState(null);
   const [facilities, setFacilities] = useState(INITIAL_FACILITIES);
 
@@ -123,29 +125,29 @@ const TreasurySourcing = () => {
   const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.name || !formData.institution) {
-      alert("Please provide Facility Name and Institution.");
+      showAlert("Please provide Facility Name and Institution.");
       return;
     }
     const sanctionedAmount = Number(formData.sanctioned);
     const receivedAmount = Number(formData.received);
     if (!Number.isFinite(sanctionedAmount) || sanctionedAmount < 0 || !Number.isFinite(receivedAmount) || receivedAmount < 0) {
-      alert("Sanctioned and Received amounts must be numbers greater than or equal to 0.");
+      showAlert("Sanctioned and Received amounts must be numbers greater than or equal to 0.");
       return;
     }
     if (receivedAmount > sanctionedAmount) {
-      alert("Received Amount cannot exceed the Sanctioned Amount.");
+      showAlert("Received Amount cannot exceed the Sanctioned Amount.");
       return;
     }
     if (!formData.interestRate || !formData.interestRate.trim()) {
-      alert("Please enter Interest Rate / Coupon.");
+      showAlert("Please enter Interest Rate / Coupon.");
       return;
     }
     if (!formData.tenor || !formData.tenor.trim()) {
-      alert("Please enter Tenor / Repayment Schedule.");
+      showAlert("Please enter Tenor / Repayment Schedule.");
       return;
     }
     if (!formData.target || !formData.target.trim()) {
-      alert("Please enter Target Project Allocation.");
+      showAlert("Please enter Target Project Allocation.");
       return;
     }
     const cleanItem = {
@@ -168,21 +170,21 @@ const TreasurySourcing = () => {
       setIsModalOpen(false);
     } catch (err) {
       console.warn(err);
-      alert(extractApiErrorMessage(err, "Failed to save treasury facility. Please try again."));
+      showAlert(extractApiErrorMessage(err, "Failed to save treasury facility. Please try again."));
     }
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm(`Delete treasury facility ${id}?`)) {
+  const handleDelete = (id) => {
+    askConfirm(`Delete treasury facility ${id}?`, async () => {
       const facility = facilities.find((f) => String(f.id) === String(id));
       try {
         await deleteFundingSource(facility?.dbId ?? id);
         setFacilities((prev) => prev.filter((f) => String(f.id) !== String(id)));
       } catch (err) {
         console.warn(err);
-        alert(`Failed to delete treasury facility ${id}. Please try again.`);
+        showAlert(`Failed to delete treasury facility ${id}. Please try again.`);
       }
-    }
+    }, { title: "Delete Treasury Facility", confirmText: "Delete" });
   };
 
   const handleExportCSV = () => {
@@ -203,6 +205,8 @@ const TreasurySourcing = () => {
 
   return (
     <div style={{ paddingBottom: "30px" }}>
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Title & Banner */}
       <div className="exec-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "16px" }}>
         <p className="exec-subtitle" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>

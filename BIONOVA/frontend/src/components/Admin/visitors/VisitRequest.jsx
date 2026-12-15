@@ -26,6 +26,7 @@ import { extractApiErrorMessage } from "../../../utils/api";
 import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const getEmptyRequestForm = (plantLocation = "") => ({
   requesterName: "",
@@ -167,6 +168,7 @@ const getVisitRequestErrors = (form) => {
 const validationStyle = { display: "block", marginTop: "4px", color: "#dc2626", fontSize: "12px" };
 
 const VisitRequest = ({ onNavigate }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const [viewRecord, setViewRecord] = useState(null);
   const plantScope = getUserPlantScope();
   const defaultPlant = plantScope.isPlantRestricted ? plantScope.userPltNm : "";
@@ -221,7 +223,7 @@ const VisitRequest = ({ onNavigate }) => {
       const saved = await apiCreateVisitorRequest(newReq);
       if (saved) setRequests(prev => [saved, ...prev.filter(r => r.id !== saved.id)]);
     } catch (err) {
-      alert(extractApiErrorMessage(err, "Failed to submit visit request. Please try again."));
+      showAlert(extractApiErrorMessage(err, "Failed to submit visit request. Please try again."));
       return;
     }
     setIsNewModalOpen(false);
@@ -245,6 +247,8 @@ const VisitRequest = ({ onNavigate }) => {
 
   return (
     <div className="vm-submodule-container">
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Header */}
       <div className="vm-section-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "16px" }}>
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>

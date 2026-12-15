@@ -22,6 +22,7 @@ import {
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { apiPut, extractApiErrorMessage } from "../../../utils/api";
 import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 // The backend stores blacklistedVisitors as a JSON TEXT string; the UI needs
 // an array. Normalize both shapes so listed persons always render.
@@ -50,6 +51,7 @@ const normalizeConfig = (data) => ({
 });
 
 const VisitorConfiguration = ({ onNavigate }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const [viewRecord, setViewRecord] = useState(null);
   const [config, setConfig] = useState(() =>
     normalizeConfig(getStoredData(STORAGE_KEYS.CONFIG, INITIAL_CONFIG))
@@ -86,21 +88,21 @@ const VisitorConfiguration = ({ onNavigate }) => {
     e.preventDefault();
     const maxHours = Number(config.maxPassDurationHours);
     if (!Number.isFinite(maxHours) || maxHours <= 0 || maxHours > 72) {
-      alert("Maximum Pass Duration must be between 1 and 72 hours.");
+      showAlert("Maximum Pass Duration must be between 1 and 72 hours.");
       return;
     }
     const threshold = Number(config.autoOverdueThresholdMinutes);
     if (!Number.isFinite(threshold) || threshold < 0) {
-      alert("Auto Overdue Threshold cannot be negative.");
+      showAlert("Auto Overdue Threshold cannot be negative.");
       return;
     }
     const timeRe = /^(0?[1-9]|1[0-2]):[0-5]\d\s?(AM|PM)$/i;
     if (config.gateOpeningTime && !timeRe.test(String(config.gateOpeningTime).trim())) {
-      alert("Gate Opening Time must use hh:mm AM/PM format (e.g. 06:00 AM).");
+      showAlert("Gate Opening Time must use hh:mm AM/PM format (e.g. 06:00 AM).");
       return;
     }
     if (config.gateClosingTime && !timeRe.test(String(config.gateClosingTime).trim())) {
-      alert("Gate Closing Time must use hh:mm AM/PM format (e.g. 10:00 PM).");
+      showAlert("Gate Closing Time must use hh:mm AM/PM format (e.g. 10:00 PM).");
       return;
     }
     try {
@@ -108,14 +110,14 @@ const VisitorConfiguration = ({ onNavigate }) => {
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 4000);
     } catch (err) {
-      alert(extractApiErrorMessage(err, "Failed to save visitor configuration. Please try again."));
+      showAlert(extractApiErrorMessage(err, "Failed to save visitor configuration. Please try again."));
     }
   };
 
   const handleAddBlacklist = async (e) => {
     e.preventDefault();
     if (!newBlacklist.name.trim() || !newBlacklist.reason.trim()) {
-      alert("Blacklist entry requires both Name and Reason.");
+      showAlert("Blacklist entry requires both Name and Reason.");
       return;
     }
     const updated = {
@@ -125,7 +127,7 @@ const VisitorConfiguration = ({ onNavigate }) => {
     try {
       await persistConfig(updated);
     } catch (err) {
-      alert(extractApiErrorMessage(err, "Failed to add blacklist entry. Please try again."));
+      showAlert(extractApiErrorMessage(err, "Failed to add blacklist entry. Please try again."));
       return;
     }
     setNewBlacklist({
@@ -144,12 +146,14 @@ const VisitorConfiguration = ({ onNavigate }) => {
     try {
       await persistConfig(updated);
     } catch (err) {
-      alert(extractApiErrorMessage(err, "Failed to remove blacklist entry. Please try again."));
+      showAlert(extractApiErrorMessage(err, "Failed to remove blacklist entry. Please try again."));
     }
   };
 
   return (
     <div className="vm-submodule-container">
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Header */}
       <div className="vm-section-header" style={{ marginBottom: "20px" }}>
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px" }}>

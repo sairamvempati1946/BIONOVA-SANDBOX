@@ -28,6 +28,7 @@ import {
 } from "./visitorData";
 import { extractApiErrorMessage } from "../../../utils/api";
 import { fetchActivePlants, getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const parseAppointmentTime = (value) => {
   const match = String(value || "").trim().match(/^(0?[1-9]|1[0-2]):([0-5]\d)\s?(AM|PM)$/i);
@@ -38,6 +39,7 @@ const parseAppointmentTime = (value) => {
 };
 
 const AppointmentManagement = ({ onNavigate }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const navigate = useNavigate();
   // Fall back to direct route navigation when no onNavigate prop is supplied,
   // so actions never throw (blank page) on a missing callback.
@@ -85,18 +87,18 @@ const AppointmentManagement = ({ onNavigate }) => {
   const handleCreateAppointment = async (e) => {
     e.preventDefault();
     if (!formData.visitorName.trim() || !formData.organization.trim() || !formData.hostEmployee.trim() || !formData.scheduledDate || !formData.scheduledTime.trim() || !formData.venue.trim() || !formData.type || !formData.plantLocation) {
-      alert("Visitor, organization, host name, date, time slot, venue, appointment type, and plant facility are required.");
+      showAlert("Visitor, organization, host name, date, time slot, venue, appointment type, and plant facility are required.");
       return;
     }
     const slot = formData.scheduledTime.trim().match(/^(.+?)\s*-\s*(.+)$/);
     const slotStart = slot ? parseAppointmentTime(slot[1]) : null;
     const slotEnd = slot ? parseAppointmentTime(slot[2]) : null;
     if (slotStart === null || slotEnd === null || slotEnd <= slotStart) {
-      alert("Select a valid appointment time slot, for example 11:00 AM - 01:00 PM.");
+      showAlert("Select a valid appointment time slot, for example 11:00 AM - 01:00 PM.");
       return;
     }
     if (formData.scheduledDate < new Date().toISOString().slice(0, 10)) {
-      alert("Scheduled Date cannot be in the past.");
+      showAlert("Scheduled Date cannot be in the past.");
       return;
     }
     const availablePlantNames = plants.map((plant) => plant.pltNm || plant.plantNm || plant.name);
@@ -105,12 +107,12 @@ const AppointmentManagement = ({ onNavigate }) => {
     if (plants.length > 0 && (plantScope.isPlantRestricted
       ? formData.plantLocation !== plantScope.userPltNm
       : !availablePlantNames.includes(formData.plantLocation))) {
-      alert("Please select a valid Plant Facility.");
+      showAlert("Please select a valid Plant Facility.");
       return;
     }
     const phoneCheck = validateIndianMobile(formData.phone, { required: false });
     if (!phoneCheck.valid) {
-      alert("Please enter a valid 10-digit Indian mobile number starting with 6-9 (no leading 0).");
+      showAlert("Please enter a valid 10-digit Indian mobile number starting with 6-9 (no leading 0).");
       return;
     }
 
@@ -123,7 +125,7 @@ const AppointmentManagement = ({ onNavigate }) => {
       const saved = await apiCreateAppointment(newApt);
       if (saved) setAppointments(prev => [saved, ...prev.filter(a => a.id !== saved.id)]);
     } catch (err) {
-      alert(extractApiErrorMessage(err, "Failed to schedule appointment. Please try again."));
+      showAlert(extractApiErrorMessage(err, "Failed to schedule appointment. Please try again."));
       return;
     }
     setFormData({
@@ -150,7 +152,7 @@ const AppointmentManagement = ({ onNavigate }) => {
       const saved = await apiUpdateAppointment(target.id, { ...target, status: newStatus });
       setAppointments(prev => prev.map(a => (a.id === id ? (saved || { ...target, status: newStatus }) : a)));
     } catch (err) {
-      alert(extractApiErrorMessage(err, "Failed to update appointment status. Please try again."));
+      showAlert(extractApiErrorMessage(err, "Failed to update appointment status. Please try again."));
     }
   };
 
@@ -167,6 +169,8 @@ const AppointmentManagement = ({ onNavigate }) => {
 
   return (
     <div className="vm-submodule-container">
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Header */}
       <div className="vm-section-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "16px" }}>
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>

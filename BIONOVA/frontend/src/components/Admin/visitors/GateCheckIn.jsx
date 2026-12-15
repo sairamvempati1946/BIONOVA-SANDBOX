@@ -20,8 +20,10 @@ import {
 import { extractApiErrorMessage } from "../../../utils/api";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 import { validateGovtId } from "../../../utils/validation";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const GateCheckIn = ({ onNavigate }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const plantScope = getUserPlantScope();
   const [visitors, setVisitors] = useState(() =>
     getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS)
@@ -63,7 +65,7 @@ const GateCheckIn = ({ onNavigate }) => {
     const idValue = sep >= 0 ? storedId.slice(sep + 1).trim() : storedId;
     const govtCheck = validateGovtId(idType, idValue, { required: true });
     if (!govtCheck.valid) {
-      alert(govtCheck.message);
+      showAlert(govtCheck.message);
       return;
     }
 
@@ -74,7 +76,7 @@ const GateCheckIn = ({ onNavigate }) => {
       setVisitors(prev => prev.map(v => v.id === activeCheckInVisitor.id
         ? (saved || { ...v, status: "Checked-In", actualInTime: inTime, badgeRfid: assignedRfid, ppeIssued: ppeVerified }) : v));
     } catch (err) {
-      alert(extractApiErrorMessage(err, "Failed to check in visitor. Please try again."));
+      showAlert(extractApiErrorMessage(err, "Failed to check in visitor. Please try again."));
       return;
     }
     setSuccessBanner(`${activeCheckInVisitor.name} (${activeCheckInVisitor.passNo}) successfully Checked-In at ${inTime}. RFID Badge: ${assignedRfid}`);
@@ -91,6 +93,8 @@ const GateCheckIn = ({ onNavigate }) => {
 
   return (
     <div className="vm-submodule-container">
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Header */}
       <div className="vm-section-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "16px" }}>
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>

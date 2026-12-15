@@ -25,6 +25,7 @@ import {
 import { getComplianceRecords, saveComplianceRecord, deleteComplianceRecord } from "./executiveApi";
 import { extractApiErrorMessage } from "../../../utils/api";
 import { formatDateDDMMYYYY, parseDateValue } from "../../../utils/dateFormat";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 // <input type="date"> needs ISO; stored values may be DD-MM-YYYY or ISO.
 const toIsoForInput = (v) => {
@@ -46,6 +47,7 @@ const CATEGORIES = [
 ];
 
 const ComplianceEsgRegistry = () => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const [viewRecord, setViewRecord] = useState(null);
   const [records, setRecords] = useState(INITIAL_RECORDS);
 
@@ -130,7 +132,7 @@ const ComplianceEsgRegistry = () => {
   const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.title || !formData.licenseNo) {
-      alert("Please provide Title and License Number.");
+      showAlert("Please provide Title and License Number.");
       return;
     }
     const duplicateLicense = records.some(record =>
@@ -138,21 +140,21 @@ const ComplianceEsgRegistry = () => {
       String(record.id) !== String(editingItem?.id ?? "")
     );
     if (duplicateLicense) {
-      alert("Already Exists: a compliance record with this license or certificate number is already registered.");
+      showAlert("Already Exists: a compliance record with this license or certificate number is already registered.");
       return;
     }
     const issueDate = parseDateValue(formData.issueDate);
     const expiryDate = parseDateValue(formData.expiryDate);
     if (formData.issueDate && !issueDate) {
-      alert("Issue Date must be a valid date.");
+      showAlert("Issue Date must be a valid date.");
       return;
     }
     if (formData.expiryDate && !expiryDate) {
-      alert("Expiry Date must be a valid date.");
+      showAlert("Expiry Date must be a valid date.");
       return;
     }
     if (issueDate && expiryDate && expiryDate.getTime() < issueDate.getTime()) {
-      alert("Expiry Date cannot be earlier than Issue Date.");
+      showAlert("Expiry Date cannot be earlier than Issue Date.");
       return;
     }
     const cleanItem = {
@@ -173,23 +175,23 @@ const ComplianceEsgRegistry = () => {
       setIsModalOpen(false);
     } catch (err) {
       console.warn(err);
-      alert(String(err?.message || "").includes("Already Exists")
+      showAlert(String(err?.message || "").includes("Already Exists")
         ? "Already Exists: a compliance record with this License Number already exists."
         : extractApiErrorMessage(err, "Failed to save compliance record. Please try again."));
     }
   };
 
-  const handleDelete = async (id) => {
-    if (window.confirm(`Delete compliance record ${id}?`)) {
+  const handleDelete = (id) => {
+    askConfirm(`Delete compliance record ${id}?`, async () => {
       const record = records.find((r) => String(r.id) === String(id));
       try {
         await deleteComplianceRecord(record?.dbId ?? id);
         setRecords((prev) => prev.filter((r) => String(r.id) !== String(id)));
       } catch (err) {
         console.warn(err);
-        alert(`Failed to delete compliance record ${id}. Please try again.`);
+        showAlert(`Failed to delete compliance record ${id}. Please try again.`);
       }
-    }
+    }, { title: "Delete Compliance Record", confirmText: "Delete" });
   };
 
   const handleExportCSV = () => {
@@ -741,6 +743,8 @@ const ComplianceEsgRegistry = () => {
                   const isUrgent = daysLeft <= 45;
                   return (
                     <tr key={r.id}>
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
                       <td>
                         <div style={{ fontWeight: "700", color: "#0f172a", fontSize: "13px" }}>{r.title}</div>
                         <div style={{ fontSize: "11px", color: "#64748b" }}>{r.authority}</div>

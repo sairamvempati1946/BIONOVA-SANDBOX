@@ -32,6 +32,7 @@ import {
   validateWeighbridgeSlip,
   validateIndianMobile
 } from "../../../utils/validation";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../../Common/BionovaDialogs.jsx";
 
 const getEmptyVehicleForm = () => ({
   vehicleNo: "",
@@ -62,6 +63,7 @@ const readCachedVehicles = () => {
 };
 
 const VehicleManagement = ({ onNavigate }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const plantScope = getUserPlantScope();
   const [viewRecord, setViewRecord] = useState(null);
   const [vehicles, setVehicles] = useState(() => readCachedVehicles());
@@ -125,7 +127,7 @@ const VehicleManagement = ({ onNavigate }) => {
 
     const plateCheck = validateVehiclePlate(formData.vehicleNo, { required: true });
     if (!plateCheck.valid) {
-      alert(plateCheck.message);
+      showAlert(plateCheck.message);
       return;
     }
 
@@ -134,40 +136,40 @@ const VehicleManagement = ({ onNavigate }) => {
       label: "Driver Full Name"
     });
     if (!driverCheck.valid) {
-      alert(driverCheck.message);
+      showAlert(driverCheck.message);
       return;
     }
 
     const licenseCheck = validateDrivingLicense(formData.licenseNo, { required: true });
     if (!licenseCheck.valid) {
-      alert(licenseCheck.message);
+      showAlert(licenseCheck.message);
       return;
     }
 
     const phoneCheck = validateIndianMobile(formData.phone, { required: false });
     if (!phoneCheck.valid) {
-      alert("Driver phone must be a valid 10-digit Indian mobile number starting with 6-9 (no leading 0).");
+      showAlert("Driver phone must be a valid 10-digit Indian mobile number starting with 6-9 (no leading 0).");
       return;
     }
 
     if (formData.parkingBay && formData.parkingBay.trim() && !/^[A-Za-z0-9][A-Za-z0-9\s\-()/]{1,49}$/.test(formData.parkingBay.trim())) {
-      alert("Assigned Parking Bay must be 2 to 50 valid alphanumeric characters (e.g. Bay-4 (Feedstock Yard)).");
+      showAlert("Assigned Parking Bay must be 2 to 50 valid alphanumeric characters (e.g. Bay-4 (Feedstock Yard)).");
       return;
     }
 
     const slipCheck = validateWeighbridgeSlip(formData.weighbridgeSlipNo, { required: false });
     if (!slipCheck.valid) {
-      alert(slipCheck.message);
+      showAlert(slipCheck.message);
       return;
     }
 
     if (!formData.type || !String(formData.type).trim()) {
-      alert("Vehicle Type is required.");
+      showAlert("Vehicle Type is required.");
       return;
     }
 
     if (formData.purpose && formData.purpose.trim() && (!/[A-Za-z]/.test(formData.purpose) || formData.purpose.trim().length < 3)) {
-      alert("Purpose of Vehicle Movement must be a valid description (at least 3 characters with letters).");
+      showAlert("Purpose of Vehicle Movement must be a valid description (at least 3 characters with letters).");
       return;
     }
 
@@ -210,7 +212,7 @@ const VehicleManagement = ({ onNavigate }) => {
     } catch (err) {
       const msg = err?.message || "Failed to save vehicle entry. Please try again.";
       setSubmitError(msg);
-      alert(msg);
+      showAlert(msg);
     } finally {
       setIsSaving(false);
     }
@@ -229,7 +231,7 @@ const VehicleManagement = ({ onNavigate }) => {
         return next;
       });
     } catch (err) {
-      alert(err?.message || "Failed to update vehicle gate exit.");
+      showAlert(err?.message || "Failed to update vehicle gate exit.");
     }
   };
 
@@ -253,6 +255,8 @@ const VehicleManagement = ({ onNavigate }) => {
 
   return (
     <div className="vm-submodule-container">
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
       {/* Header */}
       <div className="vm-section-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "20px", flexWrap: "wrap", gap: "16px" }}>
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>

@@ -47,6 +47,7 @@ import {
   saveDeliveryNote,
   deleteDeliveryNote
 } from "../../utils/supplyChainApi";
+import { BionovaAlertBanner, BionovaConfirmDialog, useBionovaDialogs } from "../Common/BionovaDialogs.jsx";
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
 
@@ -197,6 +198,7 @@ const CustomDateInput = ({ value, onChange, required, placeholder = "DD-MM-YYYY"
 const DateInputDDMMYYYY = CustomDateInput;
 
 const ProcurementManagement = ({ onLogout, userRole }) => {
+  const { confirmRequest, askConfirm, alertMessage, showAlert, clearAlert, handleConfirm, handleCancelConfirm } = useBionovaDialogs();
   const screenPerm = getScreenPermission("PROCUREMENT_MANAGEMENT");
   const { tab } = useParams();
   const navigate = useNavigate();
@@ -436,11 +438,11 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
     const orderIso = parseDDMMYYYYToISO(poForm.orderDate);
     const deliveryIso = parseDDMMYYYYToISO(poForm.deliveryDate);
     if (orderIso && deliveryIso && /^\d{4}-\d{2}-\d{2}$/.test(orderIso) && /^\d{4}-\d{2}-\d{2}$/.test(deliveryIso) && deliveryIso < orderIso) {
-      alert("Expected Delivery Date cannot be earlier than PO Order Date.");
+      showAlert("Expected Delivery Date cannot be earlier than PO Order Date.");
       return;
     }
     if (!poForm.shippingAddress || !poForm.shippingAddress.trim()) {
-      alert("Please enter Delivery Terms & Shipping Address.");
+      showAlert("Please enter Delivery Terms & Shipping Address.");
       return;
     }
     const numOr0 = (v) => {
@@ -468,7 +470,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
 
     const savedPo = await savePurchaseOrder(payload);
     if (!savedPo) {
-      alert("Failed to save purchase order to the database. Please try again.");
+      showAlert("Failed to save purchase order to the database. Please try again.");
       return;
     }
     await loadAllData();
@@ -524,7 +526,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
   const handleSavePR = async (e) => {
     e.preventDefault();
     if (!prForm.priority) {
-      alert("Please select Urgency / Priority.");
+      showAlert("Please select Urgency / Priority.");
       return;
     }
     const estTotal = prForm.items.reduce((acc, it) => acc + getPrLineEstimate(it), 0);
@@ -536,7 +538,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
     };
     const savedPr = await savePurchaseRequisition(payload);
     if (!savedPr) {
-      alert("Failed to save purchase requisition to the database. Please try again.");
+      showAlert("Failed to save purchase requisition to the database. Please try again.");
       return;
     }
     await loadAllData();
@@ -673,7 +675,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
     };
     const savedSupplier = await saveProcurementSupplier(payload);
     if (!savedSupplier) {
-      alert("Failed to save supplier to the database. Please try again.");
+      showAlert("Failed to save supplier to the database. Please try again.");
       return;
     }
     await loadAllData();
@@ -808,7 +810,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
     };
     const savedGrn = await saveDeliveryNote(payload);
     if (!savedGrn) {
-      alert("Failed to save GRN to the database. Please try again.");
+      showAlert("Failed to save GRN to the database. Please try again.");
       return;
     }
     await loadAllData();
@@ -2524,6 +2526,8 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                           })
                           .map((g) => (
                             <tr key={g.id}>
+      <BionovaAlertBanner message={alertMessage} onClose={clearAlert} />
+      <BionovaConfirmDialog request={confirmRequest} onCancel={handleCancelConfirm} onConfirm={handleConfirm} />
                               <td style={{ fontWeight: "700" }}>{g.grnNumber}</td>
                               <td style={{ color: "#2563eb", fontWeight: "600" }}>{g.poNumber}</td>
                               <td>{g.supplierName}</td>

@@ -257,6 +257,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       cargoCategory: "",
       dispatchQtyMT: "",
       dispatchDateTime: nowLocalDateTimeInputValue(),
+      plantLocation: plantScope.isPlantRestricted ? plantScope.userPltNm : "",
       status: "Dispatched / En Route"
     });
     setEditingItem(null);
@@ -310,7 +311,11 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       const payload = {
         ...tripForm,
         dispatchQtyMT: Number(tripForm.dispatchQtyMT),
-        plantLocation: plantScope.userPltNm || tripForm.destination || tripForm.plantLocation || "",
+        // Never stamp the destination free-text as plantLocation: plant
+        // users get their assigned plant, company users blank (backend
+        // stamps destination as plant) — either way the GET scope keeps
+        // the new trip visible. (Stale storage userPltNm caused vanishings.)
+        plantLocation: tripForm.plantLocation || plantScope.userPltNm || "",
         id: editingItem ? editingItem.id : undefined
       };
       const saved = await saveVehicleTripSheet(payload);
@@ -318,6 +323,11 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
         alert("Failed to save trip sheet to the database. Please try again.");
         return;
       }
+      // Show the authoritative saved trip immediately, then refetch.
+      setTrips(prev => editingItem
+        ? prev.map(t => t.id === saved.id ? saved : t)
+        : [saved, ...prev.filter(t => t.id !== saved.id)]);
+      setSearchQuery("");
       await loadAllData();
       setFormMode(null);
       setEditingItem(null);
@@ -338,6 +348,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       cargoCategory: t.cargoCategory || "",
       dispatchQtyMT: t.dispatchQtyMT ?? "",
       dispatchDateTime: t.dispatchDateTime ? String(t.dispatchDateTime).replace(" ", "T").slice(0, 16) : "",
+      plantLocation: t.plantLocation || "",
       status: t.status || "Dispatched / En Route"
     });
     setEditingItem(t);

@@ -86,13 +86,22 @@ const VisitorRegistration = ({ onNavigate }) => {
     } else if (name === "vehicleNo") {
       nextVal = formatIndianVehiclePlate(value);
     } else if (name === "govtId") {
+      // Typing-level restriction per document type (case-insensitive match
+      // on the dropdown label, e.g. "Aadhaar Card (UIDAI)"):users cannot
+      // type invalid characters or exceed the allowed length at all.
       const idTypeUpper = (formData.govtIdType || "").toUpperCase();
       if (idTypeUpper.includes("AADHAAR")) {
-        nextVal = String(value).replace(/\D/g, "");
+        nextVal = String(value).replace(/\D/g, "").slice(0, 12);
       } else if (idTypeUpper.includes("PAN")) {
-        nextVal = String(value).replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+        nextVal = String(value).replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 10);
+      } else if (idTypeUpper.includes("VOTER")) {
+        nextVal = String(value).replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 10);
+      } else if (idTypeUpper.includes("PASSPORT")) {
+        nextVal = String(value).replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 8);
+      } else if (idTypeUpper.includes("DRIVING") || idTypeUpper.includes("LICENSE") || idTypeUpper.includes("LICENCE")) {
+        nextVal = String(value).replace(/[^A-Za-z0-9\-]/g, "").toUpperCase().slice(0, 16);
       } else {
-        nextVal = String(value).replace(/[^a-zA-Z0-9\-\/]/g, "").toUpperCase();
+        nextVal = String(value).replace(/[^a-zA-Z0-9\-\/]/g, "").toUpperCase().slice(0, 20);
       }
     }
 
@@ -424,6 +433,7 @@ const VisitorRegistration = ({ onNavigate }) => {
                   <option value="Driving License">Driving License</option>
                   <option value="PAN Card">PAN Card</option>
                   <option value="Passport">Passport</option>
+                  <option value="Voter ID">Voter ID</option>
                   <option value="Govt Inspection ID">Govt Inspector ID Badge</option>
                 </select>
               </div>
@@ -435,15 +445,46 @@ const VisitorRegistration = ({ onNavigate }) => {
                   name="govtId"
                   value={formData.govtId}
                   onChange={handleChange}
+                  maxLength={
+                    (formData.govtIdType || "").toUpperCase().includes("AADHAAR") ? 12
+                      : (formData.govtIdType || "").toUpperCase().includes("PAN") ? 10
+                      : (formData.govtIdType || "").toUpperCase().includes("VOTER") ? 10
+                      : (formData.govtIdType || "").toUpperCase().includes("PASSPORT") ? 8
+                      : (formData.govtIdType || "").toUpperCase().includes("DRIVING") ? 16
+                      : 20
+                  }
                   placeholder={
                     (formData.govtIdType || "").toUpperCase().includes("AADHAAR")
                       ? "e.g., 781044910021 (12 digits)"
                       : (formData.govtIdType || "").toUpperCase().includes("PAN")
                         ? "e.g., ABCDE1234F"
-                        : "Enter ID Number"
+                        : (formData.govtIdType || "").toUpperCase().includes("VOTER")
+                          ? "e.g., ABC1234567"
+                          : (formData.govtIdType || "").toUpperCase().includes("PASSPORT")
+                            ? "e.g., A1234567"
+                            : (formData.govtIdType || "").toUpperCase().includes("DRIVING")
+                              ? "e.g., TS09-2015-0048123"
+                              : "Enter ID Number"
                   }
                   required
                 />
+                {formData.govtId && (() => {
+                  const liveCheck = validateGovtId(formData.govtIdType, formData.govtId, { required: true });
+                  return (
+                    <span style={{ display: "block", marginTop: "4px", fontSize: "12px", fontWeight: 600, color: liveCheck.valid ? "#059669" : "#dc2626" }}>
+                      {liveCheck.valid ? "✓ Valid format" : liveCheck.message}
+                    </span>
+                  );
+                })()}
+                {!formData.govtId && formData.govtIdType && (
+                  <span style={{ display: "block", marginTop: "4px", fontSize: "12px", color: "#64748b" }}>
+                    {(formData.govtIdType || "").toUpperCase().includes("AADHAAR") && "Enter exactly 12 digits (starting 2-9)."}
+                    {(formData.govtIdType || "").toUpperCase().includes("PAN") && "Format: 5 letters + 4 digits + 1 letter (e.g. ABCDE1234F)."}
+                    {(formData.govtIdType || "").toUpperCase().includes("VOTER") && "Format: 3 letters + 7 digits (e.g. ABC1234567)."}
+                    {(formData.govtIdType || "").toUpperCase().includes("PASSPORT") && "Format: 1 letter + 7 digits (e.g. A1234567)."}
+                    {(formData.govtIdType || "").toUpperCase().includes("DRIVING") && "Format: e.g. TS09-2015-0048123."}
+                  </span>
+                )}
               </div>
             </div>
           </div>

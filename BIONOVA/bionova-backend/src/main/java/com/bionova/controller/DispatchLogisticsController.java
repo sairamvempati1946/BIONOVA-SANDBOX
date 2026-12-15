@@ -237,6 +237,19 @@ public class DispatchLogisticsController {
                 String.format("SNS-TMP-%03d", maxExisting + 1)));
     }
 
+    /**
+     * Canonical plant stamp for dispatch records: plant-scoped users always
+     * get their assigned plant (client value ignored); company users get
+     * their chosen plant/destination. Guarantees the saved record passes
+     * the GET list scope filter for its creator.
+     */
+    private String stampDispatchPlant(String requestedPlant, String destination) {
+        String userPlant = plantScopeService.resolveUserPlantName();
+        if (userPlant != null) return userPlant;
+        if (requestedPlant != null && !requestedPlant.isBlank()) return requestedPlant;
+        return destination;
+    }
+
     @PostMapping("/trip-sheets")
     public ResponseEntity<?> createTripSheet(@RequestBody VehicleTripSheet tripSheet) {
         ResponseEntity<?> validationError = validateTripSheet(tripSheet);
@@ -245,10 +258,7 @@ public class DispatchLogisticsController {
         // Server is authoritative for trip numbering: always assign the next
         // monotonic number so deleted numbers are never reused (BN-QA-222).
         tripSheet.setTripNumber(nextTripNumber());
-        if (tripSheet.getPlantLocation() == null || tripSheet.getPlantLocation().isBlank()) {
-            String userPlant = plantScopeService.resolveUserPlantName();
-            if (userPlant != null) tripSheet.setPlantLocation(userPlant);
-        }
+        tripSheet.setPlantLocation(stampDispatchPlant(tripSheet.getPlantLocation(), tripSheet.getDestination()));
         return ResponseEntity.ok(tripSheetRepository.save(tripSheet));
     }
 
@@ -268,9 +278,7 @@ public class DispatchLogisticsController {
             existing.setDispatchQtyMT(updated.getDispatchQtyMT());
             existing.setDispatchDateTime(updated.getDispatchDateTime());
             existing.setStatus(updated.getStatus());
-            if (updated.getPlantLocation() != null && !updated.getPlantLocation().isBlank()) {
-                existing.setPlantLocation(updated.getPlantLocation());
-            }
+            existing.setPlantLocation(stampDispatchPlant(updated.getPlantLocation(), updated.getDestination()));
             return ResponseEntity.ok(tripSheetRepository.save(existing));
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -300,10 +308,7 @@ public class DispatchLogisticsController {
         ResponseEntity<?> dateError = validateDriverDates(driver, true);
         if (dateError != null) return dateError;
         driver.setId(null);
-        if (driver.getPlantLocation() == null || driver.getPlantLocation().isBlank()) {
-            String userPlant = plantScopeService.resolveUserPlantName();
-            if (userPlant != null) driver.setPlantLocation(userPlant);
-        }
+        driver.setPlantLocation(stampDispatchPlant(driver.getPlantLocation(), null));
         return ResponseEntity.ok(driverRepository.save(driver));
     }
 
@@ -367,10 +372,7 @@ public class DispatchLogisticsController {
             }
         }
         slip.setId(null);
-        if (slip.getPlantLocation() == null || slip.getPlantLocation().isBlank()) {
-            String userPlant = plantScopeService.resolveUserPlantName();
-            if (userPlant != null) slip.setPlantLocation(userPlant);
-        }
+        slip.setPlantLocation(stampDispatchPlant(slip.getPlantLocation(), null));
         return ResponseEntity.ok(weighbridgeSlipRepository.save(slip));
     }
 
@@ -434,10 +436,7 @@ public class DispatchLogisticsController {
         ResponseEntity<?> dateError = futureTimestampError(log.getLogTimestamp(), "Log Timestamp");
         if (dateError != null) return dateError;
         log.setId(null);
-        if (log.getPlantLocation() == null || log.getPlantLocation().isBlank()) {
-            String userPlant = plantScopeService.resolveUserPlantName();
-            if (userPlant != null) log.setPlantLocation(userPlant);
-        }
+        log.setPlantLocation(stampDispatchPlant(log.getPlantLocation(), null));
         return ResponseEntity.ok(temperatureLogRepository.save(log));
     }
 
@@ -517,10 +516,7 @@ public class DispatchLogisticsController {
                     "Already Exists: a transit corridor with this name already exists."));
         }
         route.setId(null);
-        if (route.getPlantLocation() == null || route.getPlantLocation().isBlank()) {
-            String userPlant = plantScopeService.resolveUserPlantName();
-            if (userPlant != null) route.setPlantLocation(userPlant);
-        }
+        route.setPlantLocation(stampDispatchPlant(route.getPlantLocation(), route.getDestination()));
         return ResponseEntity.ok(routeCorridorRepository.save(route));
     }
 

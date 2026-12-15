@@ -77,12 +77,17 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
         // Trim whitespace so comma-separated env values ("a, b") never fail
-        // origin matching due to accidental spaces after commas.
-        List<String> origins = Arrays.stream(allowedOrigins.split(","))
-                .map(String::trim)
-                .filter(o -> !o.isEmpty())
-                .distinct()
-                .toList();
+        // origin matching due to accidental spaces after commas. Always
+        // union with the built-in defaults so the custom domain (and the
+        // Vercel/localhost origins) work even if FRONTEND_URLS is set in
+        // the environment without them.
+        java.util.LinkedHashSet<String> originSet = new java.util.LinkedHashSet<>(Arrays.asList(
+                "http://localhost:5173", "http://localhost:3000",
+                "https://bionova-sandbox.vercel.app", "https://bionova-sable.vercel.app",
+                "https://bionova.atirathholdings.com", "http://bionova.atirathholdings.com"));
+        Arrays.stream(allowedOrigins.split(",")).map(String::trim)
+                .filter(o -> !o.isEmpty()).forEach(originSet::add);
+        List<String> origins = List.copyOf(originSet);
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));

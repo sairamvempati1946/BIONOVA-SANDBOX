@@ -206,6 +206,37 @@ public class DispatchLogisticsController {
         return list;
     }
 
+    /** Preview of the next DB trip number (does not consume it; POST assigns authoritatively). */
+    @GetMapping("/trip-sheets/next-number")
+    public ResponseEntity<?> nextTripNumberPreview() {
+        DispatchSequenceCounter counter = sequenceCounter();
+        long maxExisting = tripSheetRepository.findAll().stream()
+                .mapToLong(t -> trailingSequence(t.getTripNumber())).max().orElse(0L);
+        long next = Math.max(counter.getTripSeq(), maxExisting) + 1;
+        return ResponseEntity.ok(java.util.Map.of("tripNumber",
+                String.format("TRP-%d-%04d", java.time.LocalDate.now().getYear(), next)));
+    }
+
+    /** Preview of the next DB weighbridge slip number (POST assigns authoritatively). */
+    @GetMapping("/weighbridge-slips/next-number")
+    public ResponseEntity<?> nextSlipNumberPreview() {
+        DispatchSequenceCounter counter = sequenceCounter();
+        long maxExisting = weighbridgeSlipRepository.findAll().stream()
+                .mapToLong(s -> trailingSequence(s.getSlipNumber())).max().orElse(0L);
+        long next = Math.max(counter.getSlipSeq(), maxExisting) + 1;
+        return ResponseEntity.ok(java.util.Map.of("slipNumber",
+                String.format("WBS-%d-%04d", java.time.LocalDate.now().getYear(), next)));
+    }
+
+    /** Preview of the next sensor tag (SNS-TMP-###) from the DB maximum. */
+    @GetMapping("/temperature-logs/next-sensor-tag")
+    public ResponseEntity<?> nextSensorTagPreview() {
+        long maxExisting = temperatureLogRepository.findAll().stream()
+                .mapToLong(l -> trailingSequence(l.getSensorTag())).max().orElse(0L);
+        return ResponseEntity.ok(java.util.Map.of("sensorTag",
+                String.format("SNS-TMP-%03d", maxExisting + 1)));
+    }
+
     @PostMapping("/trip-sheets")
     public ResponseEntity<?> createTripSheet(@RequestBody VehicleTripSheet tripSheet) {
         ResponseEntity<?> validationError = validateTripSheet(tripSheet);

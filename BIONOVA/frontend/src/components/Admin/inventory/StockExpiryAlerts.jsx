@@ -511,9 +511,10 @@ const StockExpiryAlerts = ({ screenPerm }) => {
                 </label>
                 <input
                   type="text"
-                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  readOnly
+                  title="Auto-generated batch number"
+                  style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#f1f5f9", cursor: "not-allowed", color: "#475569", fontWeight: "600", boxSizing: "border-box" }}
                   value={formData.batchNo}
-                  onChange={(e) => setFormData({ ...formData, batchNo: e.target.value })}
                   required
                 />
               </div>

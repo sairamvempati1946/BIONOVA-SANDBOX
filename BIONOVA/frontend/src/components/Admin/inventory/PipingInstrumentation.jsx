@@ -23,7 +23,7 @@ import {
   Check,
   Boxes
 } from "lucide-react";
-import { getPipingSpares, savePipingSpare, deletePipingSpare } from "./inventoryApi";
+import { getPipingSpares, savePipingSpare, deletePipingSpare, getInventoryVendors } from "./inventoryApi";
 import SkuPreviewCard from "./SkuPreviewCard";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
@@ -40,11 +40,18 @@ const STORAGE_KEY = "bionova_piping_instrumentation_v1";
 
 const PipingInstrumentation = ({ screenPerm }) => {
   const [spares, setSpares] = useState([]);
+  const [supplierOptions, setSupplierOptions] = useState([]);
 
   useEffect(() => {
     getPipingSpares().then(res => {
       if (Array.isArray(res)) setSpares(res);
     }).catch(err => console.warn(err));
+  }, []);
+
+  useEffect(() => {
+    getInventoryVendors().then(vendors => {
+      setSupplierOptions([...new Set((vendors || []).map(v => v.name || v.vendorName).filter(Boolean))]);
+    });
   }, []);
 
   const [searchTerm, setSearchTerm] = useState("");
@@ -73,6 +80,7 @@ const PipingInstrumentation = ({ screenPerm }) => {
     category: "Pipes & Tubing",
     material: "",
     sizeRating: "",
+    lineSize: "",
     endConnection: "",
     operatingTemp: "",
     currentStock: "",
@@ -196,6 +204,7 @@ const PipingInstrumentation = ({ screenPerm }) => {
       category: "",
       material: "",
       sizeRating: "",
+      lineSize: "",
       endConnection: "",
       operatingTemp: "",
       currentStock: "",
@@ -241,6 +250,21 @@ const PipingInstrumentation = ({ screenPerm }) => {
 
     setFormData({
       ...item,
+      // Ensure every persisted field is present in edit state (BN-QA-246);
+      // fall back to canonical column names when only those were returned.
+      lineSize: item.lineSize || item.line_size || "",
+      uom: item.uom || "Units",
+      unitCost: item.unitCost ?? item.unit_cost ?? 0,
+      notes: item.notes || "",
+      supplier: item.supplier || "",
+      location: item.location || item.plantLocation || item.plant_location || "",
+      plantLocation: item.plantLocation || item.plant_location || item.location || "",
+      sizeRating: item.sizeRating || item.pressureRating || item.pressure_rating || "",
+      material: item.material || item.materialMoc || item.material_moc || "",
+      operatingTemp: item.operatingTemp || item.tempRating || item.temp_rating || "",
+      currentStock: item.currentStock ?? item.stockQty ?? item.stock_qty ?? "",
+      reorderThreshold: item.reorderThreshold ?? item.reorderPoint ?? item.reorder_point ?? "",
+      pidLineRef: item.pidLineRef || item.pndRef || item.pnd_ref || "",
       tagNo: code,
       sku: code,
       itemCategory,
@@ -861,6 +885,19 @@ const PipingInstrumentation = ({ screenPerm }) => {
                   </select>
                 </div>
 
+                <div>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                    Line Size
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 2 inch / DN50"
+                    value={formData.lineSize || ""}
+                    onChange={(e) => setFormData({ ...formData, lineSize: e.target.value })}
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  />
+                </div>
+
                 <div style={{ gridColumn: "1 / -1" }}>
                   <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
                     P&ID Line / Process Unit Reference
@@ -893,11 +930,15 @@ const PipingInstrumentation = ({ screenPerm }) => {
                   </label>
                   <input
                     type="text"
+                    list="piping-supplier-options"
                     placeholder="e.g. L&T Valves / Endress+Hauser"
                     value={formData.supplier}
                     onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   />
+                  <datalist id="piping-supplier-options">
+                    {supplierOptions.map(name => <option key={name} value={name} />)}
+                  </datalist>
                 </div>
 
                 <div style={{ gridColumn: "1 / -1" }}>
@@ -1162,19 +1203,19 @@ const PipingInstrumentation = ({ screenPerm }) => {
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "14px", marginBottom: "16px" }}>
                 <div style={{ gridColumn: "span 2" }}>
                   <div style={{ fontSize: "11px", color: "#64748b" }}>Equipment Description</div>
-                  <div style={{ fontWeight: "700", fontSize: "16px", color: "#0f172a" }}>{selectedSpare.name}</div>
+                  <div style={{ fontWeight: "700", fontSize: "16px", color: "#0f172a" }}>{selectedSpare.name || selectedSpare.componentName || "—"}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: "11px", color: "#64748b" }}>Category</div>
-                  <div style={{ fontWeight: "600", color: "#2563eb" }}>{selectedSpare.category}</div>
+                  <div style={{ fontWeight: "600", color: "#2563eb" }}>{selectedSpare.category || selectedSpare.valveType || "—"}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: "11px", color: "#64748b" }}>Size & Pressure Rating</div>
-                  <div style={{ fontWeight: "700" }}>{selectedSpare.sizeRating}</div>
+                  <div style={{ fontWeight: "700" }}>{selectedSpare.sizeRating || selectedSpare.pressureRating || "—"}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: "11px", color: "#64748b" }}>Material Metallurgy</div>
-                  <div style={{ fontWeight: "600" }}>{selectedSpare.material}</div>
+                  <div style={{ fontWeight: "600" }}>{selectedSpare.material || selectedSpare.materialMoc || "—"}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: "11px", color: "#64748b" }}>End Connection</div>
@@ -1182,19 +1223,35 @@ const PipingInstrumentation = ({ screenPerm }) => {
                 </div>
                 <div>
                   <div style={{ fontSize: "11px", color: "#64748b" }}>Operating Temperature</div>
-                  <div style={{ fontWeight: "600" }}>{selectedSpare.operatingTemp}</div>
+                  <div style={{ fontWeight: "600" }}>{selectedSpare.operatingTemp || selectedSpare.tempRating || "—"}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: "11px", color: "#64748b" }}>Target Process Line</div>
-                  <div style={{ fontWeight: "700", color: "#0f172a" }}>{selectedSpare.pidLineRef}</div>
+                  <div style={{ fontWeight: "700", color: "#0f172a" }}>{selectedSpare.pidLineRef || selectedSpare.pndRef || "—"}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: "11px", color: "#64748b" }}>Stock on Hand</div>
-                  <div style={{ fontWeight: "800", color: "#059669" }}>{selectedSpare.currentStock} {selectedSpare.uom}</div>
+                  <div style={{ fontWeight: "800", color: "#059669" }}>{selectedSpare.currentStock ?? selectedSpare.stockQty ?? 0} {selectedSpare.uom || ""}</div>
                 </div>
                 <div>
                   <div style={{ fontSize: "11px", color: "#64748b" }}>Unit Replacement Cost</div>
-                  <div style={{ fontWeight: "600" }}>₹{selectedSpare.unitCost.toLocaleString()}</div>
+                  <div style={{ fontWeight: "600" }}>₹{Number(selectedSpare.unitCost ?? selectedSpare.unit_cost ?? 0).toLocaleString()}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: "11px", color: "#64748b" }}>Line Size</div>
+                  <div style={{ fontWeight: "600" }}>{selectedSpare.lineSize || selectedSpare.line_size || "—"}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: "11px", color: "#64748b" }}>Reorder Threshold</div>
+                  <div style={{ fontWeight: "600" }}>{selectedSpare.reorderThreshold ?? selectedSpare.reorderPoint ?? "—"}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: "11px", color: "#64748b" }}>Warehouse / Plant Location</div>
+                  <div style={{ fontWeight: "600" }}>{selectedSpare.location || selectedSpare.plantLocation || selectedSpare.plant_location || "—"}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: "11px", color: "#64748b" }}>UOM</div>
+                  <div style={{ fontWeight: "600" }}>{selectedSpare.uom || "Units"}</div>
                 </div>
                 <div style={{ gridColumn: "span 2" }}>
                   <div style={{ fontSize: "11px", color: "#64748b" }}>Manufacturer / Supplier</div>

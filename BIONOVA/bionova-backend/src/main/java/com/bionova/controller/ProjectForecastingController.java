@@ -286,6 +286,34 @@ public class ProjectForecastingController {
             idx++;
         }
 
+        // 9. Forecast accuracy from closed-task performance (BN-QA-265).
+        // Closed tasks: actual completion vs planned end date. Open tasks:
+        // overdue = delayed, otherwise on-time so far.
+        long onTimeCount = 0, aheadCount = 0, delayedCount = 0;
+        for (TaskLive task : allTasks) {
+            if (task.getEndDt() == null) continue;
+            String sts = task.getTaskSts() != null ? task.getTaskSts().getStatusNm() : "Open";
+            boolean closed = "Closed".equalsIgnoreCase(sts) || "Completed".equalsIgnoreCase(sts);
+            if (closed) {
+                LocalDate actCmp = task.getActCmpDt() != null ? task.getActCmpDt() : today;
+                if (actCmp.isBefore(task.getEndDt())) aheadCount++;
+                else if (actCmp.isEqual(task.getEndDt())) onTimeCount++;
+                else delayedCount++;
+            } else if (today.isAfter(task.getEndDt())) {
+                delayedCount++;
+            } else {
+                onTimeCount++;
+            }
+        }
+        long classifiedTotal = onTimeCount + aheadCount + delayedCount;
+        double forecastAccuracy = classifiedTotal > 0
+                ? Math.round(((onTimeCount + aheadCount) * 100.0) / classifiedTotal) : 0.0;
+        Map<String, Object> tasksDataMap = new HashMap<>();
+        tasksDataMap.put("onTime", onTimeCount);
+        tasksDataMap.put("ahead", aheadCount);
+        tasksDataMap.put("delayed", delayedCount);
+        tasksDataMap.put("total", classifiedTotal);
+
         Map<String, Object> response = new HashMap<>();
         response.put("projectId", project.getPrjId());
         response.put("projectName", project.getPrjNm());
@@ -307,6 +335,8 @@ public class ProjectForecastingController {
         response.put("scenarios", scenarios);
         response.put("keyFactors", keyFactors);
         response.put("milestonesImpact", milestoneImpacts);
+        response.put("forecastAccuracy", forecastAccuracy);
+        response.put("tasksData", tasksDataMap);
 
         return ResponseEntity.ok(response);
     }

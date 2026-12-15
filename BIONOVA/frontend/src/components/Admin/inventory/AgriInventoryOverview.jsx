@@ -40,6 +40,7 @@ import {
 } from "./skuService";
 import {
   getInventoryItems,
+  getInventoryVendors,
   saveInventoryItem,
   deleteInventoryItem,
   getExpiryTierDetails,
@@ -82,6 +83,7 @@ const getUomOptions = (category, currentUom, itemType) => {
 const AgriInventoryOverview = ({ screenPerm }) => {
   // Inventory state (Live DB Only)
   const [items, setItems] = useState([]);
+  const [supplierOptions, setSupplierOptions] = useState([]);
 
   const plantScope = getUserPlantScope();
   const [plants, setPlants] = useState([]);
@@ -136,6 +138,12 @@ const AgriInventoryOverview = ({ screenPerm }) => {
     loadPlants();
     window.addEventListener("plantsUpdated", loadPlants);
     return () => window.removeEventListener("plantsUpdated", loadPlants);
+  }, []);
+
+  useEffect(() => {
+    getInventoryVendors().then(vendors => {
+      setSupplierOptions([...new Set((vendors || []).map(v => v.name || v.vendorName).filter(Boolean))]);
+    });
   }, []);
 
   const updateSpecAndSku = (field, val) => {
@@ -871,11 +879,15 @@ const AgriInventoryOverview = ({ screenPerm }) => {
                   </label>
                   <input
                     type="text"
+                    list="agri-supplier-options"
                     placeholder="Enter supplier / manufacturer"
                     value={formData.supplier}
                     onChange={(e) => setFormData({ ...formData, supplier: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   />
+                  <datalist id="agri-supplier-options">
+                    {supplierOptions.map(name => <option key={name} value={name} />)}
+                  </datalist>
                 </div>
 
                 <div style={{ gridColumn: "1 / -1" }}>

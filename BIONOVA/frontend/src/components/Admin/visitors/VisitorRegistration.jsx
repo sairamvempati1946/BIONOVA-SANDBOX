@@ -18,8 +18,10 @@ import {
   STORAGE_KEYS,
   INITIAL_VISITORS,
   getStoredData,
-  saveStoredData
+  saveStoredData,
+  apiCreateVisitorRecord
 } from "./visitorData";
+import { extractApiErrorMessage } from "../../../utils/api";
 import { fetchActivePlants, getUserPlantScope } from "../../../utils/plantContext";
 import { formatIndianVehiclePlate, isValidIndianVehiclePlate, validateGovtId } from "../../../utils/validation";
 
@@ -113,7 +115,7 @@ const VisitorRegistration = ({ onNavigate }) => {
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setErrorMsg("");
 
@@ -194,13 +196,10 @@ const VisitorRegistration = ({ onNavigate }) => {
       return;
     }
 
-    const currentVisitors = getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS);
-    const newId = currentVisitors.length > 0 ? Math.max(...currentVisitors.map((v) => v.id || 0)) + 1 : 1;
-    const generatedPassNo = `VP-${new Date().getFullYear()}-${String(1001 + (currentVisitors.length || 0))}`;
-
+    // The backend is authoritative: it assigns the numeric id and a unique
+    // pass number. Client-generated ids/pass numbers from the scoped local
+    // list collided across users and were silently rejected (BN-QA-075).
     const newVisitorRecord = {
-      id: newId,
-      passNo: generatedPassNo,
       name: formData.name.trim(),
       phone: formData.phone.trim(),
       email: formData.email.trim() || "N/A",
@@ -222,7 +221,7 @@ const VisitorRegistration = ({ onNavigate }) => {
       safetyDisclaimerSigned: formData.safetyDisclaimerSigned,
       ppeIssued: formData.ppeIssued,
       ppeItems: formData.ppeIssued ? ["Safety Helmet", "Hi-Vis Jacket", "Safety Boots"] : [],
-      badgeRfid: `RFID-${9020 + newId}`,
+      badgeRfid: formData.badgeRfid || "",
       assignedZones: formData.assignedZones,
       carryingLaptop: formData.carryingLaptop,
       laptopSerial: formData.laptopSerial,
@@ -230,8 +229,18 @@ const VisitorRegistration = ({ onNavigate }) => {
       remarks: formData.remarks.trim() || "Registered at Reception Gate Desk"
     };
 
-    saveStoredData(STORAGE_KEYS.VISITORS, [newVisitorRecord, ...currentVisitors]);
-    setSubmittedPass(newVisitorRecord);
+    try {
+      // Await the backend POST (which then refreshes the scoped list from
+      // the server) and only show the pass on success; on failure surface
+      // the backend validation message instead of a phantom success.
+      const created = await apiCreateVisitorRecord(newVisitorRecord);
+      const savedRecord = created && typeof created === "object" ? { ...newVisitorRecord, ...created } : newVisitorRecord;
+      if (!savedRecord.badgeRfid) savedRecord.badgeRfid = created?.badgeRfid || `RFID-${9020 + (savedRecord.id || 0)}`;
+      setSubmittedPass(savedRecord);
+    } catch (err) {
+      console.warn("Visitor registration failed:", err);
+      setErrorMsg(extractApiErrorMessage(err, "Failed to register visitor. Please check the details and try again."));
+    }
   };
 
   return (

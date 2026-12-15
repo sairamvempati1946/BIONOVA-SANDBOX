@@ -1,6 +1,8 @@
 package com.bionova.entity.procurement;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -31,6 +33,11 @@ public class DeliveryNote {
     @Column(name = "vehicle_no", length = 50)
     private String vehicleNo;
 
+    // Lombok's getEWayBill() would otherwise serialize as "EWayBill"; pin the
+    // JSON name to "eWayBill" (what the frontend sends/reads) and accept the
+    // legacy "EWayBill" key on input as an alias.
+    @JsonProperty("eWayBill")
+    @JsonAlias("EWayBill")
     @Column(name = "e_way_bill", length = 100)
     private String eWayBill;
 

@@ -19,6 +19,7 @@ import {
   apiCheckInVisitor
 } from "./visitorData";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { validateGovtId } from "../../../utils/validation";
 
 const GateCheckIn = ({ onNavigate }) => {
   const plantScope = getUserPlantScope();
@@ -54,6 +55,17 @@ const GateCheckIn = ({ onNavigate }) => {
   const handlePerformCheckIn = (e) => {
     e.preventDefault();
     if (!activeCheckInVisitor) return;
+
+    // Govt ID gate (BN-QA-286): derive type from the stored "Type: number".
+    const storedId = String(activeCheckInVisitor.govtId || "").trim();
+    const sep = storedId.indexOf(":");
+    const idType = activeCheckInVisitor.govtIdType || (sep >= 0 ? storedId.slice(0, sep).trim() : "");
+    const idValue = sep >= 0 ? storedId.slice(sep + 1).trim() : storedId;
+    const govtCheck = validateGovtId(idType, idValue, { required: true });
+    if (!govtCheck.valid) {
+      alert(govtCheck.message);
+      return;
+    }
 
     const inTime = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     const updated = visitors.map((v) => {

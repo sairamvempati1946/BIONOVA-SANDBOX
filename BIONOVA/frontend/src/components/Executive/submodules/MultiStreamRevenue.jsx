@@ -128,7 +128,7 @@ const MultiStreamRevenue = () => {
     setIsModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     if (!formData.offtaker || !formData.amount) {
       alert("Please provide Offtaker and Amount.");
@@ -142,33 +142,54 @@ const MultiStreamRevenue = () => {
       alert("Please enter Bank UTR Reference.");
       return;
     }
+    const cleanUtr = String(formData.utr).trim().toLowerCase();
+    const cleanInvoiceId = String(formData.id || "").trim().toLowerCase();
+    const duplicate = transactions.some((t) => {
+      const isSelf = editingItem
+        ? String(t.dbId ?? t.id) === String(editingItem.dbId ?? editingItem.id)
+        : false;
+      if (isSelf) return false;
+      const dupUtr = cleanUtr && String(t.utr || "").trim().toLowerCase() === cleanUtr;
+      const dupInvoice = cleanInvoiceId && String(t.id || "").trim().toLowerCase() === cleanInvoiceId;
+      return dupUtr || dupInvoice;
+    });
+    if (duplicate) {
+      alert("Already Exists: an invoice with this UTR reference / Invoice ID is already recorded.");
+      return;
+    }
     const cleanItem = {
       ...formData,
       amount: Number(formData.amount)
     };
 
-    if (editingItem) {
-      saveRevenueRecord(cleanItem, editingItem.dbId ?? editingItem.id).then(res => {
-        if (res) setTransactions(prev => prev.map(t => t.id === editingItem.id ? res : t));
-      }).catch(err => console.warn(err));
-      setTransactions((prev) =>
-        prev.map((t) => (t.id === editingItem.id ? cleanItem : t))
-      );
-    } else {
-      saveRevenueRecord(cleanItem).then(res => {
-        if (res) setTransactions(prev => [res, ...prev.filter(t => t.id !== cleanItem.id)]);
-      }).catch(err => console.warn(err));
-      setTransactions((prev) => [cleanItem, ...prev]);
+    try {
+      if (editingItem) {
+        const res = await saveRevenueRecord(cleanItem, editingItem.dbId ?? editingItem.id);
+        setTransactions(prev => prev.map(t => t.id === editingItem.id ? (res || cleanItem) : t));
+      } else {
+        const res = await saveRevenueRecord(cleanItem);
+        setTransactions(prev => [res || cleanItem, ...prev.filter(t => t.id !== cleanItem.id)]);
+      }
+      setIsModalOpen(false);
+    } catch (err) {
+      console.warn(err);
+      alert(String(err?.message || "").includes("Already Exists")
+        ? "Already Exists: an invoice with this UTR reference / Invoice ID is already recorded."
+        : "Failed to save revenue record to database. Please try again.");
     }
-    setIsModalOpen(false);
   };
 
-  const handleDelete = (id) => {
-    if (window.confirm(`Delete revenue invoice ${id}?`)) {
+  const handleDelete = async (id) => {
+    if (window.confirm(`Are you sure you want to delete revenue invoice ${id}?`)) {
       const trans = transactions.find((t) => String(t.id) === String(id));
       const dbId = trans?.dbId ?? trans?.id ?? id;
-      deleteRevenueRecord(dbId).catch(err => console.warn(err));
-      setTransactions((prev) => prev.filter((t) => t.id !== id));
+      try {
+        await deleteRevenueRecord(dbId);
+        setTransactions((prev) => prev.filter((t) => String(t.id) !== String(id)));
+      } catch (err) {
+        console.warn(err);
+        alert(`Failed to delete revenue invoice ${id}. Please try again.`);
+      }
     }
   };
 

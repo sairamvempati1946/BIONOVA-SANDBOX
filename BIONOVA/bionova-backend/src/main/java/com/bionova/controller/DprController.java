@@ -38,7 +38,11 @@ public class DprController {
         }
 
         PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
-        List<DprRecord> list = dprRepository.findByAuditTrailContainingIgnoreCase(actorName);
+        // Visibility is governed by plant/company scope (same as the dashboard
+        // summary count), NOT by whether the viewer's name appears in the
+        // audit trail — that actor filter hid other engineers' DPRs from the
+        // register and made its count diverge from the dashboard (BN-QA-298).
+        List<DprRecord> list = dprRepository.findAll();
         if (plantScopeService.requiresFiltering(plantScope)) {
             list = list.stream()
                     .filter(d -> plantScopeService.isPlantMatch(d.getPlantLocation(), d.getProjectName(), plantScope))
@@ -55,9 +59,7 @@ public class DprController {
         }
         PlantScopeService.Scope plantScope = plantScopeService.resolveScope(null);
         return dprRepository.findById(id)
-                .filter(record -> record.getAuditTrail() != null
-                        && record.getAuditTrail().toLowerCase().contains(actorName.toLowerCase())
-                        && plantScopeService.isPlantMatch(record.getPlantLocation(), record.getProjectName(), plantScope))
+                .filter(record -> plantScopeService.isPlantMatch(record.getPlantLocation(), record.getProjectName(), plantScope))
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }

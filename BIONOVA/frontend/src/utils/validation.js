@@ -110,6 +110,16 @@ export const validateGovtId = (idTypeRaw, rawValue, { required = true } = {}) =>
     return { valid: true, message: "" };
   }
 
+  if (idType.includes("VOTER")) {
+    if (!/^[A-Z]{3}\d{7}$/i.test(value.replace(/[\s-]/g, ""))) {
+      return {
+        valid: false,
+        message: "Voter ID must be 3 letters followed by 7 digits (e.g., ABC1234567)."
+      };
+    }
+    return { valid: true, message: "" };
+  }
+
   if (idType) {
     if (!/^[A-Za-z0-9][A-Za-z0-9\-/]{4,19}$/.test(value)) {
       return {
@@ -120,7 +130,11 @@ export const validateGovtId = (idTypeRaw, rawValue, { required = true } = {}) =>
     return { valid: true, message: "" };
   }
 
-  return { valid: true, message: "" };
+  // No document type selected: fail closed when an ID number is present or
+  // the caller requires it (previously returned valid and let junk through).
+  return required
+    ? { valid: false, message: "Please select a Government ID Document Type." }
+    : { valid: true, message: "" };
 };
 
 /**
@@ -266,10 +280,10 @@ export const validateWeighbridgeSlip = (rawValue, { required = false } = {}) => 
       ? { valid: false, message: "Weighbridge Slip No is required." }
       : { valid: true, message: "" };
   }
-  if (!/^WB-20[0-9]{2}-[0-9]{3,6}$/.test(value)) {
+  if (!/^(WBS|WB)-20[0-9]{2}-[0-9]{3,6}$/.test(value)) {
     return {
       valid: false,
-      message: "Invalid Weighbridge Slip format (e.g. WB-2026-10492)."
+      message: "Invalid Weighbridge Slip format (e.g. WBS-2026-0001)."
     };
   }
   return { valid: true, message: "" };

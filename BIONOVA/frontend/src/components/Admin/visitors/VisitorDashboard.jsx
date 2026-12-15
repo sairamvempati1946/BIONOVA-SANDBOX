@@ -34,7 +34,8 @@ import {
 import {
   STORAGE_KEYS,
   INITIAL_VISITORS,
-  getStoredData
+  getStoredData,
+  fetchLiveVisitorData
 } from "./visitorData";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
@@ -80,6 +81,10 @@ const VisitorDashboard = ({ onNavigate }) => {
   };
 
   useEffect(() => {
+    // Pull live scoped data so these KPIs match the Admin Dashboard counts
+    // (BN-QA-299), instead of a possibly stale localStorage cache.
+    [STORAGE_KEYS.VISITORS, STORAGE_KEYS.REQUESTS, STORAGE_KEYS.APPOINTMENTS, STORAGE_KEYS.VEHICLES]
+      .forEach((key) => fetchLiveVisitorData(key).catch(() => {}));
     refreshData();
     const handleUpdate = () => refreshData();
     window.addEventListener("bionova_visitor_updated", handleUpdate);

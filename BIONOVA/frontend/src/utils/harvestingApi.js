@@ -7,10 +7,12 @@ function createHarvestingCrud(endpoint, label) {
   const persistedIds = new Set();
 
   return {
-    async getAll() {
+    async getAll(plantLocation = "") {
       try {
-        const res = await apiGet(`/api/harvesting/${endpoint}`);
+        const query = plantLocation ? `?plantLocation=${encodeURIComponent(plantLocation)}` : "";
+        const res = await apiGet(`/api/harvesting/${endpoint}${query}`);
         if (Array.isArray(res)) {
+          persistedIds.clear();
           res.forEach(item => {
             if (item?.id) persistedIds.add(item.id);
           });
@@ -22,11 +24,13 @@ function createHarvestingCrud(endpoint, label) {
       return [];
     },
 
-    async save(record) {
-      const isUpdate = Boolean(record?.id && persistedIds.has(record.id));
+    async save(record, isExplicitUpdate = null) {
+      const isUpdate = isExplicitUpdate !== null
+        ? Boolean(isExplicitUpdate)
+        : Boolean(record?.id && persistedIds.has(record.id));
       try {
         const saved = isUpdate
-          ? await apiPut(`/api/harvesting/${endpoint}/${record.id}`, record)
+          ? await apiPut(`/api/harvesting/${endpoint}/${encodeURIComponent(record.id)}`, record)
           : await apiPost(`/api/harvesting/${endpoint}`, record);
         if (saved?.id) persistedIds.add(saved.id);
         return saved || record;
@@ -38,7 +42,7 @@ function createHarvestingCrud(endpoint, label) {
 
     async remove(id) {
       try {
-        await apiDelete(`/api/harvesting/${endpoint}/${id}`);
+        await apiDelete(`/api/harvesting/${endpoint}/${encodeURIComponent(id)}`);
         persistedIds.delete(id);
         return true;
       } catch (err) {

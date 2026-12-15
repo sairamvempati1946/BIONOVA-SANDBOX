@@ -158,12 +158,17 @@ const ExpansionPipeline = () => {
     }
 
     try {
+      const formProjectCode = String(formData.projectCode || formData.id || "").trim().toLowerCase();
       const duplicateProject = projects.some(project =>
-        String(project.name || "").trim().toLowerCase() === String(formData.name || "").trim().toLowerCase() &&
-        String(project.id) !== String(editingProject?.id ?? "")
+        String(project.id) !== String(editingProject?.id ?? "") && (
+          (String(formData.name || "").trim() &&
+            String(project.name || "").trim().toLowerCase() === String(formData.name || "").trim().toLowerCase()) ||
+          (formProjectCode &&
+            String(project.projectCode || "").trim().toLowerCase() === formProjectCode)
+        )
       );
       if (duplicateProject) {
-        alert("Already Exists: a project with this name is already in the Expansion Pipeline.");
+        alert("Already Exists: a project with this name / Project Code is already in the Expansion Pipeline.");
         return;
       }
       const payload = { ...formData, targetCommissioning: commissioningIso, completionPct: Number(formData.completionPct) };
@@ -180,14 +185,23 @@ const ExpansionPipeline = () => {
       setIsModalOpen(false);
     } catch (err) {
       console.error("Failed to save pipeline project:", err);
-      alert("Failed to save project to database. Please try again.");
+      alert(String(err?.message || "").includes("Already Exists")
+        ? "Already Exists: a project with this name / Project Code is already in the Expansion Pipeline."
+        : "Failed to save project to database. Please try again.");
     }
   };
 
-  const handleDelete = (id) => {
-    if (window.confirm(`Are you sure you want to remove project ${id} from pipeline?`)) {
-      deletePipelineProject(id).catch(err => console.warn(err));
-      setProjects((prev) => prev.filter((p) => p.id !== id));
+  const handleDelete = async (id) => {
+    const project = projects.find((p) => String(p.id) === String(id));
+    const label = project?.name || project?.projectCode || id;
+    if (window.confirm(`Are you sure you want to remove project "${label}" from pipeline?`)) {
+      try {
+        await deletePipelineProject(id);
+        setProjects((prev) => prev.filter((p) => String(p.id) !== String(id)));
+      } catch (err) {
+        console.warn(err);
+        alert(`Failed to delete project "${label}". Please try again.`);
+      }
     }
   };
 

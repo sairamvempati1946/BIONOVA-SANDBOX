@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { validateIndianMobile } from "../../../utils/validation";
+import { formatDateDDMMYYYY } from "../../../utils/dateFormat";
 import {
   Calendar,
   Clock,
@@ -465,7 +466,7 @@ const AppointmentManagement = ({ onNavigate }) => {
                       <div className="d-flex flex-column gap-1.5 text-xs text-slate-700 pt-2 border-t border-slate-100">
                         <div className="d-flex align-items-center gap-2">
                           <Calendar size={13} className="text-blue-500 flex-shrink-0" />
-                          <span>{apt.scheduledDate}</span>
+                          <span>{formatDateDDMMYYYY(apt.scheduledDate)}</span>
                         </div>
                         <div className="d-flex align-items-center gap-2">
                           <Clock size={13} className="text-amber-500 flex-shrink-0" />

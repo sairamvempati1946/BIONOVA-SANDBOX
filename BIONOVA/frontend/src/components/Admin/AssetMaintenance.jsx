@@ -921,6 +921,10 @@ const AssetMaintenance = ({ onLogout, userRole }) => {
       name: assetForm.name.trim(),
       oemManufacturer: (assetForm.oemManufacturer || "").trim(),
       modelSerial: assetForm.modelSerial.trim(),
+      // Default the operational status at write time so donut/Fleet
+      // availability counting never see blank statuses (BN-QA-296).
+      operatingStatus: (assetForm.operatingStatus || "").trim() || "Operational",
+      facility: (assetForm.facility || "").trim() || (plantScope.isPlantRestricted ? plantScope.userPltNm : ""),
       commissionDate: formatToDDMMYYYY(assetForm.commissionDate)
     };
     await saveMachineryAsset(payload);

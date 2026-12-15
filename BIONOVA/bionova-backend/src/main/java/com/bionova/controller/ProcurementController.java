@@ -55,20 +55,26 @@ public class ProcurementController {
     @PutMapping("/suppliers/{id}")
     public ResponseEntity<ProcurementSupplier> updateSupplier(@PathVariable Long id, @RequestBody ProcurementSupplier updated) {
         return supplierRepository.findById(id).map(existing -> {
-            existing.setSupplierCode(updated.getSupplierCode());
-            existing.setName(updated.getName());
-            existing.setTier(updated.getTier());
-            existing.setCategory(updated.getCategory());
-            existing.setContactPerson(updated.getContactPerson());
-            existing.setPhone(updated.getPhone());
-            existing.setEmail(updated.getEmail());
-            existing.setPlantFacility(updated.getPlantFacility());
-            existing.setGstin(updated.getGstin());
-            existing.setPanNo(updated.getPanNo());
-            existing.setMsmeType(updated.getMsmeType());
-            existing.setRating(updated.getRating());
-            existing.setActivePosCount(updated.getActivePosCount());
-            existing.setStatus(updated.getStatus());
+            // Only overwrite with non-null values so fields the edit form does
+            // not carry (supplierCode, plant, msmeType, ...) are not wiped to
+            // null on every save (BN-QA-242).
+            if (updated.getSupplierCode() != null) existing.setSupplierCode(updated.getSupplierCode());
+            if (updated.getName() != null) existing.setName(updated.getName());
+            if (updated.getTier() != null) existing.setTier(updated.getTier());
+            if (updated.getCategory() != null) existing.setCategory(updated.getCategory());
+            if (updated.getContactPerson() != null) existing.setContactPerson(updated.getContactPerson());
+            if (updated.getPhone() != null) existing.setPhone(updated.getPhone());
+            if (updated.getEmail() != null) existing.setEmail(updated.getEmail());
+            if (updated.getPlantFacility() != null && !updated.getPlantFacility().isBlank()) existing.setPlantFacility(updated.getPlantFacility());
+            if (updated.getGstin() != null) existing.setGstin(updated.getGstin());
+            if (updated.getPanNo() != null) existing.setPanNo(updated.getPanNo());
+            if (updated.getUdyamRegNo() != null) existing.setUdyamRegNo(updated.getUdyamRegNo());
+            if (updated.getMsmeType() != null) existing.setMsmeType(updated.getMsmeType());
+            if (updated.getRating() != null) existing.setRating(updated.getRating());
+            if (updated.getActivePosCount() != null) existing.setActivePosCount(updated.getActivePosCount());
+            if (updated.getStatus() != null) existing.setStatus(updated.getStatus());
+            if (updated.getPaymentTerms() != null) existing.setPaymentTerms(updated.getPaymentTerms());
+            if (updated.getAddress() != null) existing.setAddress(updated.getAddress());
             return ResponseEntity.ok(supplierRepository.save(existing));
         }).orElse(ResponseEntity.notFound().build());
     }
@@ -275,7 +281,9 @@ public class ProcurementController {
             existing.setSupplierName(updated.getSupplierName());
             existing.setTransporter(updated.getTransporter());
             existing.setVehicleNo(updated.getVehicleNo());
-            existing.setEWayBill(updated.getEWayBill());
+            if (updated.getEWayBill() != null && !updated.getEWayBill().isBlank()) {
+                existing.setEWayBill(updated.getEWayBill());
+            }
             existing.setReceivedDate(updated.getReceivedDate());
             existing.setReceivingZone(updated.getReceivingZone());
             existing.setOrderedQty(updated.getOrderedQty());

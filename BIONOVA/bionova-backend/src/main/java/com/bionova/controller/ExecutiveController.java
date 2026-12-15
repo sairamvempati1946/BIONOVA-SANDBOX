@@ -4,8 +4,10 @@ import com.bionova.entity.executive.*;
 import com.bionova.repository.executive.*;
 import com.bionova.service.PlantScopeService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
 
@@ -81,18 +83,43 @@ public class ExecutiveController {
                 .toList();
     }
 
+    private void assertPipelineNotDuplicate(String name, String projectCode, Long excludeId) {
+        String cleanName = name == null ? "" : name.trim();
+        String cleanCode = projectCode == null ? "" : projectCode.trim();
+        boolean dupName = !cleanName.isEmpty() && (excludeId == null
+                ? pipelineRepository.existsByNameIgnoreCase(cleanName)
+                : pipelineRepository.existsByNameIgnoreCaseAndIdNot(cleanName, excludeId));
+        if (dupName) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Already Exists: a project with this name is already in the Expansion Pipeline.");
+        }
+        boolean dupCode = !cleanCode.isEmpty() && (excludeId == null
+                ? pipelineRepository.existsByProjectCodeIgnoreCase(cleanCode)
+                : pipelineRepository.existsByProjectCodeIgnoreCaseAndIdNot(cleanCode, excludeId));
+        if (dupCode) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Already Exists: a project with this Project Code is already in the Expansion Pipeline.");
+        }
+    }
+
     @PostMapping("/pipeline")
     public ResponseEntity<ExecutiveProjectPipeline> createProject(@RequestBody ExecutiveProjectPipeline project) {
         project.setId(null);
         if (project.getProjectCode() == null || project.getProjectCode().isEmpty()) {
             project.setProjectCode("EXP-" + (System.currentTimeMillis() % 10000));
         }
+        assertPipelineNotDuplicate(project.getName(), project.getProjectCode(), null);
         return ResponseEntity.ok(pipelineRepository.save(project));
     }
 
     @PutMapping("/pipeline/{id}")
     public ResponseEntity<ExecutiveProjectPipeline> updateProject(@PathVariable Long id, @RequestBody ExecutiveProjectPipeline updated) {
+        assertPipelineNotDuplicate(updated.getName(),
+                updated.getProjectCode() != null && !updated.getProjectCode().isBlank() ? updated.getProjectCode() : null, id);
         return pipelineRepository.findById(id).map(p -> {
+            if (updated.getProjectCode() != null && !updated.getProjectCode().isBlank()) {
+                p.setProjectCode(updated.getProjectCode());
+            }
             p.setName(updated.getName());
             p.setType(updated.getType());
             p.setLocation(updated.getLocation());
@@ -123,18 +150,44 @@ public class ExecutiveController {
         return budgetRepository.findAll();
     }
 
+    private void assertBudgetNotDuplicate(String name, String plant, String costCenterCode, Long excludeId) {
+        String cleanName = name == null ? "" : name.trim();
+        String cleanPlant = plant == null ? "" : plant.trim();
+        String cleanCode = costCenterCode == null ? "" : costCenterCode.trim();
+        boolean dupNamePlant = !cleanName.isEmpty() && (excludeId == null
+                ? budgetRepository.existsByNameIgnoreCaseAndPlantIgnoreCase(cleanName, cleanPlant)
+                : budgetRepository.existsByNameIgnoreCaseAndPlantIgnoreCaseAndIdNot(cleanName, cleanPlant, excludeId));
+        if (dupNamePlant) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Already Exists: this cost center is already registered for the selected plant.");
+        }
+        boolean dupCode = !cleanCode.isEmpty() && (excludeId == null
+                ? budgetRepository.existsByCostCenterCodeIgnoreCase(cleanCode)
+                : budgetRepository.existsByCostCenterCodeIgnoreCaseAndIdNot(cleanCode, excludeId));
+        if (dupCode) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Already Exists: a cost center with this Cost Center Code already exists.");
+        }
+    }
+
     @PostMapping("/budget")
     public ResponseEntity<ExecutiveBudgetItem> createBudgetItem(@RequestBody ExecutiveBudgetItem item) {
         item.setId(null);
         if (item.getCostCenterCode() == null || item.getCostCenterCode().isEmpty()) {
             item.setCostCenterCode("CC-" + (System.currentTimeMillis() % 10000));
         }
+        assertBudgetNotDuplicate(item.getName(), item.getPlant(), item.getCostCenterCode(), null);
         return ResponseEntity.ok(budgetRepository.save(item));
     }
 
     @PutMapping("/budget/{id}")
     public ResponseEntity<ExecutiveBudgetItem> updateBudgetItem(@PathVariable Long id, @RequestBody ExecutiveBudgetItem updated) {
+        assertBudgetNotDuplicate(updated.getName(), updated.getPlant(),
+                updated.getCostCenterCode() != null && !updated.getCostCenterCode().isBlank() ? updated.getCostCenterCode() : null, id);
         return budgetRepository.findById(id).map(b -> {
+            if (updated.getCostCenterCode() != null && !updated.getCostCenterCode().isBlank()) {
+                b.setCostCenterCode(updated.getCostCenterCode());
+            }
             b.setName(updated.getName());
             b.setNature(updated.getNature());
             b.setPlant(updated.getPlant());
@@ -160,17 +213,38 @@ public class ExecutiveController {
         return revenueRepository.findAll();
     }
 
+    private void assertRevenueNotDuplicate(String utr, String invoiceCode, Long excludeId) {
+        String cleanUtr = utr == null ? "" : utr.trim();
+        String cleanCode = invoiceCode == null ? "" : invoiceCode.trim();
+        boolean dupUtr = !cleanUtr.isEmpty() && (excludeId == null
+                ? revenueRepository.existsByUtrIgnoreCase(cleanUtr)
+                : revenueRepository.existsByUtrIgnoreCaseAndIdNot(cleanUtr, excludeId));
+        if (dupUtr) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Already Exists: an invoice with this UTR reference already exists.");
+        }
+        boolean dupCode = !cleanCode.isEmpty() && (excludeId == null
+                ? revenueRepository.existsByInvoiceCodeIgnoreCase(cleanCode)
+                : revenueRepository.existsByInvoiceCodeIgnoreCaseAndIdNot(cleanCode, excludeId));
+        if (dupCode) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Already Exists: an invoice with this Invoice ID already exists.");
+        }
+    }
+
     @PostMapping("/revenue")
     public ResponseEntity<ExecutiveRevenueRecord> createRevenue(@RequestBody ExecutiveRevenueRecord rev) {
         rev.setId(null);
         if (rev.getInvoiceCode() == null || rev.getInvoiceCode().isEmpty()) {
             rev.setInvoiceCode("REV-" + (System.currentTimeMillis() % 100000));
         }
+        assertRevenueNotDuplicate(rev.getUtr(), rev.getInvoiceCode(), null);
         return ResponseEntity.ok(revenueRepository.save(rev));
     }
 
     @PutMapping("/revenue/{id}")
     public ResponseEntity<ExecutiveRevenueRecord> updateRevenue(@PathVariable Long id, @RequestBody ExecutiveRevenueRecord updated) {
+        assertRevenueNotDuplicate(updated.getUtr(), null, id);
         return revenueRepository.findById(id).map(r -> {
             r.setStream(updated.getStream());
             r.setOfftaker(updated.getOfftaker());

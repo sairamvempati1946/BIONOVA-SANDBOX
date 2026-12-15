@@ -43,6 +43,7 @@ public class ModulesSummaryService {
     @Autowired private VisitorRecordRepository visitorRecordRepo;
     @Autowired private VisitorVehicleRepository visitorVehicleRepo;
     @Autowired private VisitorRequestRepository visitorRequestRepo;
+    @Autowired private VisitorAppointmentRepository visitorAppointmentRepo;
 
     // Procurement
     @Autowired private ProcurementSupplierRepository supplierRepo;
@@ -191,11 +192,35 @@ public class ModulesSummaryService {
         List<VisitorVehicle> visitorVehicles = scopeFilter(visitorVehicleRepo.findAll(), targetScope, VisitorVehicle::getPlantLocation);
         List<VisitorRequest> visitorRequests = scopeFilter(visitorRequestRepo.findAll(), targetScope, VisitorRequest::getPlantLocation);
 
-        long checkedInVisitors = visitors.stream().filter(v -> "Checked-In".equalsIgnoreCase(v.getStatus())).count();
-        long pendingVisitors = visitors.stream().filter(v -> "Pending Approval".equalsIgnoreCase(v.getStatus())).count();
-        long overdueVisitors = visitors.stream().filter(v ->
-                Boolean.TRUE.equals(v.getIsOverdue()) || ("Checked-In".equalsIgnoreCase(v.getStatus()) && v.getOverdueMinutes() != null && v.getOverdueMinutes() > 0)
-        ).count();
+        // Count definitions mirror VisitorDashboard.jsx exactly so the Admin
+        // Dashboard card and the Visitor module agree for the same scope
+        // (BN-QA-299): inside = Checked-In/Inside/Inside Plant; pending =
+        // records + visit requests + appointments awaiting approval.
+        java.util.function.Function<String, String> normStatus = s -> s == null ? ""
+                : s.toLowerCase(Locale.ROOT).replaceAll("[_-]+", " ").trim();
+        long checkedInVisitors = visitors.stream().filter(v -> {
+            String st = normStatus.apply(v.getStatus());
+            return st.equals("checked in") || st.equals("inside") || st.equals("inside plant");
+        }).count();
+        List<VisitorAppointment> visitorAppointments = scopeFilter(visitorAppointmentRepo.findAll(), targetScope, VisitorAppointment::getPlantLocation);
+        long pendingVisitors = visitors.stream().filter(v -> {
+                    String st = normStatus.apply(v.getStatus());
+                    return st.equals("pending approval") || st.equals("under review");
+                }).count()
+                + visitorRequests.stream().filter(r -> {
+                    String st = normStatus.apply(r.getStatus());
+                    return st.equals("pending approval") || st.equals("under review");
+                }).count()
+                + visitorAppointments.stream().filter(a -> {
+                    String st = normStatus.apply(a.getStatus());
+                    return st.equals("pending approval") || st.equals("under review") || st.equals("pending");
+                }).count();
+        long overdueVisitors = visitors.stream().filter(v -> {
+            String st = normStatus.apply(v.getStatus());
+            boolean isInside = st.equals("checked in") || st.equals("inside") || st.equals("inside plant");
+            return Boolean.TRUE.equals(v.getIsOverdue()) || st.equals("overdue")
+                    || (isInside && v.getOverdueMinutes() != null && v.getOverdueMinutes() > 0);
+        }).count();
         long vehiclesInside = visitorVehicles.stream().filter(v ->
                 v.getStatus() != null && v.getStatus().toLowerCase().contains("inside")
         ).count();
@@ -276,6 +301,21 @@ public class ModulesSummaryService {
         dispatchMap.put("totalDrivers", drivers.size());
         dispatchMap.put("availableDrivers", availableDrivers);
         dispatchMap.put("logisticsWeighbridgeMT", Math.round(logisticsMT * 10.0) / 10.0);
+        // Per-status breakdown for the Trip Execution Breakdown donut
+        // (BN-QA-291): keys exactly {name, value}, grouped case-insensitively.
+        Map<String, Map<String, Object>> breakdownByKey = new LinkedHashMap<>();
+        for (VehicleTripSheet trip : trips) {
+            String raw = trip.getStatus() == null ? "" : trip.getStatus().trim();
+            String key = raw.toLowerCase(Locale.ROOT);
+            Map<String, Object> slice = breakdownByKey.computeIfAbsent(key, k -> {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("name", raw.isEmpty() ? "Dispatched / En Route" : raw);
+                m.put("value", 0);
+                return m;
+            });
+            slice.put("value", ((Number) slice.get("value")).intValue() + 1);
+        }
+        dispatchMap.put("tripStatusBreakdown", new ArrayList<>(breakdownByKey.values()));
         result.put("dispatchLogistics", dispatchMap);
 
         // 6. HARVESTING

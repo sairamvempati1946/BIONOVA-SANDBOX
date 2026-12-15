@@ -259,6 +259,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
     category: "",
     gstin: "",
     pan: "",
+    udyamRegNo: "",
     contactPerson: "",
     phone: "",
     email: "",
@@ -537,6 +538,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       category: "",
       gstin: "",
       pan: "",
+      udyamRegNo: "",
       contactPerson: "",
       phone: "",
       email: "",
@@ -558,7 +560,14 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       tier: supplier.tier || "Tier 1 - Strategic EPC / OEM",
       category: supplier.category || "Biomass Feedstock & Silage",
       gstin: supplier.gstin || "",
-      pan: supplier.pan || "",
+      // Backend field is panNo (legacy alias "pan" also exposed); reading
+      // only `pan` left the field blank and wiped PAN on save (BN-QA-242).
+      pan: supplier.panNo || supplier.pan || "",
+      udyamRegNo: supplier.udyamRegNo || supplier.udyamRegistrationNumber || "",
+      supplierCode: supplier.supplierCode || "",
+      plantFacility: supplier.plantFacility || "",
+      msmeType: supplier.msmeType || "",
+      activePosCount: supplier.activePosCount ?? "",
       contactPerson: supplier.contactPerson || "",
       phone: supplier.phone || "",
       email: supplier.email || "",
@@ -604,6 +613,16 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       }
     }
 
+    // 4b. PAN / Udyam validation when provided (BN-QA-242)
+    const cleanPan = (supplierForm.pan || "").trim().toUpperCase();
+    if (cleanPan && !/^[A-Z]{5}\d{4}[A-Z]$/.test(cleanPan)) {
+      errors.pan = "Invalid PAN format (10 chars, e.g. AAACB1234F)";
+    }
+    const cleanUdyam = (supplierForm.udyamRegNo || "").trim().toUpperCase();
+    if (cleanUdyam && !/^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/.test(cleanUdyam)) {
+      errors.udyamRegNo = "Invalid Udyam format (e.g. UDYAM-TS-02-0004821)";
+    }
+
     // 5. Email validation (Valid format with domain like @gmail.com or corporate/business emails)
     if (supplierForm.email) {
       const cleanEmail = supplierForm.email.trim();
@@ -623,6 +642,10 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       ...supplierForm,
       id: editingItem ? editingItem.id : undefined,
       gstin: cleanGstin,
+      pan: cleanPan || undefined,
+      panNo: cleanPan || undefined,
+      udyamRegNo: cleanUdyam || undefined,
+      udyamRegistrationNumber: cleanUdyam || undefined,
       contactPerson: (supplierForm.contactPerson || "").trim(),
       phone: (supplierForm.phone || "").trim(),
       email: (supplierForm.email || "").trim()
@@ -690,9 +713,13 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
       grnNumber: grn.grnNumber,
       poNumber: grn.poNumber || "",
       supplierName: grn.supplierName || "",
+      // plantFacility was omitted here, so every edit silently sent "" and
+      // the record stayed non-editable/mis-scoped (BN-QA-213).
+      plantFacility: grn.plantFacility || (plantScope.isPlantRestricted ? plantScope.userPltNm : ""),
       transporter: grn.transporter || "",
       vehicleNo: grn.vehicleNo || "",
-      eWayBill: grn.eWayBill || "",
+      // Backend now serializes as "eWayBill"; accept legacy "EWayBill" too.
+      eWayBill: grn.eWayBill || grn.EWayBill || "",
       receivedDate: grn.receivedDate || formatToDDMMYYYY(new Date()),
       receivingZone: grn.receivingZone || "Raw Feedstock Silo Yard",
       orderedQty: grn.orderedQty || 0,
@@ -1470,6 +1497,83 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
+                    <label>PAN Number</label>
+                    <input
+                      type="text"
+                      maxLength={10}
+                      value={supplierForm.pan}
+                      onChange={(e) => {
+                        const upper = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 10);
+                        setSupplierForm({ ...supplierForm, pan: upper });
+                        if (supplierErrors.pan) setSupplierErrors({ ...supplierErrors, pan: null });
+                      }}
+                      placeholder="e.g. AAACB1234F"
+                      style={supplierErrors.pan ? { borderColor: "#dc2626" } : undefined}
+                    />
+                    {supplierErrors.pan && (
+                      <span style={{ color: "#dc2626", fontSize: "12px", marginTop: "4px", display: "block" }}>
+                        {supplierErrors.pan}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="sco-form-group">
+                    <label>Udyam Registration Number</label>
+                    <input
+                      type="text"
+                      value={supplierForm.udyamRegNo}
+                      onChange={(e) => {
+                        setSupplierForm({ ...supplierForm, udyamRegNo: e.target.value.toUpperCase() });
+                        if (supplierErrors.udyamRegNo) setSupplierErrors({ ...supplierErrors, udyamRegNo: null });
+                      }}
+                      placeholder="e.g. UDYAM-TS-02-0004821"
+                      style={supplierErrors.udyamRegNo ? { borderColor: "#dc2626" } : undefined}
+                    />
+                    {supplierErrors.udyamRegNo ? (
+                      <span style={{ color: "#dc2626", fontSize: "12px", marginTop: "4px", display: "block" }}>
+                        {supplierErrors.udyamRegNo}
+                      </span>
+                    ) : (
+                      <span style={{ color: "#64748b", fontSize: "11.5px", marginTop: "3px", display: "block" }}>
+                        Format: UDYAM-XX-00-0000000
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="sco-form-group">
+                    <label>Address</label>
+                    <input
+                      type="text"
+                      value={supplierForm.address || ""}
+                      onChange={(e) => setSupplierForm({ ...supplierForm, address: e.target.value })}
+                      placeholder="Full postal address"
+                    />
+                  </div>
+
+                  <div className="sco-form-group">
+                    <label>Rating (1-5)</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="5"
+                      step="0.1"
+                      value={supplierForm.rating}
+                      onChange={(e) => setSupplierForm({ ...supplierForm, rating: Number(e.target.value) })}
+                    />
+                  </div>
+
+                  <div className="sco-form-group">
+                    <label>Status</label>
+                    <select
+                      value={supplierForm.status || "Active"}
+                      onChange={(e) => setSupplierForm({ ...supplierForm, status: e.target.value })}
+                    >
+                      <option value="Active">Active</option>
+                      <option value="Inactive">Inactive</option>
+                    </select>
+                  </div>
+
+                  <div className="sco-form-group">
                     <label>Contact Person</label>
                     <input
                       type="text"
@@ -1793,6 +1897,28 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                         {grnErrors.receivedQty}
                       </span>
                     )}
+                  </div>
+
+                  <div className="sco-form-group">
+                    <label>Accepted Qty (MT)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={grnForm.acceptedQty}
+                      onChange={(e) => setGrnForm({ ...grnForm, acceptedQty: parseFloat(e.target.value) || 0 })}
+                    />
+                  </div>
+
+                  <div className="sco-form-group">
+                    <label>Rejected Qty (MT)</label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      value={grnForm.rejectedQty}
+                      onChange={(e) => setGrnForm({ ...grnForm, rejectedQty: parseFloat(e.target.value) || 0 })}
+                    />
                   </div>
 
                   <div className="sco-form-group">
@@ -2759,7 +2885,7 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
 
                   <div style={{ background: "#f8fafc", padding: "12px 14px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
                     <p style={{ fontSize: "12px", color: "#64748b", margin: "0 0 4px 0", fontWeight: "600", textTransform: "uppercase" }}>E-Way Bill Number</p>
-                    <p style={{ fontSize: "14px", fontWeight: "700", fontFamily: "monospace", color: "#16a34a", margin: 0 }}>{viewingItem.data.eWayBill || "—"}</p>
+                    <p style={{ fontSize: "14px", fontWeight: "700", fontFamily: "monospace", color: "#16a34a", margin: 0 }}>{viewingItem.data.eWayBill || viewingItem.data.EWayBill || "—"}</p>
                   </div>
 
                   <div style={{ background: "#f8fafc", padding: "12px 14px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
@@ -2787,6 +2913,26 @@ const ProcurementManagement = ({ onLogout, userRole }) => {
                   <div style={{ background: "#f8fafc", padding: "12px 14px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
                     <p style={{ fontSize: "12px", color: "#64748b", margin: "0 0 4px 0", fontWeight: "600", textTransform: "uppercase" }}>Inward Received Qty</p>
                     <p style={{ fontSize: "15px", fontWeight: "800", color: "#16a34a", margin: 0 }}>{viewingItem.data.receivedQty || 0} MT</p>
+                  </div>
+
+                  <div style={{ background: "#f8fafc", padding: "12px 14px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                    <p style={{ fontSize: "12px", color: "#64748b", margin: "0 0 4px 0", fontWeight: "600", textTransform: "uppercase" }}>Dispatched Qty (Challan)</p>
+                    <p style={{ fontSize: "14px", fontWeight: "700", color: "#0f172a", margin: 0 }}>{viewingItem.data.dispatchedQty ?? "—"} MT</p>
+                  </div>
+
+                  <div style={{ background: "#f8fafc", padding: "12px 14px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                    <p style={{ fontSize: "12px", color: "#64748b", margin: "0 0 4px 0", fontWeight: "600", textTransform: "uppercase" }}>Accepted Qty</p>
+                    <p style={{ fontSize: "14px", fontWeight: "700", color: "#16a34a", margin: 0 }}>{viewingItem.data.acceptedQty ?? "—"} MT</p>
+                  </div>
+
+                  <div style={{ background: "#f8fafc", padding: "12px 14px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                    <p style={{ fontSize: "12px", color: "#64748b", margin: "0 0 4px 0", fontWeight: "600", textTransform: "uppercase" }}>Rejected Qty</p>
+                    <p style={{ fontSize: "14px", fontWeight: "700", color: "#dc2626", margin: 0 }}>{viewingItem.data.rejectedQty ?? "—"} MT</p>
+                  </div>
+
+                  <div style={{ background: "#f8fafc", padding: "12px 14px", borderRadius: "8px", border: "1px solid #e2e8f0" }}>
+                    <p style={{ fontSize: "12px", color: "#64748b", margin: "0 0 4px 0", fontWeight: "600", textTransform: "uppercase" }}>Plant / Facility</p>
+                    <p style={{ fontSize: "13.5px", fontWeight: "600", color: "#0f172a", margin: 0 }}>{viewingItem.data.plantFacility || "—"}</p>
                   </div>
                 </div>
 

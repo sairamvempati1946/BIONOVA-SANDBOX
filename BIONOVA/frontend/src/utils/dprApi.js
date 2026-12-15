@@ -30,8 +30,11 @@ const INITIAL_DPRS = [];
 export async function getDPRProjectOptions() {
   const names = new Set();
   try {
-    const [projectsRes, plantsRes] = await Promise.all([
-      apiGet("/api/projects").catch(() => []),
+    const [projectsRes, draftsRes, plantsRes] = await Promise.all([
+      // Live projects endpoint ("/api/projects" does not exist — it 404'd
+      // and silently yielded no project options, BN-QA-271).
+      apiGet("/api/project-live").catch(() => []),
+      apiGet("/api/project-drafts").catch(() => []),
       fetchActivePlants().catch(() => [])
     ]);
     if (Array.isArray(plantsRes)) {
@@ -42,6 +45,12 @@ export async function getDPRProjectOptions() {
     }
     if (Array.isArray(projectsRes)) {
       projectsRes.forEach(p => {
+        const label = p.prjNm || p.projectName || p.name;
+        if (label) names.add(label);
+      });
+    }
+    if (Array.isArray(draftsRes)) {
+      draftsRes.forEach(p => {
         const label = p.prjNm || p.projectName || p.name;
         if (label) names.add(label);
       });

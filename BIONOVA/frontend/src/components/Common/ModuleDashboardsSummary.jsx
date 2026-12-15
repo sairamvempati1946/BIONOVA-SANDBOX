@@ -18,9 +18,9 @@ import { getUserPlantScope } from "../../utils/plantContext";
 
 const formatInrCompact = (amount) => {
   const num = Number(amount || 0);
-  if (num >= 10000000) return `â‚¹${(num / 10000000).toFixed(2)} Cr`;
-  if (num >= 100000) return `â‚¹${(num / 100000).toFixed(2)} L`;
-  return `â‚¹${Math.round(num).toLocaleString("en-IN")}`;
+  if (num >= 10000000) return `₹${(num / 10000000).toFixed(2)} Cr`;
+  if (num >= 100000) return `₹${(num / 100000).toFixed(2)} L`;
+  return `₹${Math.round(num).toLocaleString("en-IN")}`;
 };
 
 /**
@@ -69,7 +69,7 @@ const ModuleDashboardsSummary = ({
   // Until the database-backed summary arrives, show a placeholder instead of
   // misleading zeroes that look like real (empty) database counts.
   const hasSummary = !!summary;
-  const live = (value) => (hasSummary ? value : "â€”");
+  const live = (value) => (hasSummary ? value : "—");
 
   useEffect(() => {
     loadSummary();
@@ -197,8 +197,14 @@ const ModuleDashboardsSummary = ({
     }
   ];
 
+  // The backend re-derives scope from the logged-in employee even for
+  // scope=ALL, so label the card with the *effective* scope it actually
+  // counted (BN-QA-299), not a blanket "All Plants".
+  const backendScope = summary?.effectivePlant || "";
   const badgeText = isAllScope
-    ? `Enterprise Scope: All Plants (${summary?.totalPlants ?? "â€”"} Plants)`
+    ? (backendScope && backendScope !== "All Plants"
+        ? `Scope: ${backendScope}`
+        : `Enterprise Scope: All Plants (${summary?.totalPlants ?? "—"} Plants)`)
     : `Plant Scope: ${summary?.effectivePlant || effectivePlant || "Assigned Plant"}`;
 
   return (

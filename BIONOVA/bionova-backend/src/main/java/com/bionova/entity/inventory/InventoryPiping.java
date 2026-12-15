@@ -95,6 +95,9 @@ public class InventoryPiping {
     @Column(name = "reorder_point")
     private Integer reorderPoint;
 
+    @Column(name = "supplier", length = 150)
+    private String supplier;
+
     @JsonProperty("reorderThreshold")
     public void setReorderThreshold(Integer threshold) {
         if (threshold != null) this.reorderPoint = threshold;
@@ -115,7 +118,7 @@ public class InventoryPiping {
 
     @JsonProperty("category")
     public String getCategory() {
-        return this.valveType != null ? this.valveType : "Manual Valves";
+        return this.valveType;
     }
 
     @JsonAlias("plant_location")
@@ -129,7 +132,7 @@ public class InventoryPiping {
 
     @JsonProperty("location")
     public String getLocation() {
-        return this.plantLocation != null ? this.plantLocation : "Instrument Store Room";
+        return this.plantLocation;
     }
 
     @JsonProperty("material")
@@ -162,7 +165,8 @@ public class InventoryPiping {
         return this.pndRef != null ? this.pndRef : "";
     }
 
-    @Transient
+    @JsonAlias("uom")
+    @Column(name = "uom", length = 50)
     private String uom;
 
     @JsonProperty("uom")
@@ -174,4 +178,12 @@ public class InventoryPiping {
     public String getUom() {
         return this.uom != null ? this.uom : "Units";
     }
+
+    @JsonAlias("unit_cost")
+    @Column(name = "unit_cost")
+    private Double unitCost;
+
+    @JsonAlias("notes")
+    @Column(name = "notes", columnDefinition = "TEXT")
+    private String notes;
 }

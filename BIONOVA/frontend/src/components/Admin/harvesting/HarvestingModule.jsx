@@ -51,6 +51,7 @@ import {
   getUserPlantScope,
   isPlantMatch
 } from '../../../utils/plantContext';
+import { formatDateDDMMYYYY } from '../../../utils/dateFormat';
 import Sidebar from '../../Sidebar.jsx';
 import Header from '../../Header.jsx';
 import AccessDenied from '../../Common/AccessDenied.jsx';
@@ -103,6 +104,9 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
   const [cropFilter, setCropFilter] = useState('ALL');
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [plants, setPlants] = useState([]);
+  const [selectedPlantFilter, setSelectedPlantFilter] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
   const plantScope = getUserPlantScope();
 
   useEffect(() => {
@@ -114,34 +118,40 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     return () => window.removeEventListener('plantsUpdated', handlePlantsUpdated);
   }, []);
 
-  // Plant scope
-  const plantName = selectedPlant ? selectedPlant.name : plantScope.userPltNm;
+  const plantOptions = plants
+    .map(p => (p.pltNm || p.plantNm || p.plantName || p.name || '').trim())
+    .filter(Boolean);
+
+  // Plant scope: plant users stay locked to their assigned plant; company/admin users can select a plant filter or All Plants
+  const plantName = selectedPlant
+    ? selectedPlant.name
+    : (plantScope.isPlantRestricted ? plantScope.userPltNm : selectedPlantFilter);
 
   // 1. Harvesting Cycles & Schedules Data (Live DB Only)
   const [harvestBatches, setHarvestBatches] = useState([]);
 
+  const reloadAllHarvesting = async (filterPlant = selectedPlantFilter) => {
+    setLoadError('');
+    try {
+      const queryPlant = !plantScope.isPlantRestricted && !selectedPlant ? filterPlant : '';
+      const [batches, parcels, fleet, bunkers] = await Promise.all([
+        getHarvestBatches(queryPlant),
+        getPlantationParcels(queryPlant),
+        getHarvestFleet(queryPlant),
+        getSilageBunkers(queryPlant)
+      ]);
+      setHarvestBatches(Array.isArray(batches) ? batches : []);
+      setPlantationParcels(Array.isArray(parcels) ? parcels : []);
+      setMachineryFleet(Array.isArray(fleet) ? fleet : []);
+      setSilageBunkers(Array.isArray(bunkers) ? bunkers : []);
+    } catch (err) {
+      setLoadError(err?.message || 'Unable to sync harvesting records from server.');
+    }
+  };
+
   useEffect(() => {
-    getHarvestBatches().then(batches => {
-      if (Array.isArray(batches)) {
-        setHarvestBatches(batches);
-      }
-    }).catch(() => setHarvestBatches([]));
-    getPlantationParcels().then(parcels => {
-      if (Array.isArray(parcels)) {
-        setPlantationParcels(parcels);
-      }
-    }).catch(() => setPlantationParcels([]));
-    getHarvestFleet().then(fleet => {
-      if (Array.isArray(fleet)) {
-        setMachineryFleet(fleet);
-      }
-    }).catch(() => setMachineryFleet([]));
-    getSilageBunkers().then(bunkers => {
-      if (Array.isArray(bunkers)) {
-        setSilageBunkers(bunkers);
-      }
-    }).catch(() => setSilageBunkers([]));
-  }, []);
+    reloadAllHarvesting(selectedPlantFilter);
+  }, [selectedPlantFilter, selectedPlant?.name]);
 
   // Modal and Form States
   const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
@@ -165,7 +175,8 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     silageBunker: '',
     status: 'Scheduled',
     supervisor: '',
-    notes: ''
+    notes: '',
+    plantLocation: ''
   };
 
   const [formData, setFormData] = useState(defaultCutFormData);
@@ -173,32 +184,59 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
   const generateBatchId = () => {
     const nums = harvestBatches
       .map(b => {
-        const m = (b.id || '').match(/\d+$/);
-        return m ? parseInt(m[0], 10) : 0;
+        const m = String(b.id || '').match(/(\d+)$/);
+        return m ? parseInt(m[1], 10) : 0;
       })
       .filter(n => !isNaN(n));
     const nextNum = nums.length > 0 ? Math.max(...nums) + 1 : 90;
     return `HARV-2026-${String(nextNum).padStart(3, '0')}`;
   };
 
+  const resolveDefaultPlantForForm = (explicitPlant = '') => {
+    if (explicitPlant && String(explicitPlant).trim()) return String(explicitPlant).trim();
+    if (plantName && String(plantName).trim()) return String(plantName).trim();
+    if (plantOptions.length === 1) return plantOptions[0];
+    return '';
+  };
+
+  const resolveCropOption = (rawCrop) => {
+    const val = String(rawCrop || '').trim();
+    if (!val) return '';
+    if (val.toLowerCase().includes('napier') && val.toLowerCase().includes('pakchong')) {
+      return 'Super Napier (Pakchong-1)';
+    }
+    if (val.toLowerCase().includes('napier')) return 'Super Napier (CO-5 High Sugar)';
+    if (val.toLowerCase().includes('cane')) return 'Energy Cane (High Fiber Biomass)';
+    if (val.toLowerCase().includes('straw') || val.toLowerCase().includes('paddy')) {
+      return 'Paddy / Rice Straw (Dry Baled)';
+    }
+    return val;
+  };
+
   const handleOpenScheduleModal = (parcel = null) => {
     const newId = generateBatchId();
     setEditingCutId(null);
     if (parcel) {
-      const acres = Math.min(parcel.areaAcres || 40, 50);
+      const acres = Math.min(Number(parcel.areaAcres) || 40, 50);
+      const cropVal = resolveCropOption(parcel.variety) || 'Super Napier (CO-5 High Sugar)';
+      const isStraw = cropVal.includes('Straw');
       setFormData({
         ...defaultCutFormData,
         id: newId,
         parcelId: parcel.id,
         farmName: parcel.name,
-        crop: parcel.variety?.includes('Napier') ? 'Super Napier (CO-5 High Sugar)' : parcel.variety || 'Super Napier (CO-5 High Sugar)',
+        crop: cropVal,
         acreage: String(acres),
-        estimatedYieldMT: String(acres * 8)
+        estimatedYieldMT: String(Math.round(acres * (isStraw ? 2.5 : 8))),
+        targetMoisture: isStraw ? '< 18% (Dry Storage)' : '65 - 70%',
+        moisturePercent: isStraw ? '14.5' : '67.5',
+        plantLocation: resolveDefaultPlantForForm(parcel.plantLocation)
       });
     } else {
       setFormData({
         ...defaultCutFormData,
-        id: newId
+        id: newId,
+        plantLocation: resolveDefaultPlantForForm()
       });
     }
     setIsScheduleModalOpen(true);
@@ -206,23 +244,25 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
 
   const handleOpenEditModal = (batch) => {
     setEditingCutId(batch.id);
+    const parsedAcres = parseFloat(String(batch.acreage || '').replace(/[^0-9.]/g, ''));
     setFormData({
       id: batch.id,
       parcelId: batch.parcelId || '',
-      farmName: batch.farmName,
-      crop: batch.crop,
-      acreage: String(batch.acreage || '').replace(/\D/g, '') || '40',
-      cutNumber: batch.cutNumber,
-      plannedHarvestDate: batch.plannedHarvestDate,
-      estimatedYieldMT: String(batch.estimatedYieldMT || '0'),
-      actualHarvestedMT: String(batch.actualHarvestedMT || '0'),
-      moisturePercent: String(batch.moisturePercent || '67.5'),
+      farmName: batch.farmName || '',
+      crop: batch.crop || '',
+      acreage: Number.isFinite(parsedAcres) && parsedAcres > 0 ? String(parsedAcres) : '40',
+      cutNumber: batch.cutNumber || '',
+      plannedHarvestDate: batch.plannedHarvestDate || new Date().toISOString().split('T')[0],
+      estimatedYieldMT: batch.estimatedYieldMT != null ? String(batch.estimatedYieldMT) : '0',
+      actualHarvestedMT: batch.actualHarvestedMT != null ? String(batch.actualHarvestedMT) : '0',
+      moisturePercent: batch.moisturePercent != null ? String(batch.moisturePercent) : '67.5',
       targetMoisture: batch.targetMoisture || '65 - 70%',
-      assignedFleet: batch.assignedFleet,
-      silageBunker: batch.silageBunker,
-      status: batch.status,
-      supervisor: batch.supervisor || 'K. Somanna (Agronomist)',
-      notes: batch.notes || ''
+      assignedFleet: batch.assignedFleet || '',
+      silageBunker: batch.silageBunker || '',
+      status: batch.status || 'Scheduled',
+      supervisor: batch.supervisor || '',
+      notes: batch.notes || '',
+      plantLocation: resolveDefaultPlantForForm(batch.plantLocation)
     });
     setIsScheduleModalOpen(true);
   };
@@ -242,8 +282,15 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
           const numAcres = parseFloat(next.acreage) || 0;
           next.estimatedYieldMT = String(Math.round(numAcres * 2.5));
           next.cutNumber = 'Post-Harvest Baling';
-          next.assignedFleet = '3x Square Balers + 6 Tractors';
-          next.silageBunker = 'Dry Straw Covered Shed #1';
+          const balerMatch = scopedFleet.find(m =>
+            `${m.machine} ${m.type}`.toLowerCase().includes('baler')
+          );
+          if (balerMatch) next.assignedFleet = `${balerMatch.machine} (${balerMatch.type})`;
+          const shedMatch = scopedBunkers.find(b =>
+            `${b.name} ${b.feedstockType}`.toLowerCase().includes('straw')
+            || `${b.name}`.toLowerCase().includes('shed')
+          );
+          if (shedMatch) next.silageBunker = `${shedMatch.name} (${shedMatch.ensilingType})`;
         } else {
           next.targetMoisture = '65 - 70%';
           next.moisturePercent = '67.5';
@@ -258,8 +305,31 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
 
   const [deleteConfirm, setDeleteConfirm] = useState(null);
 
-  const handleSaveHarvestCut = (e) => {
+  const handleSaveHarvestCut = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
+
+    const cleanId = String(editingCutId || formData.id || generateBatchId()).trim();
+    if (!editingCutId && harvestBatches.some(b => String(b.id).trim().toLowerCase() === cleanId.toLowerCase())) {
+      alert(`Harvest batch ID "${cleanId}" already exists.`);
+      return;
+    }
+    if (!formData.farmName?.trim() && !formData.parcelId?.trim()) {
+      alert("Please choose a Plantation Parcel.");
+      return;
+    }
+    if (!formData.crop?.trim()) {
+      alert("Biomass Crop Variety is mandatory.");
+      return;
+    }
+    if (!formData.plannedHarvestDate?.trim()) {
+      alert("Scheduled Harvest Date is mandatory.");
+      return;
+    }
+    if (!plantScope.isPlantRestricted && plantOptions.length > 0 && !(formData.plantLocation || plantName)) {
+      alert("Please select a Plant Location.");
+      return;
+    }
     const cleanAcres = Number.parseFloat(formData.acreage);
     if (!Number.isFinite(cleanAcres) || cleanAcres < 1 || cleanAcres > 500) {
       alert("Acreage to Cut must be between 1 and 500 acres.");
@@ -282,45 +352,41 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     }
     const acreageLabel = `${cleanAcres} Acres`;
 
-    let updatedList;
-    let targetBatch = null;
-    if (editingCutId) {
-      targetBatch = {
-        ...formData,
-        id: editingCutId,
-        acreage: acreageLabel,
-        estimatedYieldMT: cleanEstimatedMT,
-        actualHarvestedMT: cleanActualMT,
-        moisturePercent: cleanMoisture,
-        plantLocation: formData.plantLocation || plantName
-      };
-      updatedList = harvestBatches.map(b => (b.id === editingCutId ? { ...b, ...targetBatch } : b));
-      setFeedbackMsg(`Harvest cut ${editingCutId} updated successfully.`);
-    } else {
-      const newCut = {
-        ...formData,
-        id: formData.id || generateBatchId(),
-        acreage: acreageLabel,
-        estimatedYieldMT: cleanEstimatedMT,
-        actualHarvestedMT: cleanActualMT,
-        moisturePercent: cleanMoisture,
-        plantLocation: formData.plantLocation || plantName
-      };
-      targetBatch = newCut;
-      updatedList = [newCut, ...harvestBatches];
-      setFeedbackMsg(`New harvest cut ${newCut.id} scheduled for ${newCut.farmName}!`);
-      handleTabChange('harvest-cycles');
-    }
+    const targetBatch = {
+      ...formData,
+      id: cleanId,
+      farmName: (formData.farmName || formData.parcelId || '').trim(),
+      acreage: acreageLabel,
+      estimatedYieldMT: cleanEstimatedMT,
+      actualHarvestedMT: cleanActualMT,
+      moisturePercent: cleanMoisture,
+      plantLocation: formData.plantLocation || plantName || ''
+    };
 
-    setHarvestBatches(updatedList);
-    if (targetBatch) {
-      saveHarvestBatch(targetBatch).catch(() => { });
+    setIsSaving(true);
+    try {
+      const saved = await saveHarvestBatch(targetBatch, Boolean(editingCutId));
+      const fresh = await getHarvestBatches(!plantScope.isPlantRestricted && !selectedPlant ? selectedPlantFilter : '').catch(() => null);
+      if (Array.isArray(fresh)) {
+        setHarvestBatches(fresh);
+      } else {
+        setHarvestBatches(prev => editingCutId
+          ? prev.map(b => (b.id === editingCutId ? { ...b, ...(saved || targetBatch) } : b))
+          : [saved || targetBatch, ...prev]);
+      }
+      setIsScheduleModalOpen(false);
+      setFeedbackMsg(
+        editingCutId
+          ? `Harvest cut ${cleanId} updated successfully.`
+          : `New harvest cut ${cleanId} scheduled for ${targetBatch.farmName}!`
+      );
+      if (!editingCutId) handleTabChange('harvest-cycles');
+      setTimeout(() => setFeedbackMsg(null), 4500);
+    } catch (err) {
+      alert(err?.message || "Failed to save harvest cut to the database. Please try again.");
+    } finally {
+      setIsSaving(false);
     }
-    setIsScheduleModalOpen(false);
-
-    setTimeout(() => {
-      setFeedbackMsg(null);
-    }, 4500);
   };
 
   const handleDeleteCut = (id) => {
@@ -343,6 +409,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
 
   // Individual Submodule Modals & Forms
   const [isParcelModalOpen, setIsParcelModalOpen] = useState(false);
+  const [editingParcelId, setEditingParcelId] = useState(null);
   const [parcelForm, setParcelForm] = useState({
     id: '',
     name: '',
@@ -353,10 +420,12 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     annualYieldMT: '8,000 MT/yr',
     fertigationSource: 'Plant LFOM (Liquid Digestate 100%)',
     soilHealthPH: 7.2,
-    farmerContract: 'Contract Farming FPO'
+    farmerContract: 'Contract Farming FPO',
+    plantLocation: ''
   });
 
   const [isFleetModalOpen, setIsFleetModalOpen] = useState(false);
+  const [editingFleetId, setEditingFleetId] = useState(null);
   const [fleetForm, setFleetForm] = useState({
     id: '',
     machine: '',
@@ -366,10 +435,12 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     fuelConsumption: '20 L/Hour',
     activeLocation: 'Plant Staging Yard',
     operator: '',
-    maintenanceStatus: ''
+    maintenanceStatus: '',
+    plantLocation: ''
   });
 
   const [isBunkerModalOpen, setIsBunkerModalOpen] = useState(false);
+  const [editingBunkerId, setEditingBunkerId] = useState(null);
   const [bunkerForm, setBunkerForm] = useState({
     id: '',
     name: '',
@@ -378,28 +449,75 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     ensilingType: 'Lactic Acid Fermentation (pH 4.0)',
     temperatureC: 28.0,
     retentionDays: '30 - 60 days buffer',
-    feedstockType: 'Super Napier Chipped (<10mm)'
+    feedstockType: 'Super Napier Chipped (<10mm)',
+    plantLocation: ''
   });
 
-  const handleOpenParcelModal = () => {
-    const nextNum = plantationParcels.length + 1;
-    setParcelForm({
-      id: `PARCEL-${String(nextNum).padStart(2, '0')}`,
-      name: '',
-      areaAcres: '',
-      variety: '',
-      sowingDate: new Date().toISOString().split('T')[0],
-      cuttingIntervalDays: '',
-      annualYieldMT: '',
-      fertigationSource: '',
-      soilHealthPH: '',
-      farmerContract: ''
-    });
+  const handleOpenParcelModal = (existing = null) => {
+    if (existing && existing.id) {
+      setEditingParcelId(existing.id);
+      setParcelForm({
+        id: existing.id,
+        name: existing.name || '',
+        areaAcres: existing.areaAcres ?? '',
+        variety: existing.variety || '',
+        sowingDate: existing.sowingDate || new Date().toISOString().split('T')[0],
+        cuttingIntervalDays: existing.cuttingIntervalDays ?? '',
+        annualYieldMT: existing.annualYieldMT || '',
+        fertigationSource: existing.fertigationSource || '',
+        soilHealthPH: existing.soilHealthPH ?? '',
+        farmerContract: existing.farmerContract || '',
+        plantLocation: resolveDefaultPlantForForm(existing.plantLocation)
+      });
+    } else {
+      setEditingParcelId(null);
+      const maxNum = plantationParcels.reduce((max, p) => {
+        const m = String(p.id || '').match(/(\d+)$/);
+        const n = m ? parseInt(m[1], 10) : 0;
+        return n > max ? n : max;
+      }, 0);
+      setParcelForm({
+        id: `PARCEL-${String(maxNum + 1).padStart(2, '0')}`,
+        name: '',
+        areaAcres: '',
+        variety: '',
+        sowingDate: new Date().toISOString().split('T')[0],
+        cuttingIntervalDays: '',
+        annualYieldMT: '',
+        fertigationSource: '',
+        soilHealthPH: '',
+        farmerContract: '',
+        plantLocation: resolveDefaultPlantForForm()
+      });
+    }
     setIsParcelModalOpen(true);
   };
 
-  const handleSaveParcel = (e) => {
+  const handleSaveParcel = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
+
+    const cleanId = String(editingParcelId || parcelForm.id || '').trim();
+    if (!cleanId) {
+      alert("Block ID is mandatory.");
+      return;
+    }
+    if (!editingParcelId && plantationParcels.some(p => String(p.id).trim().toLowerCase() === cleanId.toLowerCase())) {
+      alert(`A plantation block with ID "${cleanId}" already exists.`);
+      return;
+    }
+    if (!parcelForm.name?.trim()) {
+      alert("Plantation Block Name is mandatory.");
+      return;
+    }
+    if (!parcelForm.variety?.trim()) {
+      alert("Crop Variety is mandatory.");
+      return;
+    }
+    if (!plantScope.isPlantRestricted && plantOptions.length > 0 && !(parcelForm.plantLocation || plantName)) {
+      alert("Please select a Plant Location.");
+      return;
+    }
     const area = Number(parcelForm.areaAcres);
     if (!Number.isFinite(area) || area <= 0) {
       alert("Area (Acres) must be greater than 0.");
@@ -417,17 +535,32 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     }
     const newParcel = {
       ...parcelForm,
+      id: cleanId,
+      name: parcelForm.name.trim(),
+      variety: parcelForm.variety.trim(),
       areaAcres: area,
       cuttingIntervalDays: interval,
       soilHealthPH: ph,
-      plantLocation: parcelForm.plantLocation || plantName
+      plantLocation: parcelForm.plantLocation || plantName || ''
     };
-    const updated = [newParcel, ...plantationParcels.filter(p => p.id !== newParcel.id)];
-    setPlantationParcels(updated);
-    savePlantationParcel(newParcel).catch(() => { });
-    setIsParcelModalOpen(false);
-    setFeedbackMsg(`Plantation block ${newParcel.id} (${newParcel.name}) saved successfully.`);
-    setTimeout(() => setFeedbackMsg(null), 4000);
+
+    setIsSaving(true);
+    try {
+      const saved = await savePlantationParcel(newParcel, Boolean(editingParcelId));
+      const fresh = await getPlantationParcels(!plantScope.isPlantRestricted && !selectedPlant ? selectedPlantFilter : '').catch(() => null);
+      if (Array.isArray(fresh)) {
+        setPlantationParcels(fresh);
+      } else {
+        setPlantationParcels(prev => [saved || newParcel, ...prev.filter(p => p.id !== newParcel.id)]);
+      }
+      setIsParcelModalOpen(false);
+      setFeedbackMsg(`Plantation block ${newParcel.id} (${newParcel.name}) saved successfully.`);
+      setTimeout(() => setFeedbackMsg(null), 4000);
+    } catch (err) {
+      alert(err?.message || "Failed to save plantation block to the database. Please try again.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleDeleteParcel = (id) => {
@@ -439,34 +572,101 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     });
   };
 
-  const handleOpenFleetModal = () => {
-    const nextNum = machineryFleet.length + 1;
-    setFleetForm({
-      id: `EQ-FLT-${String(nextNum).padStart(2, '0')}`,
-      machine: '',
-      type: '',
-      capacity: '',
-      cuttingLength: '',
-      fuelConsumption: '',
-      activeLocation: '',
-      operator: '',
-      maintenanceStatus: ''
-    });
+  const handleOpenFleetModal = (existing = null) => {
+    if (existing && existing.id) {
+      setEditingFleetId(existing.id);
+      setFleetForm({
+        id: existing.id,
+        machine: existing.machine || '',
+        type: existing.type || '',
+        capacity: existing.capacity || '',
+        cuttingLength: existing.cuttingLength || '',
+        fuelConsumption: existing.fuelConsumption || '',
+        activeLocation: existing.activeLocation || '',
+        operator: existing.operator || '',
+        maintenanceStatus: existing.maintenanceStatus || 'Operating Normal',
+        plantLocation: resolveDefaultPlantForForm(existing.plantLocation)
+      });
+    } else {
+      setEditingFleetId(null);
+      const maxNum = machineryFleet.reduce((max, f) => {
+        const m = String(f.id || '').match(/(\d+)$/);
+        const n = m ? parseInt(m[1], 10) : 0;
+        return n > max ? n : max;
+      }, 0);
+      setFleetForm({
+        id: `EQ-FLT-${String(maxNum + 1).padStart(2, '0')}`,
+        machine: '',
+        type: '',
+        capacity: '',
+        cuttingLength: '',
+        fuelConsumption: '',
+        activeLocation: '',
+        operator: '',
+        maintenanceStatus: 'Operating Normal',
+        plantLocation: resolveDefaultPlantForForm()
+      });
+    }
     setIsFleetModalOpen(true);
   };
 
-  const handleSaveFleet = (e) => {
+  const handleSaveFleet = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
+
+    const cleanId = String(editingFleetId || fleetForm.id || '').trim();
+    if (!cleanId) {
+      alert("Unit ID is mandatory.");
+      return;
+    }
+    if (!editingFleetId && machineryFleet.some(f => String(f.id).trim().toLowerCase() === cleanId.toLowerCase())) {
+      alert(`A machinery unit with ID "${cleanId}" already exists.`);
+      return;
+    }
+    if (!fleetForm.machine?.trim()) {
+      alert("Machine Name & Model is mandatory.");
+      return;
+    }
+    if (!fleetForm.type?.trim()) {
+      alert("Machine Type is mandatory.");
+      return;
+    }
+    if (!fleetForm.operator?.trim()) {
+      alert("Assigned Operator is mandatory.");
+      return;
+    }
+    if (!plantScope.isPlantRestricted && plantOptions.length > 0 && !(fleetForm.plantLocation || plantName)) {
+      alert("Please select a Plant Location.");
+      return;
+    }
+
     const newUnit = {
       ...fleetForm,
-      plantLocation: fleetForm.plantLocation || plantName
+      id: cleanId,
+      machine: fleetForm.machine.trim(),
+      type: fleetForm.type.trim(),
+      operator: fleetForm.operator.trim(),
+      maintenanceStatus: fleetForm.maintenanceStatus || 'Operating Normal',
+      plantLocation: fleetForm.plantLocation || plantName || ''
     };
-    const updated = [newUnit, ...machineryFleet.filter(f => f.id !== newUnit.id)];
-    setMachineryFleet(updated);
-    saveHarvestFleet(newUnit).catch(() => { });
-    setIsFleetModalOpen(false);
-    setFeedbackMsg(`Machinery unit ${newUnit.id} (${newUnit.machine}) registered.`);
-    setTimeout(() => setFeedbackMsg(null), 4000);
+
+    setIsSaving(true);
+    try {
+      const saved = await saveHarvestFleet(newUnit, Boolean(editingFleetId));
+      const fresh = await getHarvestFleet(!plantScope.isPlantRestricted && !selectedPlant ? selectedPlantFilter : '').catch(() => null);
+      if (Array.isArray(fresh)) {
+        setMachineryFleet(fresh);
+      } else {
+        setMachineryFleet(prev => [saved || newUnit, ...prev.filter(f => f.id !== newUnit.id)]);
+      }
+      setIsFleetModalOpen(false);
+      setFeedbackMsg(`Machinery unit ${newUnit.id} (${newUnit.machine}) ${editingFleetId ? 'updated' : 'registered'}.`);
+      setTimeout(() => setFeedbackMsg(null), 4000);
+    } catch (err) {
+      alert(err?.message || "Failed to save machinery unit to the database. Please try again.");
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleDeleteFleet = (id) => {
@@ -478,30 +678,48 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     });
   };
 
-  const handleOpenBunkerModal = () => {
-    // Next number from the highest existing BNK suffix so deleting a bunker
-    // cannot cause the next created bunker to reuse a live ID.
-    const maxNum = silageBunkers.reduce((max, b) => {
-      const m = String(b.id || "").match(/(\d+)$/);
-      const n = m ? parseInt(m[1], 10) : 0;
-      return n > max ? n : max;
-    }, 0);
-    const nextNum = maxNum + 1;
-    setBunkerForm({
-      id: `BNK-${String(nextNum).padStart(2, '0')}`,
-      name: '',
-      capacityMT: '',
-      currentStockMT: '',
-      ensilingType: '',
-      temperatureC: '',
-      retentionDays: '',
-      feedstockType: ''
-    });
+  const handleOpenBunkerModal = (existing = null) => {
+    if (existing && existing.id) {
+      setEditingBunkerId(existing.id);
+      setBunkerForm({
+        id: existing.id,
+        name: existing.name || '',
+        capacityMT: existing.capacityMT ?? '',
+        currentStockMT: existing.currentStockMT ?? '',
+        ensilingType: existing.ensilingType || '',
+        temperatureC: existing.temperatureC ?? '',
+        retentionDays: existing.retentionDays || '',
+        feedstockType: existing.feedstockType || '',
+        plantLocation: resolveDefaultPlantForForm(existing.plantLocation)
+      });
+    } else {
+      setEditingBunkerId(null);
+      // Next number from the highest existing BNK suffix so deleting a bunker
+      // cannot cause the next created bunker to reuse a live ID.
+      const maxNum = silageBunkers.reduce((max, b) => {
+        const m = String(b.id || "").match(/(\d+)$/);
+        const n = m ? parseInt(m[1], 10) : 0;
+        return n > max ? n : max;
+      }, 0);
+      const nextNum = maxNum + 1;
+      setBunkerForm({
+        id: `BNK-${String(nextNum).padStart(2, '0')}`,
+        name: '',
+        capacityMT: '',
+        currentStockMT: '',
+        ensilingType: '',
+        temperatureC: '',
+        retentionDays: '',
+        feedstockType: '',
+        plantLocation: resolveDefaultPlantForForm()
+      });
+    }
     setIsBunkerModalOpen(true);
   };
 
   const handleSaveBunker = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
     if (!bunkerForm.name?.trim() || bunkerForm.name.trim().length < 3) {
       alert("Bunker / Shed Name is mandatory (minimum 3 characters).");
       return;
@@ -514,13 +732,17 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
       alert("Bunker ID is mandatory.");
       return;
     }
-    if (silageBunkers.some(b => String(b.id).trim().toLowerCase() === String(bunkerForm.id).trim().toLowerCase())) {
+    if (!editingBunkerId && silageBunkers.some(b => String(b.id).trim().toLowerCase() === String(bunkerForm.id).trim().toLowerCase())) {
       alert(`A bunker with ID "${bunkerForm.id}" already exists. Please use a different Bunker ID.`);
+      return;
+    }
+    if (!plantScope.isPlantRestricted && plantOptions.length > 0 && !(bunkerForm.plantLocation || plantName)) {
+      alert("Please select a Plant Location.");
       return;
     }
     if (bunkerForm.retentionDays !== "" && bunkerForm.retentionDays !== null && bunkerForm.retentionDays !== undefined) {
       const ret = String(bunkerForm.retentionDays).trim();
-      if (!/^\d+\s*(days?)?$/i.test(ret) || Number(ret.replace(/[^\d]/g, "")) < 0) {
+      if (ret && (!/^\d+\s*(days?)?$/i.test(ret) || Number(ret.replace(/[^\d]/g, "")) < 0)) {
         alert("Retention / Security Window must be a non-negative number of days.");
         return;
       }
@@ -540,20 +762,22 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
       alert("Core Bunker Temperature (°C) must be between -20 and 100.");
       return;
     }
+    const cleanId = String(editingBunkerId || bunkerForm.id).trim();
     const newBunker = {
       ...bunkerForm,
-      id: bunkerForm.id.trim(),
+      id: cleanId,
       name: bunkerForm.name.trim(),
       feedstockType: bunkerForm.feedstockType.trim(),
       capacityMT: cap,
       currentStockMT: stock,
       fillingPercent: Math.min(100, Math.round((stock / cap) * 100)),
       temperatureC: temp,
-      plantLocation: bunkerForm.plantLocation || plantName
+      plantLocation: bunkerForm.plantLocation || plantName || ''
     };
+    setIsSaving(true);
     try {
-      const saved = await saveSilageBunker(newBunker);
-      const fresh = await getSilageBunkers().catch(() => null);
+      const saved = await saveSilageBunker(newBunker, Boolean(editingBunkerId));
+      const fresh = await getSilageBunkers(!plantScope.isPlantRestricted && !selectedPlant ? selectedPlantFilter : '').catch(() => null);
       if (Array.isArray(fresh)) {
         setSilageBunkers(fresh);
       } else if (saved) {
@@ -562,12 +786,14 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
         setSilageBunkers(prev => [newBunker, ...prev.filter(b => b.id !== newBunker.id)]);
       }
       setIsBunkerModalOpen(false);
-      setFeedbackMsg(`Silage bunker ${newBunker.id} (${newBunker.name}) saved.`);
+      setFeedbackMsg(`Silage bunker ${newBunker.id} (${newBunker.name}) ${editingBunkerId ? 'updated' : 'saved'}.`);
       setTimeout(() => setFeedbackMsg(null), 4000);
     } catch (err) {
       console.warn("Failed to save silage bunker:", err);
-      alert("Failed to save silage bunker to the database. Please try again.");
+      alert(err?.message || "Failed to save silage bunker to the database. Please try again.");
       getSilageBunkers().then(data => { if (Array.isArray(data)) setSilageBunkers(data); }).catch(() => { });
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -581,58 +807,63 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
   };
 
   const executeConfirmDelete = async () => {
-    if (!deleteConfirm) return;
+    if (!deleteConfirm || isSaving) return;
     const { type, id } = deleteConfirm;
-    if (type === 'cut') {
-      setHarvestBatches(prev => prev.filter(b => b.id !== id));
-      deleteHarvestBatch(id).catch(() => { });
-      setFeedbackMsg(`Harvest cut ${id} removed.`);
-    } else if (type === 'parcel') {
-      setPlantationParcels(prev => prev.filter(p => p.id !== id));
-      deletePlantationParcel(id).catch(() => { });
-      setFeedbackMsg(`Plantation block ${id} deleted.`);
-    } else if (type === 'fleet') {
-      setMachineryFleet(prev => prev.filter(f => f.id !== id));
-      deleteHarvestFleet(id).catch(() => { });
-      setFeedbackMsg(`Machinery unit ${id} deleted.`);
-    } else if (type === 'bunker') {
-      const targetBunker = silageBunkers.find(b => b.id === id);
-      const relatedBatches = harvestBatches.filter(
-        b => b.silageBunker === id || (targetBunker?.name && b.silageBunker === targetBunker.name)
-      );
-      try {
+    setIsSaving(true);
+    try {
+      if (type === 'cut') {
+        await deleteHarvestBatch(id);
+        setHarvestBatches(prev => prev.filter(b => b.id !== id));
+        setFeedbackMsg(`Harvest cut ${id} removed.`);
+      } else if (type === 'parcel') {
+        await deletePlantationParcel(id);
+        setPlantationParcels(prev => prev.filter(p => p.id !== id));
+        setFeedbackMsg(`Plantation block ${id} deleted.`);
+      } else if (type === 'fleet') {
+        await deleteHarvestFleet(id);
+        setMachineryFleet(prev => prev.filter(f => f.id !== id));
+        setFeedbackMsg(`Machinery unit ${id} deleted.`);
+      } else if (type === 'bunker') {
+        const targetBunker = silageBunkers.find(b => b.id === id);
+        const targetName = targetBunker?.name ? String(targetBunker.name).trim() : '';
+        const relatedBatches = harvestBatches.filter(b => {
+          const bnk = String(b.silageBunker || '').trim();
+          if (!bnk) return false;
+          return bnk === id
+            || (targetName && (
+              bnk.toLowerCase() === targetName.toLowerCase()
+              || bnk.toLowerCase().startsWith(`${targetName.toLowerCase()} (`)
+            ));
+        });
         await deleteSilageBunker(id);
-      } catch (err) {
-        console.warn("Failed to delete silage bunker:", err);
-        alert(`Failed to delete silage bunker "${id}" from the database. It has been restored in the list.`);
-        setDeleteConfirm(null);
-        getSilageBunkers().then(data => { if (Array.isArray(data)) setSilageBunkers(data); }).catch(() => { });
-        return;
+        if (relatedBatches.length > 0) {
+          await Promise.allSettled(relatedBatches.map(b => deleteHarvestBatch(b.id)));
+        }
+        const [freshBunkers, freshBatches] = await Promise.all([
+          getSilageBunkers(!plantScope.isPlantRestricted && !selectedPlant ? selectedPlantFilter : '').catch(() => null),
+          getHarvestBatches(!plantScope.isPlantRestricted && !selectedPlant ? selectedPlantFilter : '').catch(() => null)
+        ]);
+        if (Array.isArray(freshBunkers)) {
+          setSilageBunkers(freshBunkers);
+        } else {
+          setSilageBunkers(prev => prev.filter(b => b.id !== id));
+        }
+        if (Array.isArray(freshBatches)) {
+          setHarvestBatches(freshBatches);
+        } else if (relatedBatches.length > 0) {
+          const relatedIds = new Set(relatedBatches.map(b => b.id));
+          setHarvestBatches(prev => prev.filter(b => !relatedIds.has(b.id)));
+        }
+        setFeedbackMsg(`Silage bunker ${id} and ${relatedBatches.length} linked harvesting record(s) deleted.`);
       }
-      if (relatedBatches.length > 0) {
-        await Promise.allSettled(relatedBatches.map(b => deleteHarvestBatch(b.id)));
-      }
-      // Resync from the database so the deleted bunker is gone from the list
-      // view (and linked batches are refreshed too), not just locally hidden.
-      const [freshBunkers, freshBatches] = await Promise.all([
-        getSilageBunkers().catch(() => null),
-        getHarvestBatches().catch(() => null)
-      ]);
-      if (Array.isArray(freshBunkers)) {
-        setSilageBunkers(freshBunkers);
-      } else {
-        setSilageBunkers(prev => prev.filter(b => b.id !== id));
-      }
-      if (Array.isArray(freshBatches)) {
-        setHarvestBatches(freshBatches);
-      } else if (relatedBatches.length > 0) {
-        const relatedIds = new Set(relatedBatches.map(b => b.id));
-        setHarvestBatches(prev => prev.filter(b => !relatedIds.has(b.id)));
-      }
-      setFeedbackMsg(`Silage bunker ${id} and ${relatedBatches.length} linked harvesting record(s) deleted.`);
+      setDeleteConfirm(null);
+      setTimeout(() => setFeedbackMsg(null), 3500);
+    } catch (err) {
+      alert(err?.message || `Failed to delete record "${id}" from the database. Please try again.`);
+      reloadAllHarvesting(selectedPlantFilter);
+    } finally {
+      setIsSaving(false);
     }
-    setDeleteConfirm(null);
-    setTimeout(() => setFeedbackMsg(null), 3000);
   };
 
   const handleExportCSV = () => {
@@ -653,20 +884,20 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
     exportToCSV('BioNova_Biomass_Harvesting_Ledger', harvestBatches, columns);
   };
 
-  const scopedBatches = plantScope.isPlantRestricted && plantName
-    ? harvestBatches.filter(b => !b.plantLocation || isPlantMatch(b.plantLocation, plantName))
+  const scopedBatches = plantName
+    ? harvestBatches.filter(b => isPlantMatch(b.plantLocation, plantName) || (plantScope.isPlantRestricted && !b.plantLocation))
     : harvestBatches;
 
-  const scopedParcels = plantScope.isPlantRestricted && plantName
-    ? plantationParcels.filter(p => !p.plantLocation || isPlantMatch(p.plantLocation, plantName))
+  const scopedParcels = plantName
+    ? plantationParcels.filter(p => isPlantMatch(p.plantLocation, plantName) || (plantScope.isPlantRestricted && !p.plantLocation))
     : plantationParcels;
 
-  const scopedFleet = plantScope.isPlantRestricted && plantName
-    ? machineryFleet.filter(f => !f.plantLocation || isPlantMatch(f.plantLocation, plantName))
+  const scopedFleet = plantName
+    ? machineryFleet.filter(f => isPlantMatch(f.plantLocation, plantName) || (plantScope.isPlantRestricted && !f.plantLocation))
     : machineryFleet;
 
-  const scopedBunkers = plantScope.isPlantRestricted && plantName
-    ? silageBunkers.filter(b => !b.plantLocation || isPlantMatch(b.plantLocation, plantName))
+  const scopedBunkers = plantName
+    ? silageBunkers.filter(b => isPlantMatch(b.plantLocation, plantName) || (plantScope.isPlantRestricted && !b.plantLocation))
     : silageBunkers;
 
   const filteredBatches = scopedBatches.filter((b) => {
@@ -674,19 +905,42 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
       (b.farmName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (b.id || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (b.crop || '').toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesCrop = cropFilter === 'ALL' || (b.crop || '').includes(cropFilter);
+    const matchesCrop = cropFilter === 'ALL' || (b.crop || '').toLowerCase().includes(cropFilter.toLowerCase());
     return matchesSearch && matchesCrop;
   });
 
   const totalActualHarvestMT = scopedBatches.reduce((sum, b) => sum + (Number(b.actualHarvestedMT) || 0), 0);
   const totalEstHarvestMT = scopedBatches.reduce((sum, b) => sum + (Number(b.estimatedYieldMT) || 0), 0);
-  const avgMoisturePct = scopedBatches.length > 0
-    ? (scopedBatches.reduce((sum, b) => sum + (Number(b.moisturePercent) || 0), 0) / scopedBatches.length).toFixed(1)
+  const validMoistureBatches = scopedBatches.filter(b => Number(b.moisturePercent) > 0);
+  const avgMoisturePct = validMoistureBatches.length > 0
+    ? (validMoistureBatches.reduce((sum, b) => sum + (Number(b.moisturePercent) || 0), 0) / validMoistureBatches.length).toFixed(1)
     : '0.0';
   const totalBunkerReserveMT = scopedBunkers.reduce((sum, b) => sum + (Number(b.currentStockMT) || 0), 0);
 
   const content = (
     <div className="harvest-container">
+      {!plantScope.isPlantRestricted && !selectedPlant && plantOptions.length > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+          <span style={{ fontSize: '12px', fontWeight: 600, color: '#475569' }}>Plant Scope:</span>
+          <select
+            value={selectedPlantFilter}
+            onChange={(e) => setSelectedPlantFilter(e.target.value)}
+            className="harvest-select"
+            style={{ minWidth: '220px' }}
+          >
+            <option value="">All Authorized Plants ({plantOptions.length})</option>
+            {plantOptions.map(p => (
+              <option key={p} value={p}>{p}</option>
+            ))}
+          </select>
+        </div>
+      )}
+      {loadError && (
+        <div style={{ marginBottom: '12px', padding: '10px 14px', background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px', color: '#991b1b', fontSize: '13px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <span>{loadError}</span>
+          <button type="button" onClick={() => reloadAllHarvesting(selectedPlantFilter)} style={{ background: '#dc2626', color: '#fff', border: 'none', borderRadius: '6px', padding: '4px 10px', fontSize: '12px', cursor: 'pointer' }}>Retry</button>
+        </div>
+      )}
       {/* Top Banner (Displayed on Harvesting Dashboard only) */}
       {activeTab === 'dashboard' && (
         <div className="harvest-hero">
@@ -707,7 +961,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
               <h1>
                 <span>Super Napier &amp; Agri-Residue Harvesting</span>
                 <span className="harvest-plant-tag">
-                  {plantName}
+                  {plantName || 'All Plants'}
                 </span>
               </h1>
               <p>
@@ -966,7 +1220,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                         <div className="harvest-cell-muted-sub">{b.cutNumber}</div>
                       </td>
                       <td className="harvest-cell-acreage">{b.acreage}</td>
-                      <td className="harvest-cell-mono">{b.plannedHarvestDate}</td>
+                      <td className="harvest-cell-mono">{formatDateDDMMYYYY(b.plannedHarvestDate)}</td>
                       <td>
                         <div className="harvest-cell-yield">
                           {b.actualHarvestedMT > 0 ? `${b.actualHarvestedMT} MT` : `${b.estimatedYieldMT} MT (Est)`}
@@ -1052,10 +1306,11 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span className="parcel-area-badge">{p.areaAcres} Acres</span>
-                    {(screenPerm.canCreate || screenPerm.canDelete) && (
+                    {(screenPerm.canCreate || screenPerm.canEdit || screenPerm.canDelete) && (
                       <TableActionMenu
                         actions={[
                           { label: 'Schedule Cut', icon: Plus, hidden: !screenPerm.canCreate, onClick: () => handleOpenScheduleModal(p) },
+                          { label: 'Edit Block', icon: Edit3, hidden: !screenPerm.canEdit, onClick: () => handleOpenParcelModal(p) },
                           { label: 'Delete Block', icon: Trash2, danger: true, hidden: !screenPerm.canDelete, onClick: () => handleDeleteParcel(p.id) }
                         ]}
                       />
@@ -1150,10 +1405,11 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                     <span className="fleet-status-pill">
                       {m.maintenanceStatus}
                     </span>
-                    {screenPerm.canDelete && (
+                    {(screenPerm.canEdit || screenPerm.canDelete) && (
                       <TableActionMenu
                         actions={[
-                          { label: 'Delete Unit', icon: Trash2, danger: true, onClick: () => handleDeleteFleet(m.id) }
+                          { label: 'Edit Unit', icon: Edit3, hidden: !screenPerm.canEdit, onClick: () => handleOpenFleetModal(m) },
+                          { label: 'Delete Unit', icon: Trash2, danger: true, hidden: !screenPerm.canDelete, onClick: () => handleDeleteFleet(m.id) }
                         ]}
                       />
                     )}
@@ -1216,9 +1472,10 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                   </span>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <span className="bunker-capacity-text">{b.fillingPercent}% Capacity</span>
-                    {screenPerm.canDelete && (
+                    {(screenPerm.canEdit || screenPerm.canDelete) && (
                       <TableActionMenu
                         actions={[
+                          { label: 'Edit Bunker', icon: Edit3, hidden: !screenPerm.canEdit, onClick: () => handleOpenBunkerModal(b) },
                           { label: 'Delete Bunker', icon: Trash2, danger: true, onClick: () => handleDeleteBunker(b.id) }
                         ]}
                       />
@@ -1354,8 +1611,16 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                         <option value="">-- Choose Biomass Crop --</option>
                         <option value="Super Napier (CO-5 High Sugar)">Super Napier (CO-5 High Sugar)</option>
                         <option value="Super Napier (Pakchong-1)">Super Napier (Pakchong-1)</option>
-                        <option value="Energy Cane (High Fiber Biomass)">Energy Cane (High Fiber)</option>
+                        <option value="Energy Cane (High Fiber Biomass)">Energy Cane (High Fiber Biomass)</option>
                         <option value="Paddy / Rice Straw (Dry Baled)">Paddy / Rice Straw (Dry Baled)</option>
+                        {formData.crop && ![
+                          'Super Napier (CO-5 High Sugar)',
+                          'Super Napier (Pakchong-1)',
+                          'Energy Cane (High Fiber Biomass)',
+                          'Paddy / Rice Straw (Dry Baled)'
+                        ].includes(formData.crop) && (
+                          <option value={formData.crop}>{formData.crop}</option>
+                        )}
                       </select>
                     </div>
                   </div>
@@ -1391,6 +1656,12 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                         <option value="Cut #6 of 7">Cut #6 of 7 (Ratoon 5)</option>
                         <option value="Cut #7 of 7">Cut #7 of 7 (Final Ratoon)</option>
                         <option value="Post-Harvest Baling">Post-Harvest Straw Baling</option>
+                        {formData.cutNumber && ![
+                          'Cut #1 of 7', 'Cut #2 of 7', 'Cut #3 of 7', 'Cut #4 of 7',
+                          'Cut #5 of 7', 'Cut #6 of 7', 'Cut #7 of 7', 'Post-Harvest Baling'
+                        ].includes(formData.cutNumber) && (
+                          <option value={formData.cutNumber}>{formData.cutNumber}</option>
+                        )}
                       </select>
                     </div>
 
@@ -1503,6 +1774,9 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                             {m.id} — {m.machine} ({m.capacity})
                           </option>
                         ))}
+                        {formData.assignedFleet && !scopedFleet.some(m => `${m.machine} (${m.type})` === formData.assignedFleet) && (
+                          <option value={formData.assignedFleet}>{formData.assignedFleet}</option>
+                        )}
                       </select>
                     </div>
 
@@ -1520,6 +1794,9 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                             {b.id} — {b.name} ({b.fillingPercent}% Full)
                           </option>
                         ))}
+                        {formData.silageBunker && !scopedBunkers.some(b => `${b.name} (${b.ensilingType})` === formData.silageBunker) && (
+                          <option value={formData.silageBunker}>{formData.silageBunker}</option>
+                        )}
                       </select>
                     </div>
 
@@ -1534,6 +1811,21 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                       />
                     </div>
                   </div>
+
+                  {!plantScope.isPlantRestricted && plantOptions.length > 0 && (
+                    <div className="harvest-form-group" style={{ marginTop: '12px' }}>
+                      <label className="harvest-form-label">Plant Location <span style={{ color: '#ef4444' }}>*</span></label>
+                      <select
+                        value={formData.plantLocation}
+                        onChange={(e) => handleFormChange('plantLocation', e.target.value)}
+                        className="harvest-form-select"
+                        required
+                      >
+                        <option value="">-- Select Plant Location --</option>
+                        {plantOptions.map(p => <option key={p} value={p}>{p}</option>)}
+                      </select>
+                    </div>
+                  )}
 
                   <div className="harvest-form-group" style={{ marginTop: '12px' }}>
                     <label className="harvest-form-label">Field Execution &amp; Weather Notes</label>
@@ -1558,10 +1850,11 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                 </button>
                 <button
                   type="submit"
+                  disabled={isSaving}
                   className="harvest-btn-submit"
                 >
                   <Save size={15} />
-                  <span>{editingCutId ? 'Update Harvest Schedule' : 'Confirm & Dispatch Harvest Cut'}</span>
+                  <span>{isSaving ? 'Saving...' : (editingCutId ? 'Update Harvest Schedule' : 'Confirm & Dispatch Harvest Cut')}</span>
                 </button>
               </div>
             </form>
@@ -1580,7 +1873,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                 <MapPin size={20} color="#60a5fa" />
                 <div>
                   <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '700', color: '#ffffff' }}>
-                    Add Contracted Plantation Block
+                    {editingParcelId ? `Edit Plantation Block — ${editingParcelId}` : 'Add Contracted Plantation Block'}
                   </h3>
                   <div style={{ fontSize: '11px', color: '#93c5fd', marginTop: '2px' }}>
                     Register captive or FPO cultivation acreage, crop variety, and LFOM fertigation loop
@@ -1601,7 +1894,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                 <div className="harvest-form-grid harvest-form-grid-3">
                   <div className="harvest-form-group">
                     <label className="harvest-form-label">Block ID</label>
-                    <input type="text" className="harvest-form-input" value={parcelForm.id} onChange={(e) => setParcelForm({ ...parcelForm, id: e.target.value })} required />
+                    <input type="text" className="harvest-form-input" value={parcelForm.id} onChange={(e) => setParcelForm({ ...parcelForm, id: e.target.value })} disabled={Boolean(editingParcelId)} required />
                   </div>
                   <div className="harvest-form-group">
                     <label className="harvest-form-label">Plantation Block Name <span style={{ color: '#ef4444' }}>*</span></label>
@@ -1635,11 +1928,25 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                     <label className="harvest-form-label">Farmer / FPO Contract</label>
                     <input type="text" className="harvest-form-input" value={parcelForm.farmerContract} onChange={(e) => setParcelForm({ ...parcelForm, farmerContract: e.target.value })} />
                   </div>
+                  {!plantScope.isPlantRestricted && plantOptions.length > 0 && (
+                    <div className="harvest-form-group">
+                      <label className="harvest-form-label">Plant Location <span style={{ color: '#ef4444' }}>*</span></label>
+                      <select
+                        className="harvest-form-select"
+                        value={parcelForm.plantLocation}
+                        onChange={(e) => setParcelForm({ ...parcelForm, plantLocation: e.target.value })}
+                        required
+                      >
+                        <option value="">-- Select Plant Location --</option>
+                        {plantOptions.map(p => <option key={p} value={p}>{p}</option>)}
+                      </select>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="harvest-modal-footer">
                 <button type="button" onClick={() => setIsParcelModalOpen(false)} className="harvest-btn-cancel">Cancel</button>
-                <button type="submit" className="harvest-btn-submit"><Save size={15} /><span>Save Plantation Block</span></button>
+                <button type="submit" disabled={isSaving} className="harvest-btn-submit"><Save size={15} /><span>{isSaving ? 'Saving...' : (editingParcelId ? 'Update Plantation Block' : 'Save Plantation Block')}</span></button>
               </div>
             </form>
           </div>
@@ -1657,7 +1964,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                 <Tractor size={20} color="#60a5fa" />
                 <div>
                   <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '700', color: '#ffffff' }}>
-                    Register Harvester / Machinery Unit
+                    {editingFleetId ? `Edit Machinery Unit — ${editingFleetId}` : 'Register Harvester / Machinery Unit'}
                   </h3>
                   <div style={{ fontSize: '11px', color: '#93c5fd', marginTop: '2px' }}>
                     Add forage harvesters, square balers, or silage transport tippers to the active fleet
@@ -1678,7 +1985,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                 <div className="harvest-form-grid harvest-form-grid-3">
                   <div className="harvest-form-group">
                     <label className="harvest-form-label">Unit ID</label>
-                    <input type="text" className="harvest-form-input" value={fleetForm.id} onChange={(e) => setFleetForm({ ...fleetForm, id: e.target.value })} required />
+                    <input type="text" className="harvest-form-input" value={fleetForm.id} onChange={(e) => setFleetForm({ ...fleetForm, id: e.target.value })} disabled={Boolean(editingFleetId)} required />
                   </div>
                   <div className="harvest-form-group">
                     <label className="harvest-form-label">Machine Name &amp; Model <span style={{ color: '#ef4444' }}>*</span></label>
@@ -1714,11 +2021,25 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                       <option value="Scheduled Service">Scheduled Service</option>
                     </select>
                   </div>
+                  {!plantScope.isPlantRestricted && plantOptions.length > 0 && (
+                    <div className="harvest-form-group">
+                      <label className="harvest-form-label">Plant Location <span style={{ color: '#ef4444' }}>*</span></label>
+                      <select
+                        className="harvest-form-select"
+                        value={fleetForm.plantLocation}
+                        onChange={(e) => setFleetForm({ ...fleetForm, plantLocation: e.target.value })}
+                        required
+                      >
+                        <option value="">-- Select Plant Location --</option>
+                        {plantOptions.map(p => <option key={p} value={p}>{p}</option>)}
+                      </select>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="harvest-modal-footer">
                 <button type="button" onClick={() => setIsFleetModalOpen(false)} className="harvest-btn-cancel">Cancel</button>
-                <button type="submit" className="harvest-btn-submit"><Save size={15} /><span>Register Machinery</span></button>
+                <button type="submit" disabled={isSaving} className="harvest-btn-submit"><Save size={15} /><span>{isSaving ? 'Saving...' : (editingFleetId ? 'Update Machinery' : 'Register Machinery')}</span></button>
               </div>
             </form>
           </div>
@@ -1736,7 +2057,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                 <Layers size={20} color="#60a5fa" />
                 <div>
                   <h3 style={{ margin: 0, fontSize: '17px', fontWeight: '700', color: '#ffffff' }}>
-                    Add Silage Bunker / Storage Reserve
+                    {editingBunkerId ? `Edit Silage Bunker — ${editingBunkerId}` : 'Add Silage Bunker / Storage Reserve'}
                   </h3>
                   <div style={{ fontSize: '11px', color: '#93c5fd', marginTop: '2px' }}>
                     Configure anaerobic ensiling capacity, feedstock type, and storage parameters
@@ -1757,7 +2078,7 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                 <div className="harvest-form-grid harvest-form-grid-3">
                   <div className="harvest-form-group">
                     <label className="harvest-form-label">Bunker ID</label>
-                    <input type="text" className="harvest-form-input" value={bunkerForm.id} onChange={(e) => setBunkerForm({ ...bunkerForm, id: e.target.value })} required />
+                    <input type="text" className="harvest-form-input" value={bunkerForm.id} onChange={(e) => setBunkerForm({ ...bunkerForm, id: e.target.value })} disabled={Boolean(editingBunkerId)} required />
                   </div>
                   <div className="harvest-form-group">
                     <label className="harvest-form-label">Bunker / Shed Name <span style={{ color: '#ef4444' }}>*</span></label>
@@ -1787,11 +2108,25 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                     <label className="harvest-form-label">Retention / Security Window</label>
                     <input type="text" className="harvest-form-input" value={bunkerForm.retentionDays} onChange={(e) => setBunkerForm({ ...bunkerForm, retentionDays: e.target.value })} />
                   </div>
+                  {!plantScope.isPlantRestricted && plantOptions.length > 0 && (
+                    <div className="harvest-form-group">
+                      <label className="harvest-form-label">Plant Location <span style={{ color: '#ef4444' }}>*</span></label>
+                      <select
+                        className="harvest-form-select"
+                        value={bunkerForm.plantLocation}
+                        onChange={(e) => setBunkerForm({ ...bunkerForm, plantLocation: e.target.value })}
+                        required
+                      >
+                        <option value="">-- Select Plant Location --</option>
+                        {plantOptions.map(p => <option key={p} value={p}>{p}</option>)}
+                      </select>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="harvest-modal-footer">
                 <button type="button" onClick={() => setIsBunkerModalOpen(false)} className="harvest-btn-cancel">Cancel</button>
-                <button type="submit" className="harvest-btn-submit"><Save size={15} /><span>Save Silage Bunker</span></button>
+                <button type="submit" disabled={isSaving} className="harvest-btn-submit"><Save size={15} /><span>{isSaving ? 'Saving...' : (editingBunkerId ? 'Update Silage Bunker' : 'Save Silage Bunker')}</span></button>
               </div>
             </form>
           </div>
@@ -1809,9 +2144,10 @@ export default function HarvestingModule({ data, selectedPlant, userRole, onLogo
                 {[
                   ["Batch", viewingCut.id], ["Farm", viewingCut.farmName], ["Crop", viewingCut.crop],
                   ["Acreage", viewingCut.acreage], ["Cut Cycle", viewingCut.cutNumber],
-                  ["Planned Date", viewingCut.plannedHarvestDate], ["Estimated Yield", `${viewingCut.estimatedYieldMT || 0} MT`],
+                  ["Planned Date", formatDateDDMMYYYY(viewingCut.plannedHarvestDate)], ["Estimated Yield", `${viewingCut.estimatedYieldMT || 0} MT`],
                   ["Actual Harvested", `${viewingCut.actualHarvestedMT || 0} MT`], ["Status", viewingCut.status],
-                  ["Assigned Fleet", viewingCut.assignedFleet], ["Silage Bunker", viewingCut.silageBunker]
+                  ["Assigned Fleet", viewingCut.assignedFleet], ["Silage Bunker", viewingCut.silageBunker],
+                  ["Plant Location", viewingCut.plantLocation]
                 ].map(([label, value]) => <div className="harvest-form-group" key={label}><label className="harvest-form-label">{label}</label><div>{value || "—"}</div></div>)}
               </div>
             </div>

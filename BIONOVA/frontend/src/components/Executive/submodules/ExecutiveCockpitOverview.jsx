@@ -48,11 +48,6 @@ const ExecutiveCockpitOverview = () => {
   const [selectedPeriod, setSelectedPeriod] = useState("FY 2026-27 (YTD)");
   const [selectedUnit, setSelectedUnit] = useState("All Operations");
 
-  // Dynamic values adjusted slightly by filter
-  const isMedak = selectedUnit.includes("Medak");
-  const isNalgonda = selectedUnit.includes("Nalgonda");
-  const isHyderabad = selectedUnit.includes("Hyderabad");
-
   const totalCapex = Number(kpis?.totalCapexApprovedCr || 0);
   const capexIncurred = Number(kpis?.totalCapexSpentCr || 0);
   const capexProgress = totalCapex > 0 ? Math.round((capexIncurred / totalCapex) * 100) : 0;

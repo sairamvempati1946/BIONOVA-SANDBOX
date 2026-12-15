@@ -87,12 +87,31 @@ export const fetchActivePlants = async () => {
   if (userCoyId) {
     try {
       const plants = await apiGet(`/api/plants/by-company/${userCoyId}`);
-      if (Array.isArray(plants)) {
+      if (Array.isArray(plants) && plants.length > 0) {
         localStorage.setItem(cacheKey, JSON.stringify(plants));
         return plants;
       }
+      // Empty by-company result (e.g. plant coy_id unset): fall back to the
+      // full plant list filtered by company, then to the full list — a
+      // company user must never be left with an empty dropdown (BN-QA-271).
+      const allPlants = await apiGet("/api/plants").catch(() => []);
+      if (Array.isArray(allPlants) && allPlants.length > 0) {
+        const mine = allPlants.filter(p => String(p.coyId ?? p.companyId ?? "") === String(userCoyId));
+        const resolved = mine.length ? mine : allPlants;
+        localStorage.setItem(cacheKey, JSON.stringify(resolved));
+        return resolved;
+      }
     } catch (e) { console.warn("Failed to fetch company plants", e); }
-    return cachePlants();
+    const cached = cachePlants();
+    if (cached.length) return cached;
+    try {
+      const allPlants = await apiGet("/api/plants");
+      if (Array.isArray(allPlants) && allPlants.length > 0) {
+        const mine = allPlants.filter(p => String(p.coyId ?? p.companyId ?? "") === String(userCoyId));
+        return mine.length ? mine : allPlants;
+      }
+    } catch (e) { console.warn("Fallback plant fetch failed", e); }
+    return [];
   }
   try {
     const res = await apiGet("/api/plants");

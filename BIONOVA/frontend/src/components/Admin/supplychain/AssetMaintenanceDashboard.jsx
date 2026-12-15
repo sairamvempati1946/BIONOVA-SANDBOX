@@ -24,6 +24,15 @@ import {
 } from "recharts";
 
 const PIE_COLORS = ["#10b981", "#f59e0b", "#ef4444", "#2563eb"];
+// Color by status meaning, not insertion order (BN-QA-296).
+const STATUS_COLORS = {
+  "operational": "#10b981",
+  "maintenance due": "#f59e0b",
+  "under breakdown": "#ef4444",
+  "breakdown": "#ef4444",
+  "decommissioned": "#2563eb",
+  "unknown": "#94a3b8"
+};
 
 const AssetMaintenanceDashboard = ({
   assets = [],
@@ -41,13 +50,23 @@ const AssetMaintenanceDashboard = ({
     const operationalCount = assets.filter((a) => (a.operatingStatus || "").trim().toLowerCase() === "operational").length;
     const availabilityPct = assets.length > 0 ? Math.round((operationalCount / assets.length) * 100) : 0;
 
+    // Bucket case-insensitively (merging "operational"/"Operational") and
+    // surface blank statuses as "Unknown" instead of silently inflating
+    // Operational (BN-QA-296).
     const statusMap = {};
+    const statusLabels = {};
     assets.forEach((a) => {
-      const st = (a.operatingStatus || "").trim() || "Operational";
-      statusMap[st] = (statusMap[st] || 0) + 1;
+      const raw = (a.operatingStatus || "").trim();
+      const key = raw.toLowerCase() || "unknown";
+      if (!statusLabels[key]) {
+        statusLabels[key] = raw
+          ? raw.charAt(0).toUpperCase() + raw.slice(1)
+          : "Unknown";
+      }
+      statusMap[key] = (statusMap[key] || 0) + 1;
     });
     const assetStatusData = Object.entries(statusMap)
-      .map(([name, value]) => ({ name, value }))
+      .map(([key, value]) => ({ name: statusLabels[key], value }))
       .filter((d) => Number(d.value) > 0);
 
     const sparesTotal = costLogs.reduce((sum, c) => sum + (Number(c.sparesCost) || 0), 0);
@@ -155,7 +174,7 @@ const AssetMaintenanceDashboard = ({
                     paddingAngle={4}
                   >
                     {stats.assetStatusData.map((entry, idx) => (
-                      <Cell key={entry.name} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                      <Cell key={entry.name} fill={STATUS_COLORS[String(entry.name).toLowerCase()] || PIE_COLORS[idx % PIE_COLORS.length]} />
                     ))}
                   </Pie>
                   <Tooltip />

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import Sidebar from "../Sidebar.jsx";
 import Header from "../Header.jsx";
 import { safeFetch, apiPatch, apiPost, apiPut, apiDelete } from "../../utils/api";
@@ -394,6 +395,15 @@ const TaskBoard = ({ userRole, onLogout }) => {
   });
   const [selectedStatus, setSelectedStatus] = useState("All Statuses");
   const [searchQuery, setSearchQuery] = useState("");
+
+  // Keep the priority filter in sync with ?priority= whenever navigation
+  // changes it (e.g. Project Dashboard "High Priority Tasks" card,
+  // BN-QA-262), not only on first mount.
+  const routerLocation = useLocation();
+  useEffect(() => {
+    const priorityParam = new URLSearchParams(routerLocation.search).get("priority");
+    if (priorityParam) setSelectedPriority(priorityParam);
+  }, [routerLocation.search]);
 
   // ─── Modals state ──────────────────────────────────────────────────────
   const [showAddModal, setShowAddModal] = useState(false);

@@ -6,4 +6,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface LogisticsWeighbridgeSlipRepository extends JpaRepository<LogisticsWeighbridgeSlip, Long> {
+    boolean existsBySlipNumberIgnoreCase(String slipNumber);
+    boolean existsBySlipNumberIgnoreCaseAndIdNot(String slipNumber, Long id);
 }

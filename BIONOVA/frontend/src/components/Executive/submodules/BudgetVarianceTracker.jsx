@@ -172,14 +172,23 @@ const BudgetVarianceTracker = () => {
       setIsModalOpen(false);
     } catch (err) {
       console.error("Failed to save budget item:", err);
-      alert("Failed to save budget item to database. Please try again.");
+      alert(String(err?.message || "").includes("Already Exists")
+        ? "Already Exists: this cost center is already registered for the selected plant."
+        : "Failed to save budget item to database. Please try again.");
     }
   };
 
-  const handleDelete = (id) => {
-    if (window.confirm(`Delete cost center record ${id}?`)) {
-      deleteBudgetItem(id).catch(err => console.warn(err));
-      setCostCenters((prev) => prev.filter((c) => c.id !== id));
+  const handleDelete = async (id) => {
+    const record = costCenters.find((c) => String(c.id) === String(id));
+    const label = record?.name ? `${record.name}${record.plant ? ` (${record.plant})` : ""}` : id;
+    if (window.confirm(`Are you sure you want to delete cost center record "${label}"?`)) {
+      try {
+        await deleteBudgetItem(id);
+        setCostCenters((prev) => prev.filter((c) => String(c.id) !== String(id)));
+      } catch (err) {
+        console.warn(err);
+        alert(`Failed to delete cost center "${label}". Please try again.`);
+      }
     }
   };
 

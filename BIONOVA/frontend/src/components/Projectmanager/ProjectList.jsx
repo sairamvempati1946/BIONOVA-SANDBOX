@@ -12,6 +12,7 @@ import AccessDenied from '../Common/AccessDenied.jsx';
 import { getScreenPermission } from '../../utils/permissions';
 import '../../styles/projectList.css';
 import { calculateDynamicPriority } from '../../utils/priority';
+import { formatDateDDMMYYYY } from '../../utils/dateFormat';
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
 const getAuthHeaders = () => ({
@@ -219,7 +220,7 @@ export default function ProjectList({ userRole, onLogout }) {
     const headers = ['#','Project Code','Project Name','Company','Plant','Department','Priority','Status','Start Date','End Date','Total Days'];
     const rows = filteredProjects.map((p, i) => [
       i+1, p.projectCode, p.projectName, p.companyName, p.plantName,
-      p.department, p.priority, p.status, p.startDate, p.endDate, p.totalProjectDays
+      p.department, p.priority, p.status, formatDateDDMMYYYY(p.startDate), formatDateDDMMYYYY(p.endDate), p.totalProjectDays
     ]);
     const csv = [headers, ...rows].map(r => r.map(v => `"${v}"`).join(',')).join('\n');
     const link = document.createElement('a');
@@ -420,8 +421,8 @@ export default function ProjectList({ userRole, onLogout }) {
                             <span className={`pl-badge ${getStatusClass(p.status)}`}>{p.status}</span>
                           )}
                         </td>
-                        <td>{p.startDate || 'N/A'}</td>
-                        <td>{p.endDate || 'N/A'}</td>
+                        <td>{formatDateDDMMYYYY(p.startDate) || 'N/A'}</td>
+                        <td>{formatDateDDMMYYYY(p.endDate) || 'N/A'}</td>
                         <td>{p.totalProjectDays || 'N/A'}</td>
                         <td>
                           <TableActionMenu

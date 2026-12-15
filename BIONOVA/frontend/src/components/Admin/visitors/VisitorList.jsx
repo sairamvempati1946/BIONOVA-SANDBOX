@@ -24,8 +24,10 @@ import {
   INITIAL_VISITORS,
   getStoredData,
   saveStoredData,
-  apiUpdateVisitorRecord
+  apiUpdateVisitorRecord,
+  fetchLiveVisitorData
 } from "./visitorData";
+import { validateGovtId } from "../../../utils/validation";
 import TableActionMenu from "../../TableActionMenu.jsx";
 import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
 
@@ -43,6 +45,9 @@ const VisitorList = ({ onNavigate }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
+    // Refresh from the backend on mount so the list shows the same scoped
+    // records the Admin Dashboard counts (BN-QA-075/299), not a stale cache.
+    fetchLiveVisitorData(STORAGE_KEYS.VISITORS).catch(() => {});
     setVisitors(getStoredData(STORAGE_KEYS.VISITORS, INITIAL_VISITORS));
     const handleUpdate = (e) => {
       if (e.detail?.key === STORAGE_KEYS.VISITORS && Array.isArray(e.detail.data)) {
@@ -56,6 +61,20 @@ const VisitorList = ({ onNavigate }) => {
   }, []);
 
   const handleStatusChange = (id, newStatus) => {
+    // Gate check-in transitions on Govt ID validity (BN-QA-286), matching
+    // VisitorApproval: derive the type from the stored "Type: number" prefix.
+    if (newStatus === "Checked-In") {
+      const record = visitors.find((v) => v.id === id);
+      const storedId = String(record?.govtId || "").trim();
+      const sep = storedId.indexOf(":");
+      const idType = record?.govtIdType || (sep >= 0 ? storedId.slice(0, sep).trim() : "");
+      const idValue = sep >= 0 ? storedId.slice(sep + 1).trim() : storedId;
+      const check = validateGovtId(idType, idValue, { required: true });
+      if (!check.valid) {
+        alert(check.message);
+        return;
+      }
+    }
     let target = null;
     const updated = visitors.map((v) => {
       if (v.id === id) {

@@ -50,6 +50,10 @@ public class VisitorController {
      * Only validates values that are present, so legacy records stay editable.
      */
     private void validateVisitorContact(String phone, String govtIdType, String govtId) {
+        validateVisitorContact(phone, govtIdType, govtId, false);
+    }
+
+    private void validateVisitorContact(String phone, String govtIdType, String govtId, boolean requireGovtId) {
         if (phone != null && !phone.isBlank()) {
             String digits = phone.replaceAll("\\D", "");
             if (digits.length() == 12 && digits.startsWith("91")) {
@@ -61,8 +65,18 @@ public class VisitorController {
                         "Phone number must be 10 digits starting with 6, 7, 8, or 9.");
             }
         }
-        if (govtIdType != null && !govtIdType.isBlank() && govtId != null && !govtId.isBlank()) {
-            String type = govtIdType.toUpperCase(Locale.ROOT);
+        // Legacy records embed the type in the stored string ("Aadhaar Card: 1234…");
+        // derive it when the explicit type field is blank.
+        String effectiveType = (govtIdType != null && !govtIdType.isBlank()) ? govtIdType
+                : (govtId != null && govtId.contains(":") ? govtId.substring(0, govtId.indexOf(':')).trim() : null);
+        boolean hasGovtId = govtId != null && !govtId.isBlank();
+        if (requireGovtId && (!hasGovtId || effectiveType == null || effectiveType.isBlank())) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Government ID Type and Number are required.");
+        }
+        if (effectiveType != null && !effectiveType.isBlank() && hasGovtId) {
+            String type = effectiveType.toUpperCase(Locale.ROOT);
             String number = govtId.contains(":") ? govtId.substring(govtId.indexOf(':') + 1).trim() : govtId.trim();
             boolean valid;
             String message;
@@ -78,6 +92,9 @@ public class VisitorController {
             } else if (type.contains("DRIVING") || type.contains("LICENSE") || type.contains("LICENCE")) {
                 valid = number.toUpperCase(Locale.ROOT).matches("^(DL[:\\s-]*)?[A-Z]{2}[ -]?\\d{2}[ -]?(19|20)\\d{2}[ -]?\\d{6,7}$");
                 message = "Driving License must be in valid format (e.g., TS09-2015-0048123).";
+            } else if (type.contains("VOTER")) {
+                valid = number.replaceAll("[\\s-]", "").matches("(?i)^[A-Z]{3}\\d{7}$");
+                message = "Voter ID must be 3 letters followed by 7 digits (e.g., ABC1234567).";
             } else {
                 valid = number.matches("^[A-Za-z0-9][A-Za-z0-9\\-/]{4,19}$");
                 message = "Government ID must be 5-20 alphanumeric characters.";
@@ -99,7 +116,10 @@ public class VisitorController {
         if (plantScopeService.requiresFiltering(plantScope)) {
             records = records.stream().filter(r -> plantScopeService.isPlantMatch(r.getPlantLocation(), plantScope)).toList();
         }
-        long insideCount = records.stream().filter(r -> "Checked-In".equalsIgnoreCase(r.getStatus())).count();
+        long insideCount = records.stream().filter(r -> {
+            String st = r.getStatus() == null ? "" : r.getStatus().toLowerCase(Locale.ROOT).replaceAll("[_-]+", " ").trim();
+            return st.equals("checked in") || st.equals("inside") || st.equals("inside plant");
+        }).count();
         long overdueCount = records.stream().filter(r -> Boolean.TRUE.equals(r.getIsOverdue())).count();
         long expectedCount = records.stream().filter(r -> "Expected".equalsIgnoreCase(r.getStatus()) || "Approved".equalsIgnoreCase(r.getStatus())).count();
         long totalToday = records.size();
@@ -108,7 +128,25 @@ public class VisitorController {
         if (plantScopeService.requiresFiltering(plantScope)) {
             requests = requests.stream().filter(r -> plantScopeService.isPlantMatch(r.getPlantLocation(), plantScope)).toList();
         }
-        long pendingApprovals = requests.stream().filter(r -> "Pending".equalsIgnoreCase(r.getStatus()) || "Pending Approval".equalsIgnoreCase(r.getStatus())).count();
+        // Same pending definition as VisitorDashboard.jsx / ModulesSummaryService
+        // (BN-QA-299): pending records + requests + appointments.
+        java.util.function.Function<String, String> normStatus = s -> s == null ? ""
+                : s.toLowerCase(Locale.ROOT).replaceAll("[_-]+", " ").trim();
+        long pendingApprovals = records.stream().filter(r -> {
+                    String st = normStatus.apply(r.getStatus());
+                    return st.equals("pending approval") || st.equals("under review");
+                }).count()
+                + requests.stream().filter(r -> {
+                    String st = normStatus.apply(r.getStatus());
+                    return st.equals("pending approval") || st.equals("under review");
+                }).count()
+                + appointmentRepository.findAll().stream()
+                .filter(a -> !plantScopeService.requiresFiltering(plantScope)
+                        || plantScopeService.isPlantMatch(a.getPlantLocation(), plantScope))
+                .filter(a -> {
+                    String st = normStatus.apply(a.getStatus());
+                    return st.equals("pending approval") || st.equals("under review") || st.equals("pending");
+                }).count();
 
         List<VisitorVehicle> vehicles = vehicleRepository.findAll();
         if (plantScopeService.requiresFiltering(plantScope)) {
@@ -148,14 +186,35 @@ public class VisitorController {
 
     @PostMapping("/records")
     public ResponseEntity<VisitorRecord> createRecord(@RequestBody VisitorRecord record) {
-        validateVisitorContact(record.getPhone(), record.getGovtIdType(), record.getGovtId());
+        validateVisitorContact(record.getPhone(), record.getGovtIdType(), record.getGovtId(), true);
         record.setId(null);
-        if (record.getPlantLocation() == null || record.getPlantLocation().isBlank()) {
-            String userPlant = plantScopeService.resolveUserPlantName();
-            if (userPlant != null) record.setPlantLocation(userPlant);
+        // Stamp/validate plant against the caller's DB-derived scope so the
+        // record is guaranteed visible in the scoped GET /records list
+        // (BN-QA-075): plant employees always get their assigned plant;
+        // company employees must pick one of their company's plants.
+        PlantScopeService.Scope scope = plantScopeService.resolveScope(null);
+        String userPlant = plantScopeService.resolveUserPlantName();
+        if (userPlant != null) {
+            record.setPlantLocation(userPlant);
+        } else if (record.getPlantLocation() == null || record.getPlantLocation().isBlank()) {
+            // company/unrestricted user with no plant chosen: keep blank
+            // (company-wide legacy visibility), do not invent a plant.
+        } else if (plantScopeService.requiresFiltering(scope)
+                && !plantScopeService.isPlantMatch(record.getPlantLocation(), scope)) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Selected Plant is not available for your company. Please select a plant assigned to your company.");
         }
-        if (record.getPassNo() == null || record.getPassNo().isEmpty()) {
-            record.setPassNo("GP-2026-" + (System.currentTimeMillis() % 10000));
+        if (record.getPassNo() == null || record.getPassNo().isEmpty()
+                || recordRepository.findByPassNo(record.getPassNo()).isPresent()) {
+            // Never trust a client-generated pass number (scoped-list based
+            // numbers collided across users against the unique column);
+            // generate a fresh unique one server-side.
+            String candidate;
+            do {
+                candidate = "VP-" + java.time.LocalDate.now().getYear() + "-" + System.currentTimeMillis();
+            } while (recordRepository.findByPassNo(candidate).isPresent());
+            record.setPassNo(candidate);
         }
         if (record.getStatus() == null) {
             record.setStatus("Expected");
@@ -166,13 +225,18 @@ public class VisitorController {
     @PutMapping("/records/{id}")
     public ResponseEntity<VisitorRecord> updateRecord(@PathVariable Long id, @RequestBody VisitorRecord updated) {
         validateVisitorContact(updated.getPhone(), updated.getGovtIdType(), updated.getGovtId());
+        String userPlant = plantScopeService.resolveUserPlantName();
         return recordRepository.findById(id).map(r -> {
             r.setName(updated.getName());
             r.setPhone(updated.getPhone());
             r.setEmail(updated.getEmail());
             r.setOrganization(updated.getOrganization());
             r.setVisitorType(updated.getVisitorType());
-            r.setPlantLocation(updated.getPlantLocation());
+            // Plant-scoped users must not move a record out of their plant
+            // scope (keeps the record visible in their scoped list).
+            r.setPlantLocation(userPlant != null ? userPlant
+                    : (updated.getPlantLocation() != null && !updated.getPlantLocation().isBlank()
+                        ? updated.getPlantLocation() : r.getPlantLocation()));
             r.setHostEmployee(updated.getHostEmployee());
             r.setDepartment(updated.getDepartment());
             r.setPurpose(updated.getPurpose());

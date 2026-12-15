@@ -31,6 +31,146 @@ public class DispatchLogisticsController {
     @Autowired
     private PlantScopeService plantScopeService;
 
+    @Autowired
+    private DispatchSequenceCounterRepository sequenceCounterRepository;
+
+    private static ResponseEntity<?> badRequest(String message) {
+        return ResponseEntity.badRequest().body(java.util.Map.of("message", message));
+    }
+
+    private static long trailingSequence(String value) {
+        if (value == null) return 0L;
+        var matcher = java.util.regex.Pattern.compile("(\\d+)$").matcher(value.trim());
+        if (!matcher.find()) return 0L;
+        try { return Long.parseLong(matcher.group(1)); } catch (Exception e) { return 0L; }
+    }
+
+    private synchronized DispatchSequenceCounter sequenceCounter() {
+        return sequenceCounterRepository.findById(1L).orElseGet(() -> {
+            DispatchSequenceCounter counter = new DispatchSequenceCounter();
+            counter.setId(1L);
+            long maxTrip = tripSheetRepository.findAll().stream()
+                    .mapToLong(t -> trailingSequence(t.getTripNumber())).max().orElse(0L);
+            long maxSlip = weighbridgeSlipRepository.findAll().stream()
+                    .mapToLong(s -> trailingSequence(s.getSlipNumber())).max().orElse(0L);
+            counter.setTripSeq(maxTrip);
+            counter.setSlipSeq(maxSlip);
+            return sequenceCounterRepository.save(counter);
+        });
+    }
+
+    /** Next server-assigned trip number; monotonic even after deletes (BN-QA-222). */
+    private synchronized String nextTripNumber() {
+        DispatchSequenceCounter counter = sequenceCounter();
+        long next = counter.getTripSeq() + 1;
+        counter.setTripSeq(next);
+        sequenceCounterRepository.save(counter);
+        int year = java.time.LocalDate.now().getYear();
+        return String.format("TRP-%d-%04d", year, next);
+    }
+
+    /** Next server-assigned weighbridge slip number; never reused after delete. */
+    private synchronized String nextSlipNumber() {
+        DispatchSequenceCounter counter = sequenceCounter();
+        long next = counter.getSlipSeq() + 1;
+        counter.setSlipSeq(next);
+        sequenceCounterRepository.save(counter);
+        int year = java.time.LocalDate.now().getYear();
+        return String.format("WBS-%d-%04d", year, next);
+    }
+
+    private synchronized void bumpSlipCounterAtLeast(long seq) {
+        if (seq <= 0) return;
+        DispatchSequenceCounter counter = sequenceCounter();
+        if (counter.getSlipSeq() < seq) {
+            counter.setSlipSeq(seq);
+            sequenceCounterRepository.save(counter);
+        }
+    }
+
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
+    }
+
+    private static boolean isValidPlate(String value) {
+        if (isBlank(value)) return false;
+        String clean = value.trim().toUpperCase(java.util.Locale.ROOT);
+        return clean.matches("^[A-Z]{2}[\\s-]?\\d{1,2}([\\s-]?[A-Z]{1,3})?[\\s-]?\\d{1,4}$")
+                || clean.matches("^\\d{2}[\\s-]?BH[\\s-]?\\d{4}[\\s-]?[A-Z]{1,2}$");
+    }
+
+    private static java.time.LocalDateTime tryParseDateTime(String value) {
+        if (isBlank(value)) return null;
+        String clean = value.trim().replace(" ", "T");
+        try { return java.time.LocalDateTime.parse(clean); } catch (Exception ignored) {}
+        try { return java.time.LocalDate.parse(clean).atStartOfDay(); } catch (Exception ignored) {}
+        return null;
+    }
+
+    /** Parses ISO (YYYY-MM-DD) or DD-MM-YYYY into a LocalDate, or null. */
+    private static java.time.LocalDate tryParseDateFlexible(String value) {
+        if (isBlank(value)) return null;
+        String clean = value.trim().split("T")[0].trim();
+        if (clean.matches("^\\d{2}-\\d{2}-\\d{4}$")) {
+            String[] p = clean.split("-");
+            try { return java.time.LocalDate.of(Integer.parseInt(p[2]), Integer.parseInt(p[1]), Integer.parseInt(p[0])); }
+            catch (Exception e) { return null; }
+        }
+        try { return java.time.LocalDate.parse(clean); } catch (Exception e) { return null; }
+    }
+
+    private ResponseEntity<?> validateTripSheet(VehicleTripSheet t) {
+        if (isBlank(t.getOrigin())) return badRequest("Origin (Farm Lot) is required.");
+        if (isBlank(t.getDestination())) return badRequest("Destination Plant is required.");
+        if (isBlank(t.getAssignedVehicle()) || !isValidPlate(t.getAssignedVehicle())) {
+            return badRequest("Please enter a valid Indian Vehicle Registration Number (e.g., TS 08 UB 7712).");
+        }
+        if (isBlank(t.getAssignedDriver())) return badRequest("Commercial Driver Allocated is required.");
+        if (isBlank(t.getCargoCategory())) return badRequest("Cargo Classification is required.");
+        if (t.getDispatchQtyMT() == null || !Double.isFinite(t.getDispatchQtyMT()) || t.getDispatchQtyMT() <= 0) {
+            return badRequest("Dispatch Quantity must be greater than 0.");
+        }
+        if (isBlank(t.getDispatchDateTime()) || tryParseDateTime(t.getDispatchDateTime()) == null) {
+            return badRequest("Dispatch Departure Timestamp is required and must be a valid date/time.");
+        }
+        return futureTimestampError(t.getDispatchDateTime(), "Dispatch Departure Timestamp");
+    }
+
+    private ResponseEntity<?> validateDriverDates(FleetDriver driver, boolean requireExpiry) {
+        if (isBlank(driver.getLicenseExpiry())) {
+            return requireExpiry ? badRequest("License Expiry is required (DD-MM-YYYY).") : null;
+        }
+        java.time.LocalDate parsed = tryParseDateFlexible(driver.getLicenseExpiry());
+        if (parsed == null) {
+            return badRequest("License Expiry must be a valid date in DD-MM-YYYY format.");
+        }
+        driver.setLicenseExpiry(parsed.toString());
+        return null;
+    }
+
+    private static boolean isValidSlipNumber(String value) {
+        return !isBlank(value) && value.trim().toUpperCase(java.util.Locale.ROOT)
+                .matches("^(WBS|WB)-\\d{4}-\\d{3,6}$");
+    }
+
+    private ResponseEntity<?> validateTemperatureLog(TransitTemperatureLog log) {
+        if (isBlank(log.getSensorTag()) || !log.getSensorTag().trim().toUpperCase(java.util.Locale.ROOT)
+                .matches("^SNS-[A-Z]{2,4}-\\d{3,}$")) {
+            return badRequest("Sensor Tag ID must use the format SNS-TMP-003 (e.g., SNS-TMP-003).");
+        }
+        log.setSensorTag(log.getSensorTag().trim().toUpperCase(java.util.Locale.ROOT));
+        if (log.getCurrentTempC() == null || !Double.isFinite(log.getCurrentTempC())) {
+            return badRequest("Current Temperature is required and must be numeric.");
+        }
+        if (log.getMaxThresholdC() == null || !Double.isFinite(log.getMaxThresholdC())) {
+            return badRequest("Maximum Allowed Safe Temp is required and must be numeric.");
+        }
+        if (log.getAmbientTempC() == null || !Double.isFinite(log.getAmbientTempC())) {
+            return badRequest("External Ambient Temperature is required and must be numeric.");
+        }
+        return null;
+    }
+
     /** Returns a 400 response when the timestamp parses and lies in the future. */
     private ResponseEntity<?> futureTimestampError(String value, String label) {
         if (value == null || value.isBlank()) return null;
@@ -68,9 +208,12 @@ public class DispatchLogisticsController {
 
     @PostMapping("/trip-sheets")
     public ResponseEntity<?> createTripSheet(@RequestBody VehicleTripSheet tripSheet) {
-        ResponseEntity<?> dateError = futureTimestampError(tripSheet.getDispatchDateTime(), "Dispatch Departure Timestamp");
-        if (dateError != null) return dateError;
+        ResponseEntity<?> validationError = validateTripSheet(tripSheet);
+        if (validationError != null) return validationError;
         tripSheet.setId(null);
+        // Server is authoritative for trip numbering: always assign the next
+        // monotonic number so deleted numbers are never reused (BN-QA-222).
+        tripSheet.setTripNumber(nextTripNumber());
         if (tripSheet.getPlantLocation() == null || tripSheet.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) tripSheet.setPlantLocation(userPlant);
@@ -80,10 +223,12 @@ public class DispatchLogisticsController {
 
     @PutMapping("/trip-sheets/{id}")
     public ResponseEntity<?> updateTripSheet(@PathVariable Long id, @RequestBody VehicleTripSheet updated) {
-        ResponseEntity<?> dateError = futureTimestampError(updated.getDispatchDateTime(), "Dispatch Departure Timestamp");
-        if (dateError != null) return dateError;
+        ResponseEntity<?> validationError = validateTripSheet(updated);
+        if (validationError != null) return validationError;
         return tripSheetRepository.findById(id).map(existing -> {
-            existing.setTripNumber(updated.getTripNumber());
+            // Trip numbers are immutable once issued (weighbridge/temperature
+            // records reference them); edits never renumber a trip.
+            existing.setTripNumber(existing.getTripNumber());
             existing.setOrigin(updated.getOrigin());
             existing.setDestination(updated.getDestination());
             existing.setAssignedVehicle(updated.getAssignedVehicle());
@@ -120,7 +265,9 @@ public class DispatchLogisticsController {
     }
 
     @PostMapping("/drivers")
-    public ResponseEntity<FleetDriver> createDriver(@RequestBody FleetDriver driver) {
+    public ResponseEntity<?> createDriver(@RequestBody FleetDriver driver) {
+        ResponseEntity<?> dateError = validateDriverDates(driver, true);
+        if (dateError != null) return dateError;
         driver.setId(null);
         if (driver.getPlantLocation() == null || driver.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
@@ -130,7 +277,9 @@ public class DispatchLogisticsController {
     }
 
     @PutMapping("/drivers/{id}")
-    public ResponseEntity<FleetDriver> updateDriver(@PathVariable Long id, @RequestBody FleetDriver updated) {
+    public ResponseEntity<?> updateDriver(@PathVariable Long id, @RequestBody FleetDriver updated) {
+        ResponseEntity<?> dateError = validateDriverDates(updated, false);
+        if (dateError != null) return dateError;
         return driverRepository.findById(id).map(existing -> {
             existing.setName(updated.getName());
             existing.setPhone(updated.getPhone());
@@ -170,6 +319,22 @@ public class DispatchLogisticsController {
     public ResponseEntity<?> createWeighbridgeSlip(@RequestBody LogisticsWeighbridgeSlip slip) {
         ResponseEntity<?> dateError = futureTimestampError(slip.getScaleTimestamp(), "Scale Timestamp");
         if (dateError != null) return dateError;
+        // Slip Number (BN-QA-202): mandatory format WBS-YYYY-####. Blank or
+        // already-used numbers get the next monotonic server number so a
+        // deleted slip's number is never reused; malformed input is rejected.
+        if (isBlank(slip.getSlipNumber())) {
+            slip.setSlipNumber(nextSlipNumber());
+        } else if (!isValidSlipNumber(slip.getSlipNumber())) {
+            return badRequest("Weighbridge Slip Number must use the format WBS-2026-0001.");
+        } else {
+            String clean = slip.getSlipNumber().trim().toUpperCase(java.util.Locale.ROOT);
+            slip.setSlipNumber(clean);
+            if (weighbridgeSlipRepository.existsBySlipNumberIgnoreCase(clean)) {
+                slip.setSlipNumber(nextSlipNumber());
+            } else {
+                bumpSlipCounterAtLeast(trailingSequence(clean));
+            }
+        }
         slip.setId(null);
         if (slip.getPlantLocation() == null || slip.getPlantLocation().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
@@ -182,6 +347,17 @@ public class DispatchLogisticsController {
     public ResponseEntity<?> updateWeighbridgeSlip(@PathVariable Long id, @RequestBody LogisticsWeighbridgeSlip updated) {
         ResponseEntity<?> dateError = futureTimestampError(updated.getScaleTimestamp(), "Scale Timestamp");
         if (dateError != null) return dateError;
+        if (!isBlank(updated.getSlipNumber())) {
+            if (!isValidSlipNumber(updated.getSlipNumber())) {
+                return badRequest("Weighbridge Slip Number must use the format WBS-2026-0001.");
+            }
+            String clean = updated.getSlipNumber().trim().toUpperCase(java.util.Locale.ROOT);
+            updated.setSlipNumber(clean);
+            if (weighbridgeSlipRepository.existsBySlipNumberIgnoreCaseAndIdNot(clean, id)) {
+                return ResponseEntity.status(409).body(java.util.Map.of("message",
+                        "Already Exists: a weighbridge slip with this Slip Number already exists."));
+            }
+        }
         return weighbridgeSlipRepository.findById(id).map(existing -> {
             existing.setSlipNumber(updated.getSlipNumber());
             existing.setTripNumber(updated.getTripNumber());
@@ -222,6 +398,8 @@ public class DispatchLogisticsController {
 
     @PostMapping("/temperature-logs")
     public ResponseEntity<?> createTemperatureLog(@RequestBody TransitTemperatureLog log) {
+        ResponseEntity<?> validationError = validateTemperatureLog(log);
+        if (validationError != null) return validationError;
         ResponseEntity<?> dateError = futureTimestampError(log.getLogTimestamp(), "Log Timestamp");
         if (dateError != null) return dateError;
         log.setId(null);
@@ -234,6 +412,8 @@ public class DispatchLogisticsController {
 
     @PutMapping("/temperature-logs/{id}")
     public ResponseEntity<?> updateTemperatureLog(@PathVariable Long id, @RequestBody TransitTemperatureLog updated) {
+        ResponseEntity<?> validationError = validateTemperatureLog(updated);
+        if (validationError != null) return validationError;
         ResponseEntity<?> dateError = futureTimestampError(updated.getLogTimestamp(), "Log Timestamp");
         if (dateError != null) return dateError;
         return temperatureLogRepository.findById(id).map(existing -> {

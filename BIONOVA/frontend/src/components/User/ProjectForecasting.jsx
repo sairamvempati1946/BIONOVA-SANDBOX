@@ -86,12 +86,32 @@ export default function ProjectForecasting({ project }) {
         projTasks.forEach(t => {
            let endDt = t.endDt || t.tentEndDt;
            if (!endDt) return;
-           const [y,m,d] = endDt.split('-');
-           const endDate = new Date(y, m-1, d);
+           const parseFlexible = (v) => {
+             const s = String(v).split("T")[0];
+             const parts = s.split("-");
+             if (parts.length !== 3) return null;
+             // ISO YYYY-MM-DD from the backend; tolerate DD-MM-YYYY too.
+             const date = parts[0].length === 4
+               ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+               : new Date(Number(parts[2]), Number(parts[1]) - 1, Number(parts[0]));
+             return Number.isNaN(date.getTime()) ? null : date;
+           };
+           const endDate = parseFlexible(endDt);
+           if (!endDate) return;
            endDate.setHours(0,0,0,0);
-           
-           if (t.taskSts === 'COMPLETED') {
-              let actCmp = t.actCmpDt ? new Date(t.actCmpDt) : today;
+
+           // Backend serializes taskSts via @JsonValue as "Closed"/"Open"/"WIP"
+           // (or an object with statusNm) — never the literal 'COMPLETED'
+           // this code compared against, which misclassified every closed
+           // task (BN-QA-265).
+           const stsRaw = t.taskSts && typeof t.taskSts === "object"
+             ? (t.taskSts.statusNm || t.taskSts.statusName || t.taskSts.name || "")
+             : (t.taskSts ?? "");
+           const sts = String(stsRaw).trim().toUpperCase();
+           const isClosed = ["COMPLETED", "CLOSED", "DONE", "4"].includes(sts);
+           if (isClosed) {
+              let actCmp = t.actCmpDt ? parseFlexible(t.actCmpDt) : today;
+              if (!actCmp) actCmp = today;
               actCmp.setHours(0,0,0,0);
               if (actCmp.getTime() < endDate.getTime()) tasksData.ahead++;
               else if (actCmp.getTime() === endDate.getTime()) tasksData.onTime++;
@@ -101,6 +121,15 @@ export default function ProjectForecasting({ project }) {
               else tasksData.onTime++;
            }
         });
+        // Prefer the backend-computed accuracy when present and classified.
+        if (data?.tasksData && Number(data.tasksData.total) > 0) {
+          tasksData = {
+            onTime: Number(data.tasksData.onTime || 0),
+            ahead: Number(data.tasksData.ahead || 0),
+            delayed: Number(data.tasksData.delayed || 0),
+            total: Number(data.tasksData.total || 0)
+          };
+        }
       } catch (err) {
         console.error("Error calculating task accuracy", err);
       }

@@ -23,6 +23,17 @@ import {
 } from "recharts";
 
 const TRIP_COLORS = ["#2563eb", "#10b981", "#f59e0b", "#8b5cf6"];
+const TRIP_STATUS_COLORS = {
+  "dispatched / en route": "#2563eb",
+  "en route": "#2563eb",
+  dispatched: "#2563eb",
+  "in transit": "#f59e0b",
+  "delivered": "#10b981",
+  "completed": "#10b981",
+  "checked-in": "#10b981",
+  "cancelled": "#ef4444",
+  "returned": "#8b5cf6"
+};
 
 const DispatchLogisticsDashboard = ({
   trips = [],
@@ -37,13 +48,18 @@ const DispatchLogisticsDashboard = ({
   onOpenCreateTemp
 }) => {
   const stats = useMemo(() => {
+    // Group case-insensitively (merging "completed"/"Completed") and keep the
+    // first-seen display label, so live statuses render as accurate slices.
     const tripStatusMap = {};
+    const tripStatusLabels = {};
     trips.forEach((t) => {
-      const st = t.status || t.tripStatus || t.trip_status || "Dispatched / En Route";
-      tripStatusMap[st] = (tripStatusMap[st] || 0) + 1;
+      const raw = String(t.status || t.tripStatus || t.trip_status || "").trim();
+      const key = raw.toLowerCase();
+      if (!tripStatusLabels[key]) tripStatusLabels[key] = raw || "Dispatched / En Route";
+      tripStatusMap[key] = (tripStatusMap[key] || 0) + 1;
     });
     const tripStatusData = Object.entries(tripStatusMap)
-      .map(([name, value]) => ({ name, value }))
+      .map(([key, value]) => ({ name: tripStatusLabels[key], value }))
       .filter((d) => Number(d.value) > 0);
 
     const tempComparison = [
@@ -70,9 +86,7 @@ const DispatchLogisticsDashboard = ({
       totalNetMT
     };
   }, [trips, drivers, weighbridgeSlips, tempLogs]);
-  const tripChartData = stats.tripStatusData.length
-    ? stats.tripStatusData
-    : [{ name: "No trips", value: 1, isPlaceholder: true }];
+  const tripChartData = stats.tripStatusData;
 
   return (
     <div>
@@ -140,7 +154,8 @@ const DispatchLogisticsDashboard = ({
             </h3>
           </div>
           <div className="sco-card-body" style={{ height: 270, minWidth: 0 }}>
-            <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 270 }}>
+            {tripChartData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 270 }}>
                 <PieChart>
                   <Pie
                     data={tripChartData}
@@ -153,15 +168,15 @@ const DispatchLogisticsDashboard = ({
                     paddingAngle={4}
                   >
                     {tripChartData.map((entry, idx) => (
-                      <Cell key={entry.name} fill={entry.isPlaceholder ? "#cbd5e1" : TRIP_COLORS[idx % TRIP_COLORS.length]} />
+                      <Cell key={entry.name} fill={TRIP_STATUS_COLORS[String(entry.name).toLowerCase()] || TRIP_COLORS[idx % TRIP_COLORS.length]} />
                     ))}
                   </Pie>
                   <Tooltip />
                   <Legend />
                 </PieChart>
-            </ResponsiveContainer>
-            {stats.tripStatusData.length === 0 && (
-              <div style={{ marginTop: "-32px", position: "relative", textAlign: "center", color: "#64748b", fontSize: "12px", pointerEvents: "none" }}>
+              </ResponsiveContainer>
+            ) : (
+              <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", textAlign: "center", color: "#64748b", fontSize: "12px" }}>
                 No vehicle trip sheets created yet.
               </div>
             )}

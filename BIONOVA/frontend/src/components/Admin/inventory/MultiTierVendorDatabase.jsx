@@ -375,7 +375,9 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
       rating: Number(formData.ratingStars),
       onTimeDeliveryRate: Number(formData.onTimeDeliveryRate),
       qualityAcceptanceRate: Number(formData.qualityAcceptanceRate),
-      creditLimit: Number(formData.creditLimit)
+      creditLimit: Number(formData.creditLimit),
+      contractValue: formData.contractValue === "" || formData.contractValue == null ? "" : String(formData.contractValue),
+      slaResponseHours: formData.slaResponseHours === "" || formData.slaResponseHours == null ? null : Number(formData.slaResponseHours)
     };
 
     try {
@@ -888,6 +890,85 @@ const MultiTierVendorDatabase = ({ screenPerm: propPerm }) => {
                     max="100"
                     value={formData.onTimeDeliveryRate}
                     onChange={(e) => setFormData({ ...formData, onTimeDeliveryRate: e.target.value })}
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                    Quality Acceptance Rate (%)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.1"
+                    value={formData.qualityAcceptanceRate ?? ""}
+                    onChange={(e) => setFormData({ ...formData, qualityAcceptanceRate: e.target.value })}
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                    SLA Response Hours
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.5"
+                    value={formData.slaResponseHours ?? ""}
+                    onChange={(e) => setFormData({ ...formData, slaResponseHours: e.target.value })}
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                    Contract Start Date
+                  </label>
+                  <input
+                    type="date"
+                    value={formData.contractStartDate ? String(formData.contractStartDate).slice(0, 10) : ""}
+                    onChange={(e) => setFormData({ ...formData, contractStartDate: e.target.value })}
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                    Contract End Date
+                  </label>
+                  <input
+                    type="date"
+                    value={formData.contractEndDate ? String(formData.contractEndDate).slice(0, 10) : ""}
+                    onChange={(e) => setFormData({ ...formData, contractEndDate: e.target.value })}
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                    Contract Value (₹ Cr)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.1"
+                    value={formData.contractValue ?? ""}
+                    onChange={(e) => setFormData({ ...formData, contractValue: e.target.value })}
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                    Address
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.address ?? ""}
+                    onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   />
                 </div>

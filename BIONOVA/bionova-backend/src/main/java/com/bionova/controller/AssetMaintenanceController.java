@@ -48,6 +48,11 @@ public class AssetMaintenanceController {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) asset.setFacility(userPlant);
         }
+        // Default blank operational status so dashboard bucketing/availability
+        // counts are consistent for API-created assets too (BN-QA-296).
+        if (asset.getOperatingStatus() == null || asset.getOperatingStatus().isBlank()) {
+            asset.setOperatingStatus("Operational");
+        }
         return ResponseEntity.ok(assetRepository.save(asset));
     }
 
@@ -62,7 +67,8 @@ public class AssetMaintenanceController {
             existing.setModelSerial(updated.getModelSerial());
             existing.setCommissionDate(updated.getCommissionDate());
             existing.setCriticality(updated.getCriticality());
-            existing.setOperatingStatus(updated.getOperatingStatus());
+            existing.setOperatingStatus(updated.getOperatingStatus() != null && !updated.getOperatingStatus().isBlank()
+                    ? updated.getOperatingStatus() : existing.getOperatingStatus());
             return ResponseEntity.ok(assetRepository.save(existing));
         }).orElse(ResponseEntity.notFound().build());
     }

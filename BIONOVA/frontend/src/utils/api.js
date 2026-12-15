@@ -99,6 +99,21 @@ export async function apiPatch(path, body) {
   return handleResponse(response);
 }
 
+/** Extracts the backend {message} from an api.js thrown error, if present. */
+export function extractApiErrorMessage(err, fallback = "Request failed. Please try again.") {
+  const raw = String(err?.message || err || "");
+  const jsonStart = raw.indexOf("{");
+  if (jsonStart >= 0) {
+    try {
+      const parsed = JSON.parse(raw.slice(jsonStart));
+      if (parsed && typeof parsed.message === "string" && parsed.message.trim()) {
+        return parsed.message.trim();
+      }
+    } catch (e) { /* fall through */ }
+  }
+  return raw && !raw.startsWith("Request failed") ? raw : fallback;
+}
+
 export async function safeFetch(path, fallback = null) {
   try {
     return await apiGet(path);

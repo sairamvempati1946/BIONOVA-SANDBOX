@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import Sidebar from "../Sidebar.jsx";
 import Header from "../Header.jsx";
-import { formatIndianVehiclePlate, isValidIndianVehiclePlate, validateNotFutureDateTime } from "../../utils/validation";
+import { formatIndianVehiclePlate, isValidIndianVehiclePlate, validateNotFutureDateTime, validateWeighbridgeSlip } from "../../utils/validation";
 import { formatDateDDMMYYYY, nowLocalDateTimeInputValue } from "../../utils/dateFormat";
 import {
   Truck,
@@ -234,13 +234,13 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
   // --- Trip Operations ---
   const handleOpenCreateTrip = () => {
-    const usedSequences = new Set(trips.map((trip) => {
+    // Preview only: max existing sequence + 1 (never gap-fill a deleted
+    // number). The backend assigns the authoritative monotonic number.
+    const maxSequence = trips.reduce((max, trip) => {
       const match = String(trip.tripNumber || "").match(/(\d+)$/);
-      return match ? Number(match[1]) : 0;
-    }));
-    let nextSequence = 1;
-    while (usedSequences.has(nextSequence)) nextSequence += 1;
-    const nextSeq = String(nextSequence).padStart(4, "0");
+      return match ? Math.max(max, Number(match[1])) : max;
+    }, 0);
+    const nextSeq = String(maxSequence + 1).padStart(4, "0");
 
     setTripForm({
       tripNumber: `TRP-2026-${nextSeq}`,
@@ -264,12 +264,33 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
   const handleSaveTrip = async (e) => {
     e.preventDefault();
     if (tripSubmissionLock.current || isSaving) return;
+    if (!String(tripForm.origin || "").trim()) {
+      alert("Origin (Farm Lot) is required.");
+      return;
+    }
+    if (!String(tripForm.destination || "").trim()) {
+      alert("Destination Plant is required.");
+      return;
+    }
     if (!isValidIndianVehiclePlate(tripForm.assignedVehicle)) {
       alert("Please enter a valid Indian Vehicle Registration Number (e.g., TS 08 UB 7712, AP 09 AB 1234, 22 BH 1234 AA).");
       return;
     }
     if (!tripForm.assignedDriver) {
       alert("Please select Commercial Driver Allocated.");
+      return;
+    }
+    if (!String(tripForm.cargoCategory || "").trim()) {
+      alert("Cargo Classification is mandatory. Please select a cargo classification.");
+      return;
+    }
+    if (tripForm.dispatchQtyMT === "" || tripForm.dispatchQtyMT === null || tripForm.dispatchQtyMT === undefined
+      || !Number.isFinite(Number(tripForm.dispatchQtyMT)) || Number(tripForm.dispatchQtyMT) <= 0) {
+      alert("Dispatched Quantity (MT) is mandatory and must be greater than 0.");
+      return;
+    }
+    if (!tripForm.dispatchDateTime) {
+      alert("Dispatch Departure Timestamp is mandatory.");
       return;
     }
     const dispatchDateCheck = validateNotFutureDateTime(tripForm.dispatchDateTime, "Dispatch Departure Timestamp");
@@ -282,6 +303,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     try {
       const payload = {
         ...tripForm,
+        dispatchQtyMT: Number(tripForm.dispatchQtyMT),
         plantLocation: plantScope.userPltNm || tripForm.destination || tripForm.plantLocation || "",
         id: editingItem ? editingItem.id : undefined
       };
@@ -342,7 +364,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       name: "",
       phone: "",
       licenseNumber: "",
-      licenseExpiry: new Date(Date.now() + 365 * 86400000 * 2).toISOString().split("T")[0],
+      licenseExpiry: formatDateDDMMYYYY(new Date(Date.now() + 365 * 86400000 * 2)),
       hazmatCertified: true,
       assignedVehicle: "",
       dutyStatus: ""
@@ -385,12 +407,20 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       alert("Please enter a valid Indian HCV Driving License # (e.g. TS09-2015-0048123).");
       return;
     }
-    if (!driverForm.licenseExpiry || new Date(`${driverForm.licenseExpiry}T00:00:00`) < new Date(new Date().toDateString())) {
-      alert("License validity credential check failed: enter a current, unexpired license validity date.");
+    // License expiry is entered as DD-MM-YYYY; validate it is a real,
+    // unexpired calendar date and convert to ISO YYYY-MM-DD for storage.
+    const expiryDmy = String(driverForm.licenseExpiry || "").trim().match(/^(\d{2})-(\d{2})-(\d{4})$/);
+    const expiryIso = expiryDmy ? `${expiryDmy[3]}-${expiryDmy[2]}-${expiryDmy[1]}` : "";
+    const expiryDate = expiryIso ? new Date(`${expiryIso}T00:00:00`) : null;
+    if (!expiryDate || Number.isNaN(expiryDate.getTime())
+      || expiryDate.getFullYear() !== Number(expiryDmy[3]) || expiryDate.getMonth() + 1 !== Number(expiryDmy[2]) || expiryDate.getDate() !== Number(expiryDmy[1])
+      || expiryDate < new Date(new Date().toDateString())) {
+      alert("License Expiry must be a valid, unexpired date in DD-MM-YYYY format (e.g. 31-12-2027).");
       return;
     }
     const payload = {
       ...driverForm,
+      licenseExpiry: expiryIso,
       plantLocation: plantScope.userPltNm || driverForm.plantLocation || "",
       id: editingItem ? editingItem.id : undefined
     };
@@ -410,7 +440,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       name: d.name || "",
       phone: d.phone || "",
       licenseNumber: d.licenseNumber || "",
-      licenseExpiry: d.licenseExpiry ? String(d.licenseExpiry).slice(0, 10) : "",
+      licenseExpiry: d.licenseExpiry ? formatDateDDMMYYYY(d.licenseExpiry) : "",
       hazmatCertified: d.hazmatCertified !== false,
       assignedVehicle: d.assignedVehicle || "",
       dutyStatus: d.dutyStatus || ""
@@ -438,7 +468,13 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
   // --- Weighbridge Slip Operations ---
   const handleOpenCreateWeighbridge = () => {
-    const nextSeq = String(weighbridgeSlips.length + 1).padStart(4, "0");
+    // Preview only (backend assigns the authoritative monotonic number):
+    // max existing sequence + 1, never a deleted slip's number.
+    const maxSeq = weighbridgeSlips.reduce((max, slip) => {
+      const match = String(slip.slipNumber || "").match(/(\d+)$/);
+      return match ? Math.max(max, Number(match[1])) : max;
+    }, 0);
+    const nextSeq = String(maxSeq + 1).padStart(4, "0");
     setWbForm({
       slipNumber: `WBS-2026-${nextSeq}`,
       tripNumber: "",
@@ -458,6 +494,18 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
   const handleSaveWeighbridge = async (e) => {
     e.preventDefault();
+    const slipCheck = validateWeighbridgeSlip(wbForm.slipNumber, { required: true });
+    if (!slipCheck.valid) {
+      alert(slipCheck.message);
+      return;
+    }
+    const cleanSlip = String(wbForm.slipNumber).trim().toUpperCase();
+    const duplicateSlip = weighbridgeSlips.some((s) =>
+      String(s.slipNumber || "").trim().toUpperCase() === cleanSlip && String(s.id) !== String(editingItem?.id ?? ""));
+    if (duplicateSlip) {
+      alert("Already Exists: a weighbridge slip with this Slip Number already exists. Please use the suggested next slip number.");
+      return;
+    }
     const gross = Number(wbForm.inboundGrossMT);
     const tare = Number(wbForm.outboundTareMT);
     if (!Number.isFinite(gross) || gross <= 0) {
@@ -490,6 +538,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     const net = gross - tare;
     const payload = {
       ...wbForm,
+      slipNumber: cleanSlip,
       netWeightMT: Number(net.toFixed(2)),
       plantLocation: plantScope.userPltNm || wbForm.plantLocation || "",
       id: editingItem ? editingItem.id : undefined
@@ -544,7 +593,11 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
   // --- Temp Log Operations ---
   const handleOpenCreateTemp = () => {
-    const nextSeq = String(tempLogs.length + 1).padStart(3, "0");
+    const maxSeq = tempLogs.reduce((max, log) => {
+      const match = String(log.sensorTag || "").match(/(\d+)$/);
+      return match ? Math.max(max, Number(match[1])) : max;
+    }, 0);
+    const nextSeq = String(maxSeq + 1).padStart(3, "0");
     setTempForm({
       sensorTag: `SNS-TMP-${nextSeq}`,
       tripNumber: "",
@@ -563,15 +616,26 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
   const handleSaveTemp = async (e) => {
     e.preventDefault();
-    if (!/^SNS-TMP-\d{3}$/i.test(String(tempForm.sensorTag || "").trim())) {
-      alert("Sensor Tag ID must use the format SNS-TMP-003.");
+    if (!/^SNS-[A-Z]{2,4}-\d{3,}$/.test(String(tempForm.sensorTag || "").trim().toUpperCase())) {
+      alert("Sensor Tag ID must use the format SNS-TMP-003 (e.g., SNS-TMP-003).");
       return;
     }
     if (!String(tempForm.cargoType || "").trim()) {
       alert("Cargo Type is required.");
       return;
     }
-    if (tempForm.ambientTempC === "" || !Number.isFinite(Number(tempForm.ambientTempC))) {
+    // All temperatures are kept as raw strings while editing (no leading-zero
+    // artifacts); validate the clean numeric format here and convert once.
+    const cleanNumeric = (v) => String(v ?? "").trim().replace(/^-?0+(?=\d)/, "");
+    if (!/^-?\d+(\.\d+)?$/.test(cleanNumeric(tempForm.currentTempC))) {
+      alert("Current Sensor Reading is required and must be numeric.");
+      return;
+    }
+    if (!/^-?\d+(\.\d+)?$/.test(cleanNumeric(tempForm.maxThresholdC))) {
+      alert("Maximum Allowed Safe Temp is required and must be numeric.");
+      return;
+    }
+    if (!/^-?\d+(\.\d+)?$/.test(cleanNumeric(tempForm.ambientTempC))) {
       alert("External Ambient Temperature is required and must be numeric.");
       return;
     }
@@ -587,7 +651,9 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
     const payload = {
       ...tempForm,
       sensorTag: String(tempForm.sensorTag).trim().toUpperCase(),
-      ambientTempC: Number(tempForm.ambientTempC),
+      currentTempC: Number(cleanNumeric(tempForm.currentTempC)),
+      maxThresholdC: Number(cleanNumeric(tempForm.maxThresholdC)),
+      ambientTempC: Number(cleanNumeric(tempForm.ambientTempC)),
       status,
       plantLocation: plantScope.userPltNm || tempForm.plantLocation || "",
       id: editingItem ? editingItem.id : undefined
@@ -608,10 +674,10 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
       sensorTag: l.sensorTag || "",
       tripNumber: l.tripNumber || "",
       cargoType: l.cargoType || "",
-      currentTempC: l.currentTempC ?? "",
-      minThresholdC: l.minThresholdC ?? "",
-      maxThresholdC: l.maxThresholdC ?? "",
-      ambientTempC: l.ambientTempC ?? "",
+      currentTempC: l.currentTempC !== null && l.currentTempC !== undefined ? String(Number(l.currentTempC)) : "",
+      minThresholdC: l.minThresholdC !== null && l.minThresholdC !== undefined ? String(Number(l.minThresholdC)) : "",
+      maxThresholdC: l.maxThresholdC !== null && l.maxThresholdC !== undefined ? String(Number(l.maxThresholdC)) : "",
+      ambientTempC: l.ambientTempC !== null && l.ambientTempC !== undefined ? String(Number(l.ambientTempC)) : "",
       logTimestamp: l.logTimestamp ? String(l.logTimestamp).replace(" ", "T").slice(0, 16) : "",
       status: l.status || "Optimal"
     });
@@ -772,7 +838,12 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
 
   const activePlant = plantScope.userPltNm;
   const scopedTrips = plantScope.isPlantRestricted && activePlant
-    ? trips.filter(t => (!t.plantLocation && !t.destination) || isPlantMatch(t.plantLocation || t.destination, activePlant))
+    // Match the backend scope (any of plant/destination/origin) so the FE
+    // double-filter cannot starve the dashboard donut of live trips (BN-QA-291).
+    ? trips.filter(t => {
+        const locations = [t.plantLocation, t.destination, t.origin].filter(Boolean);
+        return locations.length === 0 || locations.some(loc => isPlantMatch(loc, activePlant));
+      })
     : trips;
   const scopedDrivers = plantScope.isPlantRestricted && activePlant
     ? drivers.filter(d => !d.plantLocation || isPlantMatch(d.plantLocation, activePlant))
@@ -1036,8 +1107,9 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Cargo Classification</label>
+                    <label>Cargo Classification <span className="required">*</span></label>
                     <select
+                      required
                       value={tripForm.cargoCategory}
                       onChange={(e) => setTripForm({ ...tripForm, cargoCategory: e.target.value })}
                     >
@@ -1057,14 +1129,15 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       step="any"
                       required
                       value={tripForm.dispatchQtyMT}
-                      onChange={(e) => setTripForm({ ...tripForm, dispatchQtyMT: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setTripForm({ ...tripForm, dispatchQtyMT: e.target.value })}
                     />
                   </div>
 
                   <div className="sco-form-group">
-                    <label>Dispatch Departure Timestamp (DD-MM-YYYY, not future)</label>
+                    <label>Dispatch Departure Timestamp (DD-MM-YYYY, not future) <span className="required">*</span></label>
                     <input
                       type="datetime-local"
+                      required
                       max={nowLocalDateTimeInputValue()}
                       value={tripForm.dispatchDateTime}
                       onChange={(e) => setTripForm({ ...tripForm, dispatchDateTime: e.target.value })}
@@ -1136,14 +1209,17 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                   </div>
 
                   <div className="sco-form-group">
-                    <label>License Validity Expiry</label>
+                    <label>License Validity Expiry (DD-MM-YYYY) <span className="required">*</span></label>
                     <input
-                      type="date"
+                      type="text"
                       required
+                      inputMode="numeric"
+                      placeholder="DD-MM-YYYY"
+                      maxLength={10}
                       value={driverForm.licenseExpiry}
                       onChange={(e) => setDriverForm({ ...driverForm, licenseExpiry: e.target.value })}
                     />
-                    <small>License validity credential is checked before saving; expired credentials are rejected.</small>
+                    <small>Enter as DD-MM-YYYY. Expired credentials are rejected before saving.</small>
                   </div>
 
                   <div className="sco-form-group">
@@ -1203,7 +1279,8 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       type="text"
                       required
                       value={wbForm.slipNumber}
-                      onChange={(e) => setWbForm({ ...wbForm, slipNumber: e.target.value })}
+                      onChange={(e) => setWbForm({ ...wbForm, slipNumber: e.target.value.toUpperCase() })}
+                      placeholder="WBS-2026-0001"
                     />
                   </div>
 
@@ -1311,7 +1388,6 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                     <input
                       type="text"
                       required
-                      maxLength={11}
                       value={tempForm.sensorTag}
                       onChange={(e) => setTempForm({ ...tempForm, sensorTag: e.target.value.toUpperCase() })}
                       placeholder="SNS-TMP-003"
@@ -1352,7 +1428,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       step="0.1"
                       required
                       value={tempForm.currentTempC}
-                      onChange={(e) => setTempForm({ ...tempForm, currentTempC: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setTempForm({ ...tempForm, currentTempC: e.target.value })}
                     />
                   </div>
 
@@ -1363,7 +1439,7 @@ const DispatchLogistics = ({ onLogout, userRole }) => {
                       step="0.1"
                       required
                       value={tempForm.maxThresholdC}
-                      onChange={(e) => setTempForm({ ...tempForm, maxThresholdC: parseFloat(e.target.value) || 0 })}
+                      onChange={(e) => setTempForm({ ...tempForm, maxThresholdC: e.target.value })}
                     />
                   </div>
 

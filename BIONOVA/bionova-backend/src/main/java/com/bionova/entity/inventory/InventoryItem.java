@@ -70,7 +70,7 @@ public class InventoryItem {
         return this.remarks;
     }
 
-    @Transient
+    @Column(name = "supplier", length = 150)
     private String supplier;
 
     @JsonProperty("supplier")

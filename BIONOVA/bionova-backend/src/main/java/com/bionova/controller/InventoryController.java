@@ -43,6 +43,9 @@ public class InventoryController {
     @Autowired
     private PlantScopeService plantScopeService;
 
+    @Autowired
+    private com.bionova.repository.PlantRepository plantRepository;
+
     private static ResponseEntity<?> conflict(String message) {
         return ResponseEntity.status(409).body(java.util.Map.of("message", message));
     }
@@ -257,12 +260,29 @@ public class InventoryController {
     public List<InventoryPiping> getAllPiping(@RequestParam(required = false) String plantLocation) {
         PlantScopeService.Scope plantScope = plantScopeService.resolveScope(plantLocation);
         List<InventoryPiping> list = pipingRepository.findAll();
-        if (plantScopeService.requiresFiltering(plantScope)) {
-            return list.stream()
-                    .filter(p -> plantScopeService.isPlantMatch(p.getPlantLocation(), plantScope))
-                    .toList();
+        if (!plantScopeService.requiresFiltering(plantScope)) {
+            return list;
         }
-        return list;
+        // Legacy visibility rule: in addition to records positively scoped to
+        // the caller, include legacy/unassigned rows whose plant_location is
+        // blank or is free-text warehouse rack text matching NO known plant
+        // in plant_master. Only records positively assigned to a known plant
+        // outside the caller's scope stay hidden — existing DB data is
+        // therefore never wiped from the list by historical conflation of
+        // warehouse location into plant_location.
+        java.util.List<String> knownPlantNames = plantRepository.findAll().stream()
+                .map(com.bionova.entity.PlantMaster::getPltNm)
+                .filter(name -> name != null && !name.isBlank())
+                .toList();
+        return list.stream()
+                .filter(p -> {
+                    String loc = p.getPlantLocation();
+                    if (plantScopeService.isPlantMatch(loc, plantScope)) return true;
+                    if (loc == null || loc.isBlank()) return true;
+                    return knownPlantNames.stream()
+                            .noneMatch(known -> plantScopeService.isPlantMatch(loc, known));
+                })
+                .toList();
     }
 
     @PostMapping("/piping")

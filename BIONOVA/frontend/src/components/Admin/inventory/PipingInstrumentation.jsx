@@ -26,7 +26,7 @@ import {
 import { getPipingSpares, savePipingSpare, deletePipingSpare, getInventoryVendors } from "./inventoryApi";
 import SkuPreviewCard from "./SkuPreviewCard";
 import TableActionMenu from "../../TableActionMenu.jsx";
-import { getUserPlantScope, filterRecordsByPlant, fetchActivePlants } from "../../../utils/plantContext";
+import { getUserPlantScope, filterRecordsByPlant, fetchActivePlants, isPlantMatch } from "../../../utils/plantContext";
 import {
   DEFAULT_MASTER_DATA,
   getSkuMasterDataSync,
@@ -151,9 +151,17 @@ const PipingInstrumentation = ({ screenPerm }) => {
 
   const plantScope = getUserPlantScope();
 
-  // Scoped Spares & KPIs
+  // Scoped Spares & KPIs. Mirror the backend legacy rule: blank locations
+  // and legacy warehouse rack text (matching no known plant) stay visible;
+  // only records positively assigned to another known plant are hidden.
   const scopedSpares = plantScope.isPlantRestricted
-    ? filterRecordsByPlant(spares, (s) => s.plantLocation || s.plant_location)
+    ? spares.filter((s) => {
+        const loc = s.plantLocation || s.plant_location || "";
+        if (!loc.trim()) return true;
+        if (isPlantMatch(loc, plantScope.userPltNm)) return true;
+        const knownNames = plants.map(p => p.pltNm || p.plantNm || p.name).filter(Boolean);
+        return knownNames.length === 0 || !knownNames.some(name => isPlantMatch(loc, name));
+      })
     : spares;
 
   const totalValuation = scopedSpares.reduce((acc, it) => acc + ((Number(it.currentStock || it.stockQty || 0)) * (Number(it.unitCost || 0))), 0);

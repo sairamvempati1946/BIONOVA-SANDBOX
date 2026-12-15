@@ -13,8 +13,13 @@ function createInventoryCrud(endpoint, mapper, normalizePayload = null) {
     async getAll() {
       try {
         const res = await apiGet(`/api/inventory/${endpoint}`);
-        if (Array.isArray(res)) {
-          return res.map(mapper);
+        // Accept a raw array or a wrapped { data } / { content } payload.
+        const rows = Array.isArray(res) ? res
+          : Array.isArray(res?.data) ? res.data
+          : Array.isArray(res?.content) ? res.content
+          : null;
+        if (rows) {
+          return rows.map(mapper);
         }
       } catch (err) {
         console.error(`Failed to fetch /api/inventory/${endpoint}:`, err);

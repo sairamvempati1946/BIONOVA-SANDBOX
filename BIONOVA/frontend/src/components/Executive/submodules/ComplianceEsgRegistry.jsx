@@ -220,9 +220,11 @@ const ComplianceEsgRegistry = () => {
           <button className="exec-btn-print" onClick={handleExportCSV} style={{ background: "#059669" }}>
             <Download size={15} /> Export Registry CSV
           </button>
-          <button className="exec-btn-print" onClick={() => handleOpenModal()}>
-            <Plus size={16} /> Add Regulatory License
-          </button>
+          {!isModalOpen && (
+            <button className="exec-btn-print" onClick={() => handleOpenModal()}>
+              <Plus size={16} /> Add Regulatory License
+            </button>
+          )}
         </div>
       </div>
 

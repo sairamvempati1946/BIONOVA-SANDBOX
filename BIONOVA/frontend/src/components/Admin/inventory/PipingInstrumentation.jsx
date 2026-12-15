@@ -26,7 +26,7 @@ import {
 import { getPipingSpares, savePipingSpare, deletePipingSpare, getInventoryVendors } from "./inventoryApi";
 import SkuPreviewCard from "./SkuPreviewCard";
 import TableActionMenu from "../../TableActionMenu.jsx";
-import { getUserPlantScope, filterRecordsByPlant } from "../../../utils/plantContext";
+import { getUserPlantScope, filterRecordsByPlant, fetchActivePlants } from "../../../utils/plantContext";
 import {
   DEFAULT_MASTER_DATA,
   getSkuMasterDataSync,
@@ -46,6 +46,12 @@ const PipingInstrumentation = ({ screenPerm }) => {
     getPipingSpares().then(res => {
       if (Array.isArray(res)) setSpares(res);
     }).catch(err => console.warn(err));
+  }, []);
+
+  const [plants, setPlants] = useState([]);
+
+  useEffect(() => {
+    fetchActivePlants().then(setPlants).catch(() => setPlants([]));
   }, []);
 
   useEffect(() => {
@@ -258,7 +264,9 @@ const PipingInstrumentation = ({ screenPerm }) => {
       notes: item.notes || "",
       supplier: item.supplier || "",
       location: item.location || item.plantLocation || item.plant_location || "",
-      plantLocation: item.plantLocation || item.plant_location || item.location || "",
+      // Never fall back to the warehouse rack text: plantLocation must be a
+      // real plant or the record vanishes from the scoped GET after refresh.
+      plantLocation: item.plantLocation || item.plant_location || "",
       sizeRating: item.sizeRating || item.pressureRating || item.pressure_rating || "",
       material: item.material || item.materialMoc || item.material_moc || "",
       operatingTemp: item.operatingTemp || item.tempRating || item.temp_rating || "",
@@ -909,6 +917,29 @@ const PipingInstrumentation = ({ screenPerm }) => {
                     onChange={(e) => setFormData({ ...formData, pidLineRef: e.target.value })}
                     style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: "#ffffff", boxSizing: "border-box" }}
                   />
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontSize: "12.5px", fontWeight: "600", color: "#334155", marginBottom: "6px" }}>
+                    Plant Location *
+                  </label>
+                  <select
+                    required
+                    disabled={plantScope.isPlantRestricted}
+                    value={formData.plantLocation || (plantScope.isPlantRestricted ? plantScope.userPltNm : "")}
+                    onChange={(e) => setFormData({ ...formData, plantLocation: e.target.value })}
+                    style={{ width: "100%", padding: "9px 12px", borderRadius: "8px", border: "1px solid #cbd5e1", fontSize: "13.5px", backgroundColor: plantScope.isPlantRestricted ? "#f8fafc" : "#ffffff", cursor: plantScope.isPlantRestricted ? "not-allowed" : "pointer", boxSizing: "border-box" }}
+                    title={plantScope.isPlantRestricted ? "Assigned plant (auto-populated)" : "Select the plant for this item"}
+                  >
+                    <option value="">-- Select Plant Location --</option>
+                    {plants.map(p => {
+                      const name = p.pltNm || p.plantNm || p.name;
+                      return <option key={p.pltId || p.plantId || p.id} value={name}>{name}</option>;
+                    })}
+                    {plantScope.isPlantRestricted && plantScope.userPltNm && !plants.some(p => (p.pltNm || p.plantNm || p.name) === plantScope.userPltNm) && (
+                      <option value={plantScope.userPltNm}>{plantScope.userPltNm}</option>
+                    )}
+                  </select>
                 </div>
 
                 <div>

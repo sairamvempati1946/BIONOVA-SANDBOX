@@ -376,7 +376,7 @@ const StockExpiryAlerts = ({ screenPerm }) => {
             <Download size={16} />
             Export Alert Log
           </button>
-          {screenPerm.canCreate && (
+          {screenPerm.canCreate && !isAddModalOpen && (
             <button className="inv-btn-primary" onClick={handleOpenAdd}>
               <Plus size={16} />
               Log Manual Quality / Safety Alert

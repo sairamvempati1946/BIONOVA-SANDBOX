@@ -271,9 +271,19 @@ public class InventoryController {
         if (codeExists(pipingRepository.findAll().stream().map(InventoryPiping::getTagNo).toList(), piping.getTagNo())) {
             return conflict("Already Exists: a piping item with this Tag No already exists.");
         }
-        if (piping.getPlantLocation() == null || piping.getPlantLocation().isBlank()) {
-            String userPlant = plantScopeService.resolveUserPlantName();
-            if (userPlant != null) piping.setPlantLocation(userPlant);
+        // Canonical plant stamp: plant users always get their assigned plant;
+        // company users keep a valid in-scope plant, otherwise blank
+        // (blank is company-visible; a rack-text/out-of-scope value would
+        // make the record vanish from the scoped GET after refresh).
+        String userPlant = plantScopeService.resolveUserPlantName();
+        if (userPlant != null) {
+            piping.setPlantLocation(userPlant);
+        } else if (piping.getPlantLocation() != null && !piping.getPlantLocation().isBlank()) {
+            PlantScopeService.Scope scope = plantScopeService.resolveScope(null);
+            if (plantScopeService.requiresFiltering(scope)
+                    && !plantScopeService.isPlantMatch(piping.getPlantLocation(), scope)) {
+                piping.setPlantLocation(null);
+            }
         }
         if (piping.getTagNo() == null || piping.getTagNo().isBlank()) {
             piping.setTagNo(skuService.allocateNextSku(com.bionova.dto.inventory.SkuAllocateRequest.builder()
@@ -289,6 +299,18 @@ public class InventoryController {
 
     @PutMapping("/piping/{id}")
     public ResponseEntity<InventoryPiping> updatePiping(@PathVariable Long id, @RequestBody InventoryPiping piping) {
+        // Same canonical stamp as POST (see createPiping): never let an
+        // out-of-scope plant value hide the record from scoped GETs.
+        String userPlant = plantScopeService.resolveUserPlantName();
+        if (userPlant != null) {
+            piping.setPlantLocation(userPlant);
+        } else if (piping.getPlantLocation() != null && !piping.getPlantLocation().isBlank()) {
+            PlantScopeService.Scope scope = plantScopeService.resolveScope(null);
+            if (plantScopeService.requiresFiltering(scope)
+                    && !plantScopeService.isPlantMatch(piping.getPlantLocation(), scope)) {
+                piping.setPlantLocation(null);
+            }
+        }
         return pipingRepository.findById(id).map(existing -> {
             mergeNonNull(existing, piping, "tagNo");
             return ResponseEntity.ok(pipingRepository.save(existing));

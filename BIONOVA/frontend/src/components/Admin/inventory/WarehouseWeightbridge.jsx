@@ -331,7 +331,7 @@ const WarehouseWeightbridge = ({ screenPerm }) => {
             <Download size={16} />
             Export Weighbridge CSV
           </button>
-          {screenPerm.canCreate && (
+          {screenPerm.canCreate && !isInwardModalOpen && (
             <button className="inv-btn-primary" onClick={handleOpenNewInward}>
               <Plus size={16} />
               New Truck Weigh-In (Gross)

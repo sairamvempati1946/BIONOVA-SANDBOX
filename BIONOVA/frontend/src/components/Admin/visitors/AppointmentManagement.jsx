@@ -172,9 +172,11 @@ const AppointmentManagement = ({ onNavigate }) => {
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
           Coordinate plant site visits, executive meetings, conference room bookings, and security passes.
         </p>
-        <button onClick={() => setIsModalOpen(true)} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
-          <Plus size={16} /> Schedule New Appointment
-        </button>
+        {!isModalOpen && (
+          <button onClick={() => setIsModalOpen(true)} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
+            <Plus size={16} /> Schedule New Appointment
+          </button>
+        )}
       </div>
 
       {/* If isModalOpen is true, render Full-Page Form Card. Otherwise, render cards */}

@@ -250,9 +250,11 @@ const VisitRequest = ({ onNavigate }) => {
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
           Manage advance plant entry requests submitted by vendors, auditors, and external contractors.
         </p>
-        <button onClick={() => { setFormData(getEmptyRequestForm(defaultPlant)); setShowValidation(false); setIsNewModalOpen(true); }} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
-          <Plus size={16} /> Submit New Visit Request
-        </button>
+        {!isNewModalOpen && (
+          <button onClick={() => { setFormData(getEmptyRequestForm(defaultPlant)); setShowValidation(false); setIsNewModalOpen(true); }} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
+            <Plus size={16} /> Submit New Visit Request
+          </button>
+        )}
       </div>
 
       {/* If isNewModalOpen is true, render Full-Page Form Card. Otherwise, render KPIs and Table */}

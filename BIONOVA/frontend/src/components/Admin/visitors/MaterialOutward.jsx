@@ -195,9 +195,11 @@ const MaterialOutward = ({ onNavigate }) => {
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
           Enforce strict gate pass control for finished CBG cascades, returnable tools, scrap consignments, and laboratory samples.
         </p>
-        <button onClick={handleOpenNewOutward} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
-          <Plus size={16} /> Issue Outward Gate Pass
-        </button>
+        {!isModalOpen && (
+          <button onClick={handleOpenNewOutward} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
+            <Plus size={16} /> Issue Outward Gate Pass
+          </button>
+        )}
       </div>
 
       {/* If isModalOpen is true, render Full-Page Form Card. Otherwise, render KPIs and Table */}

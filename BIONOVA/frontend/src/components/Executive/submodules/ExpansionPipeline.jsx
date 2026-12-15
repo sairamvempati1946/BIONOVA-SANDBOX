@@ -22,6 +22,7 @@ import {
   Save
 } from "lucide-react";
 import { getPipelineProjects, savePipelineProject, deletePipelineProject } from "./executiveApi";
+import { extractApiErrorMessage } from "../../../utils/api";
 import TableActionMenu from "../../TableActionMenu.jsx";
 
 const INITIAL_PROJECTS = [];
@@ -187,7 +188,7 @@ const ExpansionPipeline = () => {
       console.error("Failed to save pipeline project:", err);
       alert(String(err?.message || "").includes("Already Exists")
         ? "Already Exists: a project with this name / Project Code is already in the Expansion Pipeline."
-        : "Failed to save project to database. Please try again.");
+        : extractApiErrorMessage(err, "Failed to save project to database. Please try again."));
     }
   };
 

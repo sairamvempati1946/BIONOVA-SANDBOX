@@ -258,9 +258,11 @@ const VehicleManagement = ({ onNavigate }) => {
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
           Monitor feedstock trailers, CBG cascade carriers, visitor sedans, spark arrestor compliance, and parking bays.
         </p>
-        <button onClick={handleOpenNewVehicle} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
-          <Plus size={16} /> Register Vehicle Entry
-        </button>
+        {!isModalOpen && (
+          <button onClick={handleOpenNewVehicle} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
+            <Plus size={16} /> Register Vehicle Entry
+          </button>
+        )}
       </div>
 
       {/* If isModalOpen is true, render Full-Page Form Card. Otherwise, render KPIs and Table */}

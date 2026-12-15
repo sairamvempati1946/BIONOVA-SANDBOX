@@ -192,9 +192,11 @@ const MaterialInward = ({ onNavigate }) => {
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
           Track all incoming feedstock consignments, calibration kits, maintenance spares, and PO challans.
         </p>
-        <button onClick={handleOpenNewInward} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
-          <Plus size={16} /> Log Inward Material
-        </button>
+        {!isModalOpen && (
+          <button onClick={handleOpenNewInward} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
+            <Plus size={16} /> Log Inward Material
+          </button>
+        )}
       </div>
 
       {/* If isModalOpen is true, render Full-Page Form Card. Otherwise, render KPIs and Table */}

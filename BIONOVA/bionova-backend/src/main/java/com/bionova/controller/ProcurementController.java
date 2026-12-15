@@ -134,12 +134,10 @@ public class ProcurementController {
     @PostMapping("/requisitions")
     public synchronized ResponseEntity<?> createRequisition(@RequestBody PurchaseRequisition pr) {
         pr.setId(null);
-        if (pr.getPrNumber() == null || pr.getPrNumber().isBlank()) {
-            pr.setPrNumber(nextSequentialCode("PR",
-                    requisitionRepository.findAll().stream().map(PurchaseRequisition::getPrNumber).toList()));
-        } else if (codeExists(requisitionRepository.findAll().stream().map(PurchaseRequisition::getPrNumber).toList(), pr.getPrNumber())) {
-            return conflict("Already Exists: a purchase requisition with this PR Number already exists.");
-        }
+        // Always assign from the DB-wide maximum: client previews come from
+        // plant-filtered lists and collided across plants (spurious 409s).
+        pr.setPrNumber(nextSequentialCode("PR",
+                requisitionRepository.findAll().stream().map(PurchaseRequisition::getPrNumber).toList()));
         if (pr.getPlantFacility() == null || pr.getPlantFacility().isBlank()) {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) pr.setPlantFacility(userPlant);
@@ -251,13 +249,9 @@ public class ProcurementController {
             String userPlant = plantScopeService.resolveUserPlantName();
             if (userPlant != null) po.setPlantFacility(userPlant);
         }
-        // Atomic generate+insert (synchronized): concurrent blank/dup creates
-        // can no longer mint the same PO number.
-        if (po.getPoNumber() == null || po.getPoNumber().trim().isEmpty()) {
-            po.setPoNumber(generateNextPoNumber());
-        } else if (codeExists(purchaseOrderRepository.findAll().stream().map(PurchaseOrder::getPoNumber).toList(), po.getPoNumber())) {
-            return conflict("Already Exists: a purchase order with this PO Number already exists.");
-        }
+        // Atomic generate+insert (synchronized): always assign server-side
+        // from the DB maximum so concurrent/preview creates cannot collide.
+        po.setPoNumber(generateNextPoNumber());
         return ResponseEntity.ok(purchaseOrderRepository.save(po));
     }
 

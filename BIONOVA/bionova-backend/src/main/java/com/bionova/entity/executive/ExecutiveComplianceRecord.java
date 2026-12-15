@@ -1,5 +1,6 @@
 package com.bionova.entity.executive;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -8,6 +9,7 @@ import lombok.Setter;
 @Table(name = "executive_compliance_records")
 @Getter
 @Setter
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class ExecutiveComplianceRecord {
 
     @Id

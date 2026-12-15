@@ -286,7 +286,8 @@ function normalizePipingPayload(item) {
     stock_qty: Number(item.currentStock ?? item.stockQty ?? 0),
     reorder_point: Number(item.reorderThreshold ?? item.reorderPoint ?? 0),
     valve_type: item.category || item.valveType || "",
-    plant_location: item.plantLocation || item.location || "",
+    // plant_location must be a real plant (scope filter), never warehouse text.
+    plant_location: item.plantLocation || "",
     uom: item.uom || "",
     unit_cost: Number(item.unitCost ?? 0),
     supplier: item.supplier || "",

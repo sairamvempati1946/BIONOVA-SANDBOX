@@ -223,9 +223,11 @@ const SafetyClearance = ({ onNavigate }) => {
         <p className="vm-section-desc" style={{ margin: 0, color: "#64748b", fontSize: "14px", flex: 1, minWidth: "260px" }}>
           Enforce mandatory industrial safety protocols, toxic gas hazards briefing, PPE gear verification, and emergency evacuation clearance.
         </p>
-        <button onClick={handleOpenNewSafety} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
-          <Plus size={16} /> Record Safety Induction
-        </button>
+        {!isModalOpen && (
+          <button onClick={handleOpenNewSafety} className="vm-btn-primary text-xs" style={{ flexShrink: 0, marginLeft: "auto" }}>
+            <Plus size={16} /> Record Safety Induction
+          </button>
+        )}
       </div>
 
       {/* If isModalOpen is true, render Full-Page Form Card. Otherwise, render Warnings and Table */}
